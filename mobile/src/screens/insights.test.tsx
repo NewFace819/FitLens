@@ -3,7 +3,6 @@ import ReactTestRenderer from 'react-test-renderer';
 import InsightsScreen from './insights';
 import {
   InsightsLongMonthFixtureScreen,
-  LONG_MONTH_FIXTURE,
   PAST_YEAR_FIXTURE,
 } from './insights-fixture';
 import { clearAll, hydrate, KEYS, write } from '../shared/storage';

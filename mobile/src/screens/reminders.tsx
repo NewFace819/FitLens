@@ -3,13 +3,24 @@
  * Contract: reminders are per session (sessionId) with a default for the whole
  * schedule (sessionId = null). Session times belong to Hải → updateSession().
  */
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { goBackOrHome, useAppNavigation } from '../navigation';
-import { describeSync, sendTestReminder, syncReminderNotifications } from '../modules/reminders/notifications';
+import { describeSync, notificationsAllowed, sendTestReminder, syncReminderNotifications } from '../modules/reminders/notifications';
+import type { NudgeStyle } from '../modules/reminders/nudge-bank';
 import { MINUTES_BEFORE, leadLabel, type MinutesBefore, type PlannedSession } from '../modules/reminders/reminder-model';
-import { clearSessionReminder, getReminder, hasOwnReminder, setReminder, upcomingSessions } from '../modules/reminders/reminders';
+import {
+  clearSessionReminder,
+  getReminder,
+  getSmartNudgesPrefs,
+  hasOwnReminder,
+  pendingSmartNudges,
+  setReminder,
+  setSmartNudgesPrefs,
+  upcomingSessions,
+} from '../modules/reminders/reminders';
+import { getRhythm } from '../modules/rhythm/rhythm';
 import { updateSession } from '../modules/workouts/schedule';
 import { addDays, dayLabel, fromMinutes, toDateKey, toMinutes, weekStartOf } from '../shared/dates';
 import { Button, Chip, IconButton, Sheet } from '../ui/components';
@@ -23,20 +34,43 @@ const PRESETS = [
   ['Evening', '18:00'],
 ] as const;
 
+const NUDGE_STYLES: readonly { value: NudgeStyle; label: string }[] = [
+  { value: 'warm', label: 'Warm & mascot' },
+  { value: 'minimal', label: 'Short & direct' },
+  { value: 'all', label: 'All styles' },
+];
+
 export default function RemindersScreen() {
   useStore();
   const nav = useAppNavigation();
   const [showDefaultLead, setShowDefaultLead] = useState(false);
   const [editing, setEditing] = useState<PlannedSession | null>(null);
   const [status, setStatus] = useState('');
+  // false = Android has notifications off for FitLens (refused at onboarding or later in settings).
+  const [allowed, setAllowed] = useState<boolean | null>(null);
   const fallback = getReminder(null)!;
+  const nudgePrefs = getSmartNudgesPrefs();
+  const rhythmPaused = getRhythm().paused;
+  const nextNudge = fallback.enabled && nudgePrefs.enabled ? pendingSmartNudges()[0] ?? null : null;
   const sessions = upcomingSessions().filter((s) => s.status === 'planned' && s.date >= toDateKey(new Date()));
   const nextWeek = addDays(weekStartOf(toDateKey(new Date())), 7);
+
+  // Check on open and whenever the user comes back (e.g. from Android settings), without prompting.
+  useEffect(() => {
+    let active = true;
+    const check = () => notificationsAllowed().then((ok) => { if (active) setAllowed(ok); });
+    check();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') check(); });
+    return () => { active = false; sub.remove(); };
+  }, []);
 
   /** Persisting is synchronous; this mirrors the result onto the phone's notifications. */
   const sync = async (ask: boolean) => {
     try {
-      setStatus(describeSync(await syncReminderNotifications({ ask })));
+      const result = await syncReminderNotifications({ ask });
+      if (result.mode === 'denied') setAllowed(false);
+      else if (result.mode === 'device') setAllowed(await notificationsAllowed());
+      setStatus(describeSync(result));
     } catch {
       setStatus('Saved, but reminders couldn’t be scheduled on this phone.');
     }
@@ -45,6 +79,11 @@ export default function RemindersScreen() {
   const setDefault = (patch: Partial<{ enabled: boolean; minutesBefore: MinutesBefore }>) => {
     setReminder(null, { enabled: patch.enabled ?? fallback.enabled, minutesBefore: patch.minutesBefore ?? fallback.minutesBefore });
     sync(patch.enabled === true);
+  };
+
+  const updateNudges = (patch: Partial<{ enabled: boolean; style: NudgeStyle }>) => {
+    setSmartNudgesPrefs(patch);
+    sync(false);
   };
 
   const sessionGroups = [
@@ -95,6 +134,77 @@ export default function RemindersScreen() {
           ) : null}
         </ContinuousSurface>
         <Text style={styles.footer}>A gentle nudge before each planned session. You choose how early.</Text>
+        {fallback.enabled ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Smart nudges</Text>
+            <ContinuousSurface radius={22}>
+              <View style={styles.settingsRow}>
+                <Text style={styles.rowLabel}>Gentle follow-ups</Text>
+                <Switch
+                  value={nudgePrefs.enabled}
+                  onValueChange={(enabled) => updateNudges({ enabled })}
+                  trackColor={{ true: SETTINGS_COLORS.accentBlue, false: SETTINGS_COLORS.separator }}
+                  thumbColor={SETTINGS_COLORS.card}
+                  accessibilityLabel="Smart nudges"
+                />
+              </View>
+              {nudgePrefs.enabled ? (
+                <>
+                  <View style={styles.divider} />
+                  <View style={styles.nudgeStyleRow}>
+                    <Text style={styles.sessionDetail}>Tone</Text>
+                    <View style={[styles.chips, styles.wrap]}>
+                      {NUDGE_STYLES.map((opt) => (
+                        <Chip
+                          key={opt.value}
+                          label={opt.label}
+                          selected={nudgePrefs.style === opt.value}
+                          onPress={() => updateNudges({ style: opt.value })}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                  <View style={styles.divider} />
+                  <View style={styles.nudgePreview}>
+                    {rhythmPaused ? (
+                      <Text style={styles.sessionDetail}>
+                        Paused automatically while your rhythm is paused.
+                      </Text>
+                    ) : nextNudge ? (
+                      <>
+                        <Text style={styles.nudgePreviewLabel}>
+                          NEXT NUDGE · {dayLabel(toDateKey(nextNudge.at))} ·{' '}
+                          {String(nextNudge.at.getHours()).padStart(2, '0')}:
+                          {String(nextNudge.at.getMinutes()).padStart(2, '0')}
+                        </Text>
+                        <Text style={styles.sessionTitle}>{nextNudge.title}</Text>
+                        <Text style={styles.sessionDetail}>{nextNudge.body}</Text>
+                      </>
+                    ) : (
+                      <Text style={styles.sessionDetail}>No follow-up nudges queued right now.</Text>
+                    )}
+                  </View>
+                </>
+              ) : null}
+            </ContinuousSurface>
+            <Text style={styles.footer}>
+              Checks in if you run late, miss a couple of sessions, or take a few days off. Max 1 nudge a day, quiet between 21:30 and 08:00, and pauses after pain.
+            </Text>
+          </View>
+        ) : null}
+        {fallback.enabled && allowed === false ? (
+          <View testID="notifications-off" style={styles.permissionNotice} accessibilityLiveRegion="polite">
+            <Text style={styles.permissionTitle}>Notifications are off for FitLens</Text>
+            <Text style={styles.permissionBody}>
+              Your reminders are saved, but the phone won’t show them until you allow notifications.
+            </Text>
+            <Button
+              title="Open Android settings"
+              variant="secondary"
+              onPress={() => { Linking.openSettings().catch(() => setStatus('Couldn’t open settings. Find FitLens in Android settings → Apps.')); }}
+            />
+          </View>
+        ) : null}
         {__DEV__ ? (
           <Button
             title="Send a test reminder in 1 minute"
@@ -263,7 +373,13 @@ const styles = StyleSheet.create({
   divider: { marginHorizontal: 18, height: StyleSheet.hairlineWidth, backgroundColor: SETTINGS_COLORS.separator },
   section: { marginTop: 24 },
   sectionTitle: { marginHorizontal: 18, marginBottom: 8, fontSize: 13, fontWeight: '500', color: SETTINGS_COLORS.textSecondary },
+  nudgeStyleRow: { paddingHorizontal: 18, paddingVertical: 12, gap: 8 },
+  nudgePreview: { paddingHorizontal: 18, paddingVertical: 12, gap: 4 },
+  nudgePreviewLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, color: SETTINGS_COLORS.textSecondary },
   footer: { marginHorizontal: 18, marginTop: 8, fontSize: 13, lineHeight: 18, color: SETTINGS_COLORS.textSecondary },
+  permissionNotice: { marginHorizontal: 18, marginTop: space.md, padding: space.lg, gap: space.sm, borderRadius: 16, backgroundColor: colors.blushSoft },
+  permissionTitle: { ...type.h3 },
+  permissionBody: { ...type.caption, color: colors.ink },
   selection: { color: SETTINGS_COLORS.accentBlue, fontSize: 18 },
   testReminderAction: { marginTop: space.md },
   pressed: { opacity: 0.72 },

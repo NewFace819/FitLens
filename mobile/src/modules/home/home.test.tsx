@@ -8,6 +8,7 @@ import { toDateKey } from '../../shared/dates';
 import { getWeekSchedule } from '../workouts/schedule';
 import { weekStartOf } from '../../shared/dates';
 import { saveActivity } from '../activity/activity';
+import { actOnSession, startTraining } from '../training/session-model';
 const mockNavigate = jest.fn();
 jest.mock('../../navigation', () => ({
   useAppNavigation: () => ({ navigate: mockNavigate }),
@@ -37,7 +38,7 @@ test('Home renders shared planned session and opens Workout with its session id'
   expect(mockNavigate).toHaveBeenCalledWith('Workout', { session: 'ss-home' });
   Renderer.act(() => tree!.unmount());
 });
-test('saved manual activity immediately appears on Home via shared subscription', () => {
+test('Home omits Saved on this day history list and Practice with camera opens supported exercises', () => {
   let tree: Renderer.ReactTestRenderer;
   Renderer.act(() => {
     tree = Renderer.create(<Home />);
@@ -57,10 +58,89 @@ test('saved manual activity immediately appears on Home via shared subscription'
       at: new Date().toISOString(),
     });
   });
-  expect(
-    tree!.root
-      .findAllByType(Text)
-      .some(node => node.props.children === 'Park walk'),
-  ).toBe(true);
+  const texts = () =>
+    tree!.root.findAllByType(Text).map(node => {
+      const c = node.props.children;
+      return Array.isArray(c) ? c.join('') : String(c);
+    });
+  expect(texts().some(t => t.includes('Saved on this day'))).toBe(false);
+  expect(texts().includes('Start or resume workout')).toBe(false);
+  expect(texts().includes('Practice with camera')).toBe(true);
+
+  Renderer.act(() => {
+    tree!.root.findByProps({ label: 'Practice with camera' }).props.onPress();
+  });
+  expect(texts().includes('Goblet Squat')).toBe(true);
+  expect(texts().includes('Chair squat')).toBe(true);
+
+  Renderer.act(() => {
+    tree!.root.findByProps({ testID: 'camera-practice-goblet-squat' }).props.onPress();
+  });
+  expect(mockNavigate).toHaveBeenCalledWith('Camera', { exerciseId: 'goblet-squat' });
+
+  // Navigating to a past day hides Choose a workout & Practice with camera, shows Back to today and past activity.
+  Renderer.act(() => {
+    tree!.root.findByProps({ accessibilityLabel: 'Previous week' }).props.onPress();
+  });
+  expect(texts().includes('Back to today')).toBe(true);
+  expect(texts().includes('Practice with camera')).toBe(false);
+  expect(texts().includes('Choose a workout')).toBe(false);
+  expect(texts().includes('Log activity')).toBe(true);
+  expect(texts().includes('Today’s activity')).toBe(false);
+
+  // Back to today restores today's view, and Next week hides Log activity & Activity section.
+  Renderer.act(() => {
+    tree!.root.findByProps({ label: 'Back to today' }).props.onPress();
+  });
+  expect(texts().includes('Today’s activity')).toBe(true);
+
+  Renderer.act(() => {
+    tree!.root.findByProps({ accessibilityLabel: 'Next week' }).props.onPress();
+  });
+  expect(texts().includes('Back to today')).toBe(true);
+  expect(texts().includes('Practice with camera')).toBe(false);
+  expect(texts().includes('Log activity')).toBe(false);
+  expect(texts().includes('Today’s activity')).toBe(false);
+
+  Renderer.act(() => tree!.unmount());
+});
+
+test('an unfinished workout replaces the scheduled one on the today card and resumes it', () => {
+  const day = toDateKey(new Date());
+  const template = getWeekSchedule(weekStartOf(day))[0];
+  write(KEYS.sessions, [{ ...template, id: 'ss-home', date: day, status: 'planned' }]);
+  const now = Date.now();
+  let active = startTraining(
+    {
+      id: 'tr-home',
+      workoutId: template.workoutId,
+      sessionId: null,
+      title: 'Evening push',
+      plan: [{ exerciseId: 'push-up', setCount: 3, restSec: 0 }],
+    },
+    now,
+  )!;
+  active = actOnSession(active, { type: 'editSet', setIndex: 0, kg: 0, reps: 10 }, now);
+  active = actOnSession(active, { type: 'completeSet', setIndex: 0 }, now);
+  write(KEYS.activeTraining, active);
+
+  let tree: Renderer.ReactTestRenderer;
+  Renderer.act(() => {
+    tree = Renderer.create(<Home />);
+  });
+  const shown = (text: string) =>
+    tree!.root.findAllByType(Text).some(node => {
+      const c = node.props.children;
+      return (Array.isArray(c) ? c.join('') : String(c)).includes(text);
+    });
+  expect(shown('In progress')).toBe(true);
+  expect(shown('Evening push')).toBe(true);
+  expect(shown('1 of 3 sets done')).toBe(true);
+  expect(shown('Also scheduled today')).toBe(true);
+  expect(shown('Start workout')).toBe(false);
+  Renderer.act(() => {
+    tree!.root.findByProps({ label: 'Resume workout' }).props.onPress();
+  });
+  expect(mockNavigate).toHaveBeenCalledWith('Workout');
   Renderer.act(() => tree!.unmount());
 });

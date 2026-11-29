@@ -12,6 +12,7 @@ export const ROUTES = {
   checkIn: 'CheckIn',
   workouts: 'Workouts',
   plan: 'Plan',
+  workoutDetail: 'WorkoutDetail',
   onboarding: 'Onboarding',
   profile: 'Profile',
   insights: 'Insights',
@@ -30,13 +31,15 @@ export type RootStackParamList = {
   CheckIn: { history: string; fromWorkout?: boolean };
   Workouts: undefined;
   Plan: undefined;
+  // Hải — one workout (contract §12 param `workout`), e.g. opened from Home.
+  WorkoutDetail: { workout: string };
   // Thông
   Onboarding: undefined;
   Profile: undefined;
   Insights: undefined;
-  // Đức Huy — the session being trained. `session` (from Plan) or `workout` (free workout).
+  // Đức Huy — the session being trained. `session` (from Plan), `workout` (free workout), or `exercise` (quick 1-exercise).
   // `cameraReps` is set by the Camera screen when it returns (see Camera below).
-  Workout: { session?: string; workout?: string; cameraReps?: number } | undefined;
+  Workout: { session?: string; workout?: string; exercise?: string; cameraReps?: number } | undefined;
   Recap: { history: string };
   History: undefined;
   // Đỗ Huy — rep counter for one exercise. When done it returns the count with

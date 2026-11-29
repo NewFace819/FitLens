@@ -11,16 +11,34 @@ import { getStore } from '../src/modules/workouts/store';
 import PlanScreen from '../src/screens/PlanScreen';
 import WorkoutsScreen from '../src/screens/WorkoutsScreen';
 import { hydrate, localStorageView } from '../src/shared/storage';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+
+const clock = DateTimePickerAndroid as unknown as { nextTime: string | null; open: jest.Mock };
 
 const TODAY = '2026-11-12'; // a Thursday in the week of 2026-11-09
 
 const tick = () => new Promise<void>(r => setTimeout(() => r(), 5));
 
+const onStart = jest.fn();
+const onStartSession = jest.fn();
+let profile: Record<string, unknown> = {};
+let loadAdjust = 0;
+
 function Harness({ today }: { today: string }) {
   const [tab, setTab] = useState<'workouts' | 'plan'>('workouts');
   return (
     <View>
-      {tab === 'workouts' ? <WorkoutsScreen store={getStore()} /> : <PlanScreen store={getStore()} today={today} />}
+      {tab === 'workouts' ? (
+        <WorkoutsScreen store={getStore()} onStart={onStart} />
+      ) : (
+        <PlanScreen
+          store={getStore()}
+          today={today}
+          onStart={onStartSession}
+          getProfile={() => profile}
+          getLoadAdjust={() => loadAdjust}
+        />
+      )}
       {(['workouts', 'plan'] as const).map(t => (
         <Pressable key={t} testID={`tab-${t}`} onPress={() => setTab(t)}>
           <Text>{t}</Text>
@@ -34,6 +52,10 @@ function Harness({ today }: { today: string }) {
 const saved = { get: (key: string) => localStorageView.getItem(key) ?? undefined };
 
 async function render() {
+  onStart.mockClear();
+  profile = {};
+  loadAdjust = 0;
+  onStartSession.mockClear();
   await hydrate(null); // empty storage for every test
   let tree!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
@@ -164,6 +186,10 @@ test('detail: reps, order, add and remove exercises, rename', async () => {
   });
   await press(tree, 'create-workout');
   await press(tree, 'add-exercise');
+  // the picker offers How to beside exercises that have a guide, and only those
+  const shown = (id: string) => tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === id).length > 0;
+  expect(shown('pick-guide-goblet-squat')).toBe(true);
+  expect(shown('pick-guide-heel-slide')).toBe(false);
   await press(tree, 'exercise-goblet-squat');
   await press(tree, 'add-exercise');
   await press(tree, 'exercise-biceps-curl');
@@ -234,22 +260,96 @@ test('Plan: set a time and move a session to another day; a clash is refused', a
   expect(ids).toHaveLength(2);
 
   await press(tree, ids[0]);
-  await press(tree, 'hour-18');
-  await press(tree, 'minute-30');
+  clock.nextTime = '18:30';
+  await press(tree, 'time-other'); // Android clock dialog
+  expect(clock.open).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'time', is24Hour: true }));
   await press(tree, 'save-session');
   expect(text(tree)).toContain('18:30 · ');
 
   await press(tree, ids[1]);
   await press(tree, 'day-chip-2026-11-10'); // same day as the first one
-  await press(tree, 'hour-18');
-  await press(tree, 'minute-30');
+  await press(tree, 'time-other');
   await press(tree, 'save-session');
   expect(byId(tree, 'edit-error').props.children).toContain('already have a workout');
 
-  await press(tree, 'minute-45'); // different time on that day is fine
+  await press(tree, 'time-19:00'); // a quick pick: a different time on that day is fine
   await press(tree, 'save-session');
-  expect(text(tree)).toContain('18:45 · ');
+  expect(text(tree)).toContain('19:00 · ');
   expect(byId(tree, 'plan-status').props.children).toBe('Saved.');
+
+  // Cancelling the clock keeps the time that was there.
+  await press(tree, ids[1]);
+  clock.nextTime = 'dismiss';
+  await press(tree, 'time-other');
+  await press(tree, 'save-session');
+  expect(text(tree)).toContain('19:00 · ');
+});
+
+test('Start: a workout opens the workout screen with its id; an empty workout cannot start', async () => {
+  const { tree } = await render();
+  await press(tree, 'workout-tpl-upper');
+  await press(tree, 'start-workout');
+  expect(onStart).toHaveBeenCalledWith('tpl-upper');
+
+  await press(tree, 'back');
+  await ReactTestRenderer.act(async () => {
+    byId(tree, 'workout-name').props.onChangeText('Empty one');
+  });
+  await press(tree, 'create-workout');
+  expect(has(tree, 'start-workout')).toBe(false);
+});
+
+test('Start: a planned session opens the workout screen with the session id; a done one does not', async () => {
+  const { tree } = await render();
+  await press(tree, 'tab-plan');
+  await press(tree, 'add-2026-11-10');
+  await press(tree, 'pick-tpl-core');
+  const id = [...new Set(tree.root
+    .findAll(n => typeof n.props.testID === 'string' && n.props.testID.startsWith('session-') && typeof n.type === 'string')
+    .map(n => n.props.testID as string))][0];
+  await press(tree, id);
+  await press(tree, 'start-session');
+  expect(onStartSession).toHaveBeenCalledWith(id.replace('session-', ''));
+
+  await press(tree, id);
+  await press(tree, 'mark-done');
+  await press(tree, id);
+  expect(has(tree, 'start-session')).toBe(false);
+});
+
+const nativeRows = (tree: ReactTestRenderer.ReactTestRenderer, id: string) =>
+  tree.root.findAll(n => n.props.testID === id && typeof n.type === 'string');
+const checked = (tree: ReactTestRenderer.ReactTestRenderer, id: string) => byId(tree, id).props.selected;
+
+test('Build my week starts from the saved profile; profile areas to avoid cannot be unticked', async () => {
+  const { tree } = await render();
+  profile = { goal: 'strength', daysPerWeek: 4, minutes: 30, equipment: ['dumbbells', 'bands'], avoidRegions: ['knees'] };
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week');
+  expect(checked(tree, 'goal-strength')).toBe(true);
+  expect(checked(tree, 'days-4')).toBe(true);
+  expect(checked(tree, 'equip-dumbbells')).toBe(true);
+  expect(checked(tree, 'avoid-knees')).toBe(true);
+  expect(has(tree, 'avoid-locked-note')).toBe(true);
+  await press(tree, 'avoid-knees'); // locked: stays ticked
+  expect(checked(tree, 'avoid-knees')).toBe(true);
+  await press(tree, 'avoid-back'); // an extra area can be added for this week, and removed again
+  expect(checked(tree, 'avoid-back')).toBe(true);
+  await press(tree, 'avoid-back');
+  expect(checked(tree, 'avoid-back')).toBe(false);
+  await press(tree, 'preview-draft');
+  expect(nativeRows(tree, 'draft-row')).toHaveLength(4);
+  expect(text(tree)).not.toContain('Lower-body foundations');
+});
+
+test('a pain week from check-in gives a lighter draft and says why', async () => {
+  const { tree } = await render();
+  loadAdjust = -0.3;
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week'); // empty profile → defaults, 3 days
+  await press(tree, 'preview-draft');
+  expect(nativeRows(tree, 'draft-row')).toHaveLength(2);
+  expect(byId(tree, 'draft-adjust-note').props.children).toContain('pain');
 });
 
 test('workout and planned-session start callbacks carry the owner IDs', async () => {
@@ -267,5 +367,148 @@ test('workout and planned-session start callbacks carry the owner IDs', async ()
   await press(tree, `session-${added.session.id}`);
   await press(tree, 'start-session');
   expect(onStart).toHaveBeenLastCalledWith(added.session.id);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('Plan: build your own combination, saved as your workout and planned on that day', async () => {
+  const { tree } = await render();
+  await press(tree, 'tab-plan');
+  await press(tree, 'add-2026-11-10');
+  await press(tree, 'add-tab-build');
+  expect(byId(tree, 'combo-add').props.disabled).toBe(true);
+  await press(tree, 'combo-goblet-squat');
+  await press(tree, 'combo-biceps-curl');
+  expect(text(tree)).toContain('1. Goblet Squat');
+  expect(text(tree)).toContain('2. Biceps Curl');
+  await ReactTestRenderer.act(async () => {
+    byId(tree, 'combo-name').props.onChangeText('Leg + arm day');
+  });
+  await press(tree, 'combo-add');
+  expect(byId(tree, 'plan-status').props.children).toBe('Added Leg + arm day.');
+  expect(byId(tree, 'day-2026-11-10').findAllByProps({ children: 'Leg + arm day' }).length).toBeGreaterThan(0);
+
+  const mine = getStore().listWorkouts().find(w => w.title === 'Leg + arm day');
+  expect(mine?.source).toBe('custom');
+  expect(mine?.items.map(i => i.exerciseId)).toEqual(['goblet-squat', 'biceps-curl']);
+
+  // It can be picked again from saved workouts, and the builder starts empty next time.
+  await press(tree, 'add-2026-11-11');
+  expect(has(tree, `pick-${mine!.id}`)).toBe(true);
+  await press(tree, 'add-tab-build');
+  expect(byId(tree, 'combo-add').props.disabled).toBe(true);
+});
+
+test('Workouts: Quick 1 exercise picker warns on painful regions and starts without creating a custom workout', async () => {
+  await render();
+  const store = getStore();
+  const beforeCount = store.listWorkouts().length;
+  const onStartExercise = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <WorkoutsScreen
+        store={store}
+        onStart={onStart}
+        onStartExercise={onStartExercise}
+        exerciseCautionRegions={{ recentPain: ['knees'] }}
+      />,
+    );
+  });
+
+  await press(tree, 'quick-pick-exercise');
+  await ReactTestRenderer.act(async () => {
+    byId(tree, 'quick-exercise-search').props.onChangeText('goblet');
+  });
+  expect(has(tree, 'quick-ex-goblet-squat')).toBe(true);
+  expect(has(tree, 'quick-caution-goblet-squat')).toBe(true);
+  expect(has(tree, 'quick-ex-biceps-curl')).toBe(false);
+  await press(tree, 'quick-ex-goblet-squat');
+  expect(has(tree, 'quick-caution-confirm')).toBe(true);
+  await press(tree, 'quick-caution-confirm');
+  expect(onStartExercise).toHaveBeenLastCalledWith('goblet-squat');
+  expect(store.listWorkouts().length).toBe(beforeCount);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('Plan: 1 exercise tab warns on painful regions and adds a single exercise to a day', async () => {
+  await render();
+  const store = getStore();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanScreen
+        store={store}
+        today={TODAY}
+        exerciseCautionRegions={{ recentPain: ['knees'] }}
+      />,
+    );
+  });
+
+  await press(tree, 'add-2026-11-10');
+  await press(tree, 'add-tab-exercise');
+  await ReactTestRenderer.act(async () => {
+    byId(tree, 'plan-exercise-search').props.onChangeText('goblet');
+  });
+  expect(has(tree, 'plan-ex-caution-goblet-squat')).toBe(true);
+  await press(tree, 'plan-ex-goblet-squat');
+  expect(has(tree, 'plan-caution-confirm')).toBe(true);
+  await press(tree, 'plan-caution-confirm');
+  expect(byId(tree, 'plan-status').props.children).toBe('Added Goblet Squat.');
+  expect(byId(tree, 'day-2026-11-10').findAllByProps({ children: 'Goblet Squat' }).length).toBeGreaterThan(0);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('WorkoutDetail warns on recent pain or avoided regions without blocking Start, and clears when offending exercises are removed', async () => {
+  await hydrate(null);
+  const store = getStore();
+  const startCb = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <WorkoutsScreen
+        store={store}
+        onStart={startCb}
+        cautionRegions={{ recentPain: ['knees'], profile: ['wrists'] }}
+      />,
+    );
+  });
+
+  // Lower Body has goblet-squat (knees) → banner + item caution shown, Start still works.
+  await press(tree, 'workout-tpl-lower');
+  expect(has(tree, 'pain-warning-banner')).toBe(true);
+  expect(text(tree)).toContain('knees');
+  expect(has(tree, 'item-caution-0')).toBe(true);
+  await press(tree, 'start-workout');
+  expect(startCb).toHaveBeenLastCalledWith('tpl-lower');
+
+  // A workout with no knee/wrist exercises (Core) shows no warning banner.
+  await press(tree, 'back');
+  await press(tree, 'workout-tpl-core');
+  expect(has(tree, 'pain-warning-banner')).toBe(false);
+
+  // Create a custom workout with one knee exercise + one core exercise; removing the knee exercise clears the banner.
+  await press(tree, 'back');
+  const custom = store.createWorkout({
+    title: 'Knee check',
+    items: [
+      { exerciseId: 'chair-squat', sets: 2, reps: '10', rest: 60 },
+      { exerciseId: 'dead-bug', sets: 2, reps: '8', rest: 45 },
+    ],
+  });
+  await ReactTestRenderer.act(async () => {
+    tree.unmount();
+    tree = ReactTestRenderer.create(
+      <WorkoutsScreen
+        store={store}
+        onStart={startCb}
+        cautionRegions={{ profile: ['knees'] }}
+      />,
+    );
+  });
+  await press(tree, `workout-${custom!.id}`);
+  expect(has(tree, 'pain-warning-banner')).toBe(true);
+  expect(text(tree)).toContain('areas to avoid');
+  await press(tree, 'remove-0');
+  expect(has(tree, 'pain-warning-banner')).toBe(false);
   await ReactTestRenderer.act(async () => tree.unmount());
 });

@@ -7,8 +7,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { AppDock, tabState } from './src/modules/home/Dock';
 import { getStartupRoute } from './src/modules/onboarding/onboarding';
 import { syncReminderNotifications } from './src/modules/reminders/notifications';
 import { startDeviceReminders } from './src/modules/reminders/device';
@@ -25,7 +26,7 @@ import CheckInScreen from './src/screens/check-in';
 import DevHub from './src/screens/dev-hub';
 import RemindersScreen from './src/screens/reminders';
 import RhythmScreen from './src/screens/rhythm';
-import { PlanRoute, WorkoutsRoute } from './src/screens/workouts-routes';
+import { PlanRoute, WorkoutDetailRoute, WorkoutsRoute } from './src/screens/workouts-routes';
 import type { RootStackParamList } from './src/shared/routes';
 import { ensureSeeded } from './src/shared/seed';
 import { hydrate } from './src/shared/storage';
@@ -33,12 +34,15 @@ import { nativePersistence } from './src/shared/storage-native';
 import { colors } from './src/ui/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const navigation = createNavigationContainerRef<RootStackParamList>();
 startDeviceReminders(notifyKitScheduler); // real Android reminders, kept in step with the schedule (Tu)
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.background } };
 
 export default function App() {
   const [ready, setReady] = useState(false);
   const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList>('Home');
+  const [route, setRoute] = useState<string | undefined>();
+  const trackRoute = () => setRoute(navigation.getCurrentRoute()?.name);
 
   useEffect(() => {
     hydrate(nativePersistence)
@@ -57,27 +61,32 @@ export default function App() {
       <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
       {ready ? (
-        <NavigationContainer theme={theme}>
-          <Stack.Navigator
-            initialRouteName={initialRoute}
-            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
-          >
-            <Stack.Screen name="Welcome" component={IntroductionFlow} />
-            <Stack.Screen name="Home" component={DevHub} />
-            <Stack.Screen name="Rhythm" component={RhythmScreen} />
-            <Stack.Screen name="Reminders" component={RemindersScreen} />
-            <Stack.Screen name="CheckIn" component={CheckInScreen} />
-            <Stack.Screen name="Workouts" component={WorkoutsRoute} />
-            <Stack.Screen name="Plan" component={PlanRoute} />
-            {/* Registered up front; placeholders until each owner replaces the screen file. */}
-            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
-            <Stack.Screen name="Profile" component={ProfileScreen} />
-            <Stack.Screen name="Insights" component={InsightsScreen} />
-            <Stack.Screen name="Workout" component={WorkoutScreen} />
-            <Stack.Screen name="Recap" component={RecapScreen} />
-            <Stack.Screen name="History" component={HistoryScreen} />
-            <Stack.Screen name="Camera" component={CameraScreen} />
-          </Stack.Navigator>
+        <NavigationContainer ref={navigation} theme={theme} onReady={trackRoute} onStateChange={trackRoute}>
+          {/* The dock is pinned below the stack and shows only on the tab screens (Dock.tsx). */}
+          <View style={{ flex: 1 }}>
+            <Stack.Navigator
+              initialRouteName={initialRoute}
+              screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
+            >
+              <Stack.Screen name="Welcome" component={IntroductionFlow} />
+              <Stack.Screen name="Home" component={DevHub} />
+              <Stack.Screen name="Rhythm" component={RhythmScreen} />
+              <Stack.Screen name="Reminders" component={RemindersScreen} />
+              <Stack.Screen name="CheckIn" component={CheckInScreen} />
+              <Stack.Screen name="Workouts" component={WorkoutsRoute} />
+              <Stack.Screen name="Plan" component={PlanRoute} />
+              <Stack.Screen name="WorkoutDetail" component={WorkoutDetailRoute} />
+              {/* Registered up front; placeholders until each owner replaces the screen file. */}
+              <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+              <Stack.Screen name="Profile" component={ProfileScreen} />
+              <Stack.Screen name="Insights" component={InsightsScreen} />
+              <Stack.Screen name="Workout" component={WorkoutScreen} />
+              <Stack.Screen name="Recap" component={RecapScreen} />
+              <Stack.Screen name="History" component={HistoryScreen} />
+              <Stack.Screen name="Camera" component={CameraScreen} />
+            </Stack.Navigator>
+          </View>
+          <AppDock current={route} onSelect={tab => navigation.reset(tabState(tab))} />
         </NavigationContainer>
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>

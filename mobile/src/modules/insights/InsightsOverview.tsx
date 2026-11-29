@@ -2,7 +2,6 @@ import React from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { HomeDock } from '../home/Dock';
 import { insightsRounded, insightsText } from './insights-fonts';
 import { formatTimeTrained, type MonthSummary } from './monthly-recap-model';
 import { SQUIRCLE_PATH } from './year-paths';
@@ -32,7 +31,7 @@ export function InsightsOverview({
   flipbookCount?: number;
 }) {
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -225,9 +224,6 @@ export function InsightsOverview({
 
         <Text style={styles.sampleNote}>Workout history data</Text>
       </ScrollView>
-
-      {/* Persistent Dock */}
-      <HomeDock />
     </SafeAreaView>
   );
 }

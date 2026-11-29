@@ -8,7 +8,17 @@ Status: React Native CLI project on the shared data layer from `docs/design/DATA
 - **Hải:** Workouts (list, detail with editing: rename, sets/reps, reorder, add/remove exercises; editing a routine makes your own copy) and Plan (build a week from a few answers, add/remove/mark-done sessions, change day and 24-hour time, copy a week). Built on the same pure-JS models as the browser prototype. Not done yet: drag-and-drop, adapting a workout to time/equipment.
 - History, Profile, Mascot are placeholders.
 
-Not yet run on a device or emulator (no Android SDK on the dev machine); covered by Jest tests that render the screens. See `docs/PROJECT_STATE.md`.
+Covered by Jest tests that render the screens. Not yet confirmed on a device or emulator by hand; see `docs/PROJECT_STATE.md`.
+
+### Try the app without installing the Android SDK
+
+GitHub builds an installable release APK (workflow *Android APK*, `.github/workflows/android-apk.yml`; it runs on pull requests that touch `mobile/` or `prototype/`, and on pushes to `main`).
+
+1. On GitHub open the repo, then *Actions*, then the latest successful *Android APK* run (or the *Checks* tab of a pull request).
+2. Under *Artifacts* download `fitlens-release-apk` and unzip it to get the `.apk`.
+3. Copy it to an Android phone (Android 7 or newer) and open it. Android asks to allow installing from this source; allow it for the app you used to open the file.
+
+It is built for real phones (`arm64-v8a`) and signed with the debug key, so it is for testing and demos only. For the emulator run the workflow by hand (*Run workflow*) with architectures `x86_64`. To change code and see it live you still need the full setup below.
 
 ## Requirements
 
@@ -18,6 +28,29 @@ Not yet run on a device or emulator (no Android SDK on the dev machine); covered
 - An Android emulator or a phone with USB debugging
 
 Guide: https://reactnative.dev/docs/set-up-your-environment (choose Android).
+
+### Windows setup, step by step
+
+What the build needs (from `android/build.gradle`): compile SDK **37**, build-tools **37.0.0**, NDK **27.1.12297006**. Gradle 9.4.1 downloads itself on the first build.
+
+1. **Node.js 22 LTS** from nodejs.org. Check: `node -v` shows v22.11 or newer.
+2. **JDK 17**: install *Microsoft Build of OpenJDK 17* or *Eclipse Temurin 17* (MSI). Then set the user variable `JAVA_HOME` to its folder, e.g. `C:\Program Files\Microsoft\jdk-17.x.x-hotspot`. Check in a new terminal: `java -version` shows 17.
+3. **Android Studio** (latest). On first start choose *Standard* setup. Then *More Actions → SDK Manager*:
+   - *SDK Platforms*: tick **Android 17 (API 37)** (needed to compile) and one image to run, e.g. **Android 16 (API 36)** with *Google APIs x86_64 system image* (tick *Show Package Details*).
+   - *SDK Tools* (tick *Show Package Details*): **Android SDK Build-Tools 37.0.0**, **NDK (Side by side) 27.1.12297006**, **Android SDK Platform-Tools**, **Android Emulator**.
+4. **Environment variables** (Start → "Edit environment variables for your account"):
+   - `ANDROID_HOME` = `%LOCALAPPDATA%\Android\Sdk`
+   - Add to `Path`: `%LOCALAPPDATA%\Android\Sdk\platform-tools`
+   - Open a new terminal and check: `adb --version`.
+5. **A device**: either *Device Manager → Create device* (e.g. Pixel 8, API 36 image) and start it, or a phone with *Developer options → USB debugging* on. `adb devices` must list it.
+6. **Run** (two terminals, in `mobile/`): `npm ci` once, then `npm start` and `npm run android`. The first build takes 10–20 minutes.
+
+If it fails:
+- *Unsupported class file major version* / Gradle errors about Java → `JAVA_HOME` is not JDK 17. Fix it and run `cd android && gradlew --stop`.
+- *SDK location not found* → `ANDROID_HOME` is missing, or create `android/local.properties` with `sdk.dir=C:\\Users\\<you>\\AppData\\Local\\Android\\Sdk` (this file is not committed).
+- *Failed to install the app / no devices* → start the emulator first and check `adb devices`.
+- Phone shows a red "Unable to load script" screen → run `adb reverse tcp:8081 tcp:8081` and reload, and make sure `npm start` is running.
+- Very long path errors → keep the repo near the drive root (e.g. `C:\dev\FitLens`).
 
 ## Run
 
@@ -39,10 +72,14 @@ App.tsx                  # NavigationContainer + stack; hydrates storage, seeds 
 src/
 ├── navigation.ts        # typed navigation helpers (React Navigation native stack)
 ├── screens/             # Thin screens: call module functions only
-│   ├── dev-hub.tsx      # 'Home' — TEMPORARY until Home + dock (Đỗ Huy)
+│   ├── dev-hub.tsx      # Home + dock (Đỗ Huy; merged in PR #10)
 │   ├── rhythm.tsx       # Tu
 │   ├── reminders.tsx    # Tu
 │   ├── check-in.tsx     # Tu  (route 'CheckIn', param { history })
+│   ├── welcome.tsx      # Thông
+│   ├── WorkoutsScreen.tsx, WorkoutDetailScreen.tsx, PlanScreen.tsx  # Hải (store + callbacks as props)
+│   ├── workouts-routes.tsx  # Hải: routes 'Workouts', 'WorkoutDetail', 'Plan' (navigation lives here)
+│   └── placeholder.tsx + onboarding, profile, insights, workout, recap, history, camera  # stand-ins; each owner replaces their file
 ├── shared/              # Contract §1, 2, 4, 8, 12 — everyone imports, nobody re-types
 │   ├── constants.ts     # enums: Region, ExerciseFeedback, SessionStatus, …
 │   ├── dates.ts         # YYYY-MM-DD, HH:mm, weekStartOf (Monday)
@@ -60,7 +97,8 @@ src/
 │   ├── workouts/        # Hải: store.ts binds ../prototype models (workout, schedule, draft, exercises)
 │   │                    #   to shared storage; schedule.ts/exercises.ts = contract functions
 │   ├── profile/         # Thông    ⚠️ placeholder
-│   └── mascot/          # Đỗ Huy   ⚠️ placeholder
+│   ├── mascot/          # Đỗ Huy: expressions and reactions
+│   └── camera/          # Đỗ Huy: native pose stream + PR #15 squat counter
 └── ui/                  # theme, shared components (components.tsx; parts.tsx for Hải's screens), mascot faces, useStore()
 ```
 
@@ -82,6 +120,6 @@ Rules (from the contract):
   - Jest uses the library's own mock (`jest.setup.js`).
 
 ## Architecture Highlights
-- **On-Device Vision:** Pose estimation (MediaPipe) runs locally on the phone's RAM. On React Native this needs a native Android module or a camera frame-processor plugin; approach not chosen yet.
+- **On-Device Vision (DO2, decided 2026-11-24):** native Android CameraX 1.4.2 + MediaPipe Pose Landmarker Lite (`tasks-vision` 0.10.35). CameraX owns permission/lifecycle/preview and a worker runs pose inference; React Native receives normalized landmarks and feeds the shared PR #15 squat counter. Chosen over a WebView to keep one Android camera lifecycle and bundle the model for offline use. No extra npm camera package or CDN is required. See [camera implementation and verification](src/modules/camera/README.md). Android emulator preview/inference and ARM64 APK build are verified; real-phone squat accuracy is still pending (#37).
 - **Local Storage:** SQLite for offline workout caching and streak tracking.
-- **Privacy:** Zero video retention; only joint angles and rep statistics are transmitted.
+- **Privacy:** Zero video retention. Camera pixels stay in RAM on the device; no camera frames, video or landmarks are uploaded. Only a confirmed rep count returns to the local Workout screen.
