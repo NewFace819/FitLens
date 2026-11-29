@@ -282,13 +282,13 @@ export default function WorkoutScreen() {
     s => s.status === 'planned',
   );
   // Timers live in the fixed footer so they stay visible while the set list is scrolled.
-  // Rest is not counted down; the set timer restarts when a set is completed.
+  // Rest is not counted down; the exercise timer restarts when moving to the next exercise.
   const timerFooter =
     session && view && exercise && !showConflict && !terminal ? (
       <View style={styles.timerBar} accessibilityLiveRegion="none">
         <View style={styles.timerCell}>
-          <Text style={type.caption}>This set</Text>
-          <Text style={type.big} accessibilityLabel={`This set ${time(setElapsedMs(view))}`}>
+          <Text style={type.caption}>This exercise</Text>
+          <Text style={type.big} accessibilityLabel={`This exercise ${time(setElapsedMs(view))}`}>
             {time(setElapsedMs(view))}
           </Text>
         </View>

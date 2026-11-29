@@ -338,18 +338,22 @@ test('opening Workout with a chosen workout starts it straight away', async () =
   expect(button('Complete set')).toBeDefined();
 });
 
-test('the set timer restarts on Complete set while the total keeps running', async () => {
+test('the exercise timer keeps running across sets and restarts on Next exercise while total keeps running', async () => {
   await click(getStore().getWorkout('tpl-upper')!.title);
   await act(async () => { jest.advanceTimersByTime(90000); });
   const text = () => JSON.stringify(app.toJSON());
-  expect(text()).toContain('This set 1:30');
+  expect(text()).toContain('This exercise 1:30');
   await enter('Set 1 weight in kg', '0');
   await enter('Set 1 repetitions', '10');
   await click('Complete set');
   await act(async () => { jest.advanceTimersByTime(20000); });
-  expect(text()).toContain('This set 0:20');
+  expect(text()).toContain('This exercise 1:50');
   expect(text()).toContain('Total 1:50');
   expect(button('Skip rest')).toBeUndefined();
+  await click('Next exercise (skip unfinished sets)');
+  await act(async () => { jest.advanceTimersByTime(15000); });
+  expect(text()).toContain('This exercise 0:15');
+  expect(text()).toContain('Total 2:05');
 });
 
 test('bad characters never reach a set field, and an invalid value clears on leaving it', async () => {
