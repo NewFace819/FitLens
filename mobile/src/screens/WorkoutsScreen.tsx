@@ -1,34 +1,18 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
-import type { AppStore, ExerciseInfo, Region, Workout } from '../modules/workouts/types';
+import type { AppStore, Workout } from '../modules/workouts/types';
 import { Button, Heading, Sheet } from '../ui/parts';
 import WorkoutDetailScreen from './WorkoutDetailScreen';
 import { colors } from '../ui/theme';
-
-export function pickRandomExercise(
-  exercises: ExerciseInfo[],
-  avoidRegions: Region[] = [],
-  rand: () => number = Math.random,
-): ExerciseInfo | null {
-  if (!exercises.length) return null;
-  const avoid = new Set(avoidRegions);
-  const safe = avoid.size
-    ? exercises.filter(ex => !ex.regions.some(r => avoid.has(r)))
-    : exercises;
-  const pool = safe.length ? safe : exercises;
-  return pool[Math.floor(rand() * pool.length)] ?? pool[0];
-}
 
 export default function WorkoutsScreen({
   store,
   onStart,
   onStartExercise,
-  avoidRegions = [],
 }: {
   store: AppStore;
   onStart?: (workoutId: string) => void;
   onStartExercise?: (exerciseId: string) => void;
-  avoidRegions?: Region[];
 }) {
   const [workouts, setWorkouts] = useState<Workout[]>(() => store.listWorkouts());
   const [detail, setDetail] = useState<string | null>(null);
@@ -47,12 +31,6 @@ export default function WorkoutsScreen({
           ex.equipment.some(eq => eq.toLowerCase().includes(trimmedQuery)),
       )
     : exercises;
-
-  const startRandom = () => {
-    if (!onStartExercise) return;
-    const picked = pickRandomExercise(exercises, avoidRegions);
-    if (picked) onStartExercise(picked.id);
-  };
 
   const create = () => {
     const title = name.trim();
@@ -112,26 +90,14 @@ export default function WorkoutsScreen({
           <Text style={styles.meta}>
             Jump straight into one exercise without creating a routine.
           </Text>
-          <View style={styles.quickActions}>
-            <View style={styles.quickBtn}>
-              <Button
-                label="Pick exercise"
-                onPress={() => {
-                  setQuery('');
-                  setPickerOpen(true);
-                }}
-                testID="quick-pick-exercise"
-              />
-            </View>
-            <View style={styles.quickBtn}>
-              <Button
-                kind="secondary"
-                label="Surprise me"
-                onPress={startRandom}
-                testID="quick-random-exercise"
-              />
-            </View>
-          </View>
+          <Button
+            label="Pick exercise"
+            onPress={() => {
+              setQuery('');
+              setPickerOpen(true);
+            }}
+            testID="quick-pick-exercise"
+          />
         </View>
       )}
       <View style={styles.create}>
@@ -208,8 +174,6 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 8,
   },
-  quickActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  quickBtn: { flex: 1 },
   pickerList: { maxHeight: 360, marginTop: 10 },
   pickerRow: {
     paddingVertical: 12,

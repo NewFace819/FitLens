@@ -27,7 +27,6 @@ export function WorkoutsRoute() {
         store={getStore()}
         onStart={(workout) => nav.navigate('Workout', { workout })}
         onStartExercise={(exercise) => nav.navigate('Workout', { exercise })}
-        avoidRegions={getProfile().avoidRegions}
       />
     </SafeAreaView>
   );

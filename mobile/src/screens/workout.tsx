@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
 import { Alert, AppState, StyleSheet, Text, View } from 'react-native';
-import { useAppNavigation, useAppRoute } from '../navigation';
+import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
 import { getLastSets } from '../modules/history/history';
 import {
   advanceClock,
@@ -229,6 +229,14 @@ export default function WorkoutScreen() {
     latestChange.current(s => applyCameraReps(s, target, cameraReps, Date.now()));
   }, [cameraReps, nav]);
 
+  const [discarded, setDiscarded] = useState(false);
+  useEffect(() => {
+    if (discarded && !busy && pending === 0 && !session) {
+      setDiscarded(false);
+      goBackOrHome(nav);
+    }
+  }, [discarded, busy, pending, session, nav]);
+
   const discard = () =>
     Alert.alert(
       'Discard this workout?',
@@ -247,6 +255,7 @@ export default function WorkoutScreen() {
               publish(null);
               setAck(0);
               setError('');
+              setDiscarded(true);
             } catch (e) {
               message(e);
             } finally {
