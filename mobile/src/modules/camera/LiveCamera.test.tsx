@@ -48,7 +48,7 @@ test('permission denial never mounts the camera and retains an explicit enable a
   expect(tree!.root.findAllByType(NativePoseCamera)).toHaveLength(0);
   expect(tree!.root.findByProps({ label: 'Enable camera' })).toBeDefined();
 });
-test('no-pose frames cannot enable Start; background stops capture', async () => {
+test('starts counting automatically without a Start button; no-pose stays at 0 and background stops capture', async () => {
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
   let change: (state: 'background') => void = () => {};
   jest
@@ -66,10 +66,9 @@ test('no-pose frames cannot enable Start; background stops capture', async () =>
         nativeEvent: { tMs: 100, width: 640, height: 480, landmarks: [] },
       });
   });
-  const start = tree!.root
-    .findAllByType(Button)
-    .find(button => button.props.label === 'Start counting');
-  expect(start!.props.disabled).toBe(true);
+  const buttons = tree!.root.findAllByType(Button);
+  expect(buttons.find(b => b.props.label === 'Start counting')).toBeUndefined();
+  expect(buttons.find(b => b.props.label === 'Done · 0 reps')).toBeDefined();
   Renderer.act(() => change('background'));
   expect(tree!.root.findByType(NativePoseCamera).props.active).toBe(false);
 });

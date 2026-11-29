@@ -39,7 +39,13 @@ export function LiveCamera({
   onFinish: (reps: number) => void;
 }) {
   const focused = useIsFocused();
-  const session = useRef(new CameraSession()).current;
+  const sessionRef = useRef<CameraSession | null>(null);
+  if (sessionRef.current === null) {
+    const initial = new CameraSession();
+    initial.start();
+    sessionRef.current = initial;
+  }
+  const session = sessionRef.current;
   const [permission, setPermission] = useState<
       'checking' | 'granted' | 'denied' | 'blocked'
     >('checking'),
@@ -48,7 +54,7 @@ export function LiveCamera({
         AppState.currentState !== 'inactive',
     ),
     [front, setFront] = useState(false),
-    [mode, setMode] = useState<'preview' | 'running' | 'paused'>('preview'),
+    [mode, setMode] = useState<'running' | 'paused'>('running'),
     [pose, setPose] = useState(empty),
     [frame, setFrame] = useState<PoseFrame | null>(null),
     [error, setError] = useState(''),
@@ -153,10 +159,6 @@ export function LiveCamera({
     setFrame(value);
     setPose(session.frame(value));
   }
-  function start() {
-    setPose(session.start());
-    setMode('running');
-  }
   function pause() {
     setPose(session.pause());
     setMode('paused');
@@ -175,8 +177,6 @@ export function LiveCamera({
     ? 'Preparing camera…'
     : !pose.visible
     ? 'Bring your full leg into view'
-    : mode === 'preview'
-    ? 'Ready when you are'
     : pose.isDown
     ? 'Now stand tall'
     : 'Squat down';
@@ -350,63 +350,51 @@ export function LiveCamera({
                   : pose.visible
                   ? pose.angle === null
                     ? 'Stand side-on before starting.'
-                    : `Knee angle ${Math.round(pose.angle)}° · ${
-                        mode === 'preview'
-                          ? 'Press Start to count.'
-                          : 'Move at your own pace.'
-                      }`
+                    : `Knee angle ${Math.round(pose.angle)}° · Move at your own pace.`
                   : 'Turn sideways. Keep your feet in frame and use good lighting.')}
             </Text>
           </View>
           {error && <Button label="Retry camera" onPress={retry} />}
-          {mode === 'preview' ? (
-            <Button
-              label="Start counting"
-              disabled={!pose.visible || !!error || !received}
-              onPress={start}
-            />
-          ) : (
-            <View style={{ gap: 8 }}>
-              <View style={s.actions}>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    label={mode === 'paused' ? 'Resume' : 'Pause'}
-                    disabled={!!error}
-                    onPress={mode === 'paused' ? resume : pause}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    quiet
-                    label="Reset"
-                    onPress={() =>
-                      Alert.alert(
-                        'Reset count?',
-                        'This clears reps in the current camera session only.',
-                        [
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Reset',
-                            onPress: () => {
-                              setPose(session.start());
-                              setMode('running');
-                            },
-                          },
-                        ],
-                      )
-                    }
-                  />
-                </View>
+          <View style={{ gap: 8 }}>
+            <View style={s.actions}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label={mode === 'paused' ? 'Resume' : 'Pause'}
+                  disabled={!!error}
+                  onPress={mode === 'paused' ? resume : pause}
+                />
               </View>
-              <Button
-                label={`Done · ${pose.reps} reps`}
-                onPress={() => {
-                  session.pause();
-                  onFinish(pose.reps);
-                }}
-              />
+              <View style={{ flex: 1 }}>
+                <Button
+                  quiet
+                  label="Reset"
+                  onPress={() =>
+                    Alert.alert(
+                      'Reset count?',
+                      'This clears reps in the current camera session only.',
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Reset',
+                          onPress: () => {
+                            setPose(session.start());
+                            setMode('running');
+                          },
+                        },
+                      ],
+                    )
+                  }
+                />
+              </View>
             </View>
-          )}
+            <Button
+              label={`Done · ${pose.reps} reps`}
+              onPress={() => {
+                session.pause();
+                onFinish(pose.reps);
+              }}
+            />
+          </View>
           <Text style={s.note}>
             Counts movement repetitions, not exercise form. Stop if you feel
             pain.
