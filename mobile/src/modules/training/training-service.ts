@@ -53,7 +53,7 @@ export async function saveActiveTraining(
 }
 
 export async function beginWorkout(
-  params: { workout?: string; session?: string },
+  params: { workout?: string; session?: string; exercise?: string },
   restSec?: number,
   nowMs = Date.now(),
   replace?: Pick<ActiveTraining, 'id' | 'revision'>,
@@ -62,16 +62,37 @@ export async function beginWorkout(
     throw new Error('Resume or discard the current workout first.');
   if (restSec !== undefined && (!Number.isInteger(restSec) || restSec < 0 || restSec > 3600))
     throw new Error('Choose a rest time from 0 to 3600 seconds.');
-  const scheduled = params.session ? getSession(params.session) : null;
-  if (params.session && !scheduled)
-    throw new Error('Scheduled session no longer exists.');
-  if (scheduled && params.workout && params.workout !== scheduled.workoutId)
-    throw new Error('Workout and schedule do not match.');
-  const workout = getWorkout(scheduled?.workoutId ?? params.workout ?? '');
-  if (!workout || workout.items.some(item => !getExercise(item.exerciseId)))
-    throw new Error('Workout is unavailable.');
-  const session = startTraining(
-    {
+  if (params.exercise && (params.session || params.workout))
+    throw new Error('Choose either a workout or a single exercise.');
+
+  let startInput: Parameters<typeof startTraining>[0];
+  if (params.exercise) {
+    const ex = getExercise(params.exercise);
+    if (!ex) throw new Error('Exercise is unavailable.');
+    startInput = {
+      id: newId('hs'),
+      workoutId: `quick:${ex.id}`,
+      sessionId: null,
+      title: ex.name,
+      plan: [
+        {
+          exerciseId: ex.id,
+          setCount: ex.defaults?.sets ?? 3,
+          restSec: restSec ?? ex.defaults?.rest ?? 60,
+          targetReps: ex.defaults?.reps ?? '8–12',
+        },
+      ],
+    };
+  } else {
+    const scheduled = params.session ? getSession(params.session) : null;
+    if (params.session && !scheduled)
+      throw new Error('Scheduled session no longer exists.');
+    if (scheduled && params.workout && params.workout !== scheduled.workoutId)
+      throw new Error('Workout and schedule do not match.');
+    const workout = getWorkout(scheduled?.workoutId ?? params.workout ?? '');
+    if (!workout || workout.items.some(item => !getExercise(item.exerciseId)))
+      throw new Error('Workout is unavailable.');
+    startInput = {
       id: newId('hs'),
       workoutId: workout.id,
       sessionId: scheduled?.id ?? null,
@@ -82,9 +103,9 @@ export async function beginWorkout(
         restSec: restSec ?? item.rest,
         targetReps: item.reps,
       })),
-    },
-    nowMs,
-  );
+    };
+  }
+  const session = startTraining(startInput, nowMs);
   if (!session) throw new Error('Workout plan is invalid.');
   if (!replace) return saveActiveTraining(session);
 

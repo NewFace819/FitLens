@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
 import { Alert, AppState, StyleSheet, Text, View } from 'react-native';
-import { useAppNavigation, useAppRoute } from '../navigation';
+import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
 import { getLastSets } from '../modules/history/history';
 import {
   advanceClock,
@@ -25,7 +25,7 @@ import { getSession, getWeekSchedule } from '../modules/workouts/schedule';
 import { toDateKey, weekStartOf } from '../shared/dates';
 import { storageReady } from '../shared/storage';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
-import ExerciseGuideButton from '../ui/exercise-guide';
+import { ConfirmDialog } from '../ui/parts';
 import SafetyNotice from '../ui/safety-notice';
 import { colors, space, type } from '../ui/theme';
 import TrainingSetRow from './training-set-row';
@@ -35,7 +35,6 @@ import {
   cameraTargetReps,
   type CameraTarget,
 } from '../modules/training/camera-handoff';
-import { supportsCameraExercise } from '../modules/camera/camera-session';
 
 const time = (ms: number) =>
   `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(
@@ -46,8 +45,10 @@ const time = (ms: number) =>
 export default function WorkoutScreen() {
   const nav = useAppNavigation();
   const params = useAppRoute<'Workout'>().params;
-  const selectedId = params?.session ?? params?.workout;
-  const selectionKey = selectedId ? `${params?.session ? 'session' : 'workout'}:${selectedId}` : null;
+  const selectedId = params?.session ?? params?.workout ?? params?.exercise;
+  const selectionKey = selectedId
+    ? `${params?.session ? 'session' : params?.workout ? 'workout' : 'exercise'}:${selectedId}`
+    : null;
   const [initial] = useState(() => {
     try {
       return { session: getActiveTraining(), error: '' };
@@ -124,7 +125,7 @@ export default function WorkoutScreen() {
     if (selectionKey) setAcceptedSelection({ activeId, key: selectionKey });
   };
   const begin = async (
-    input: { workout?: string; session?: string },
+    input: { workout?: string; session?: string; exercise?: string },
     replace?: ActiveTraining,
   ) => {
     if (busyRef.current) return;
@@ -162,10 +163,10 @@ export default function WorkoutScreen() {
       const next = current.current.finishedAt
         ? current.current
         : actOnSession(
-            current.current,
-            { type: pain ? 'stopByPain' : 'finish' },
-            Date.now(),
-          );
+          current.current,
+          { type: pain ? 'stopByPain' : 'finish' },
+          Date.now(),
+        );
       publish(next); // Pain stops immediately, even when the device save later fails.
       const result = await completeWorkout(next);
       publish(null);
@@ -229,40 +230,38 @@ export default function WorkoutScreen() {
     latestChange.current(s => applyCameraReps(s, target, cameraReps, Date.now()));
   }, [cameraReps, nav]);
 
-  const discard = () =>
-    Alert.alert(
-      'Discard this workout?',
-      'Its sets will not be added to history.',
-      [
-        { text: 'Keep workout', style: 'cancel' },
-        {
-          text: 'Discard',
-          style: 'destructive',
-          onPress: async () => {
-            if (!current.current || busyRef.current || pending) return;
-            busyRef.current = true;
-            setBusy(true);
-            try {
-              await discardTraining(current.current.id);
-              publish(null);
-              setAck(0);
-              setError('');
-            } catch (e) {
-              message(e);
-            } finally {
-              busyRef.current = false;
-              setBusy(false);
-            }
-          },
-        },
-      ],
-    );
+  const [discarded, setDiscarded] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  useEffect(() => {
+    if (discarded && !busy && pending === 0 && !session) {
+      setDiscarded(false);
+      goBackOrHome(nav);
+    }
+  }, [discarded, busy, pending, session, nav]);
+
+  const discard = () => setConfirmDiscardOpen(true);
+  const confirmDiscard = async () => {
+    setConfirmDiscardOpen(false);
+    if (!current.current || busyRef.current || pending) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await discardTraining(current.current.id);
+      publish(null);
+      setAck(0);
+      setError('');
+      setDiscarded(true);
+    } catch (e) {
+      message(e);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
 
   const view = session ? advanceClock(session, now) : null;
   const exercise = view?.training.exercises[view.training.exerciseIndex];
   const timed = isDurationTarget(exercise?.targetReps);
-  // Only offer the camera where it can count (squats today, see camera-session.ts).
-  const cameraCounts = !!exercise && !timed && supportsCameraExercise(exercise.exerciseId);
   const exerciseIndex = view?.training.exerciseIndex;
   useEffect(() => setNotice(''), [exerciseIndex]);
   const lastSets = exercise ? getLastSets(exercise.exerciseId) : [];
@@ -272,24 +271,32 @@ export default function WorkoutScreen() {
   const locked = busy || terminal || session?.training.phase === 'paused';
   const matchesSelection = params?.session
     ? session?.sessionId === params.session
-    : session?.sessionId === null && session.workoutId === params?.workout;
+    : params?.exercise
+      ? session?.sessionId === null && session.workoutId === `quick:${params.exercise}`
+      : session?.sessionId === null && session.workoutId === params?.workout;
   const showConflict = !!session && !!selectionKey && !matchesSelection &&
     !(acceptedSelection?.activeId === session.id && acceptedSelection.key === selectionKey);
   const selectedWorkoutId = showConflict
     ? params?.session ? getSession(params.session)?.workoutId : params?.workout
     : undefined;
-  const selectedTitle = selectedWorkoutId ? getStore().getWorkout(selectedWorkoutId)?.title : undefined;
+  const selectedTitle = showConflict
+    ? params?.exercise
+      ? getExercise(params.exercise)?.name
+      : selectedWorkoutId
+        ? getStore().getWorkout(selectedWorkoutId)?.title
+        : undefined
+    : undefined;
   const schedules = getWeekSchedule(weekStartOf(toDateKey(new Date()))).filter(
     s => s.status === 'planned',
   );
   // Timers live in the fixed footer so they stay visible while the set list is scrolled.
-  // Rest is not counted down; the exercise timer restarts when moving to the next exercise.
+  // Rest is not counted down; the set timer restarts when a set is completed.
   const timerFooter =
     session && view && exercise && !showConflict && !terminal ? (
       <View style={styles.timerBar} accessibilityLiveRegion="none">
         <View style={styles.timerCell}>
-          <Text style={type.caption}>This exercise</Text>
-          <Text style={type.big} accessibilityLabel={`This exercise ${time(setElapsedMs(view))}`}>
+          <Text style={type.caption}>This set</Text>
+          <Text style={type.big} accessibilityLabel={`This set ${time(setElapsedMs(view))}`}>
             {time(setElapsedMs(view))}
           </Text>
         </View>
@@ -350,8 +357,8 @@ export default function WorkoutScreen() {
             {pending || busy
               ? 'Saving…'
               : dirty
-              ? 'Not saved — retry below'
-              : 'Saved on device'}
+                ? 'Not saved — retry below'
+                : 'Saved on device'}
           </Text>
           <Text style={type.caption}>
             Background time counts. Pause to freeze the timers.
@@ -360,7 +367,6 @@ export default function WorkoutScreen() {
             {view.training.exerciseIndex + 1}/{view.training.exercises.length} ·{' '}
             {getExercise(exercise.exerciseId)?.name ?? exercise.exerciseId}
           </Text>
-          <ExerciseGuideButton exerciseId={exercise.exerciseId} />
           {exercise.targetReps ? (
             <Text style={type.caption}>
               Target: {exercise.targetReps} per set. Record what you
@@ -378,7 +384,7 @@ export default function WorkoutScreen() {
                 act({ type: 'editSet', setIndex: index, ...values })
               }
               onUndo={() => act({ type: 'undoSet', setIndex: index })}
-              onCamera={cameraCounts ? () => openCamera(index) : undefined}
+              onCamera={timed ? undefined : () => openCamera(index)}
               onComplete={values =>
                 change(s =>
                   actOnSession(
@@ -522,6 +528,19 @@ export default function WorkoutScreen() {
           <Button title="Workout history" variant="text" onPress={() => nav.navigate('History')} />
         </View>
       )}
+      <ConfirmDialog
+        visible={confirmDiscardOpen}
+        eyebrow="DISCARD WORKOUT"
+        title="Discard this workout?"
+        message="Its sets will not be added to your workout history."
+        cancelLabel="Keep workout"
+        confirmLabel="Discard"
+        tone="danger"
+        cancelTestID="discard-cancel"
+        confirmTestID="discard-confirm"
+        onCancel={() => setConfirmDiscardOpen(false)}
+        onConfirm={confirmDiscard}
+      />
     </Screen>
   );
 }

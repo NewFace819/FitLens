@@ -18,20 +18,26 @@ import WorkoutsScreen from './WorkoutsScreen';
 
 const style = { flex: 1, backgroundColor: colors.background };
 
-export function WorkoutsRoute() {
-  useStore();
-  const nav = useAppNavigation();
-  const cautionRegions = {
+function currentCautionRegions() {
+  return {
     profile: getProfile().avoidRegions,
     recentPain: getRecentPainAreas().regions,
   };
+}
+
+export function WorkoutsRoute() {
+  useStore();
+  const nav = useAppNavigation();
+  const cautionRegions = currentCautionRegions();
   return (
     <SafeAreaView style={style} edges={['top', 'bottom']}>
       <TopBar title="Workouts" />
       <WorkoutsScreen
         store={getStore()}
         onStart={(workout) => nav.navigate('Workout', { workout })}
+        onStartExercise={(exercise) => nav.navigate('Workout', { exercise })}
         cautionRegions={cautionRegions}
+        exerciseCautionRegions={cautionRegions}
       />
     </SafeAreaView>
   );
@@ -76,6 +82,7 @@ export function PlanRoute() {
         onStart={(session) => nav.navigate('Workout', { session })}
         getProfile={getProfile}
         getLoadAdjust={getLoadAdjustForWeek}
+        exerciseCautionRegions={currentCautionRegions()}
       />
     </SafeAreaView>
   );

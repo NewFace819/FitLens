@@ -11,6 +11,7 @@ export type Exercise = {
   regions: Region[];
   equipment: Equipment[];
   muscles: Muscle[];
+  defaults?: { sets: number; reps: string; rest: number };
 };
 
 export function getExercise(id: string): Exercise | null {

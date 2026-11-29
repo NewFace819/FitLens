@@ -1,24 +1,80 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
-import type { AppStore, Workout } from '../modules/workouts/types';
-import { Button, Heading } from '../ui/parts';
+import type { AppStore, ExerciseInfo, Region, Workout } from '../modules/workouts/types';
+import { SAFETY_NOTICE } from '../shared/safety';
+import { Button, ConfirmDialog, Heading, Sheet } from '../ui/parts';
+import ExerciseGuideButton from '../ui/exercise-guide';
 import WorkoutDetailScreen, { type CautionRegions } from './WorkoutDetailScreen';
 import { colors } from '../ui/theme';
+
+export type ExerciseCautionRegions = {
+  profile?: readonly Region[];
+  recentPain?: readonly Region[];
+};
+
+const REGION_NAME: Record<Region, string> = {
+  knees: 'knees',
+  back: 'lower back',
+  wrists: 'wrists',
+  shoulders: 'shoulders',
+  ankles: 'ankles',
+  hips: 'hips',
+};
+
+export function exerciseCaution(
+  ex: Pick<ExerciseInfo, 'regions'>,
+  caution?: ExerciseCautionRegions,
+): { summary: string; detail: string } | null {
+  const painSet = new Set(caution?.recentPain ?? []);
+  const profileSet = new Set(caution?.profile ?? []);
+  const hitPain = ex.regions.filter(r => painSet.has(r));
+  const hitProfile = ex.regions.filter(r => profileSet.has(r));
+  const hitAll = [...new Set([...hitPain, ...hitProfile])];
+  if (!hitAll.length) return null;
+  const names = hitAll.map(r => REGION_NAME[r]).join(', ');
+  const source =
+    hitPain.length && hitProfile.length
+      ? 'recent pain & areas to avoid'
+      : hitPain.length
+        ? 'recent pain'
+        : 'areas to avoid';
+  return {
+    summary: `Loads ${names} (${source})`,
+    detail: `This exercise loads your ${names} (${source}).`,
+  };
+}
 
 export default function WorkoutsScreen({
   store,
   onStart,
+  onStartExercise,
   cautionRegions,
+  exerciseCautionRegions,
 }: {
   store: AppStore;
   onStart?: (workoutId: string) => void;
+  onStartExercise?: (exerciseId: string) => void;
   cautionRegions?: CautionRegions;
+  exerciseCautionRegions?: ExerciseCautionRegions;
 }) {
   const [workouts, setWorkouts] = useState<Workout[]>(() => store.listWorkouts());
   const [detail, setDetail] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [pendingExercise, setPendingExercise] = useState<{ ex: ExerciseInfo; summary: string } | null>(null);
   const refresh = useCallback(() => setWorkouts(store.listWorkouts()), [store]);
+
+  const exercises = onStartExercise ? store.listExercises() : [];
+  const trimmedQuery = query.trim().toLowerCase();
+  const filteredExercises = trimmedQuery
+    ? exercises.filter(
+      ex =>
+        ex.name.toLowerCase().includes(trimmedQuery) ||
+        ex.equipment.some(eq => eq.toLowerCase().includes(trimmedQuery)),
+    )
+    : exercises;
 
   const create = () => {
     const title = name.trim();
@@ -73,6 +129,22 @@ export default function WorkoutsScreen({
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Heading eyebrow="FITLENS / WORKOUTS" title="Find your next move" />
+      {onStartExercise && (
+        <View style={styles.quickCard}>
+          <Text style={styles.title}>Quick exercise</Text>
+          <Text style={styles.meta}>
+            Jump straight into one exercise without creating a routine.
+          </Text>
+          <Button
+            label="Pick exercise"
+            onPress={() => {
+              setQuery('');
+              setPickerOpen(true);
+            }}
+            testID="quick-pick-exercise"
+          />
+        </View>
+      )}
       <View style={styles.create}>
         <TextInput
           testID="workout-name"
@@ -93,12 +165,113 @@ export default function WorkoutsScreen({
       {mine.map(row)}
       <Text style={styles.section}>Routines</Text>
       {templates.map(row)}
+      {onStartExercise && (
+        <Sheet
+          visible={pickerOpen}
+          title="Quick exercise"
+          onClose={() => setPickerOpen(false)}
+        >
+          <TextInput
+            testID="quick-exercise-search"
+            style={styles.input}
+            placeholder="Search exercises..."
+            placeholderTextColor={colors.muted}
+            value={query}
+            onChangeText={setQuery}
+            accessibilityLabel="Search exercises"
+          />
+          <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
+            {filteredExercises.map(ex => {
+              const warn = exerciseCaution(ex, exerciseCautionRegions);
+              const choose = () => {
+                if (warn) {
+                  setPickerOpen(false);
+                  setPendingExercise({ ex, summary: warn.summary });
+                  return;
+                }
+                setPickerOpen(false);
+                onStartExercise(ex.id);
+              };
+              return (
+                <View key={ex.id} style={styles.pickerRow}>
+                  <Pressable
+                    testID={`quick-ex-${ex.id}`}
+                    accessibilityRole="button"
+                    onPress={choose}
+                    style={styles.pickerRowMain}
+                  >
+                    <Text style={styles.title}>{ex.name}</Text>
+                    <Text style={styles.meta}>
+                      {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
+                      {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
+                    </Text>
+                    {warn && (
+                      <Text style={styles.caution} testID={`quick-caution-${ex.id}`}>
+                        ⚠ {warn.summary}
+                      </Text>
+                    )}
+                  </Pressable>
+                  <ExerciseGuideButton exerciseId={ex.id} testID={`quick-guide-${ex.id}`} />
+                </View>
+              );
+            })}
+            {filteredExercises.length === 0 && (
+              <Text style={styles.meta}>No exercises match your search.</Text>
+            )}
+          </ScrollView>
+        </Sheet>
+      )}
+      {onStartExercise && (
+        <ConfirmDialog
+          visible={pendingExercise !== null}
+          eyebrow="HEADS UP"
+          title="Heads up for your body"
+          message={
+            pendingExercise
+              ? `${pendingExercise.ex.name} ${pendingExercise.summary.toLowerCase()}.`
+              : ''
+          }
+          note={SAFETY_NOTICE}
+          cancelLabel="Cancel"
+          confirmLabel="Start anyway"
+          tone="caution"
+          cancelTestID="quick-caution-cancel"
+          confirmTestID="quick-caution-confirm"
+          onCancel={() => {
+            setPendingExercise(null);
+            setPickerOpen(true);
+          }}
+          onConfirm={() => {
+            const ex = pendingExercise?.ex;
+            setPendingExercise(null);
+            if (ex) onStartExercise(ex.id);
+          }}
+        />
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   page: { padding: 20, paddingBottom: 40, gap: 10 },
+  quickCard: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: '#e0e6d6',
+    borderRadius: 20,
+    padding: 16,
+    gap: 8,
+  },
+  pickerList: { maxHeight: 360, marginTop: 10 },
+  pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  pickerRowMain: { flex: 1 },
   create: { gap: 10 },
   input: {
     borderWidth: 1,
@@ -114,4 +287,5 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: '#e0e6d6', borderRadius: 20, padding: 14 },
   title: { fontSize: 16, fontWeight: '900', color: colors.ink },
   meta: { fontSize: 12, fontWeight: '700', color: colors.muted, marginTop: 2 },
+  caution: { fontSize: 12, fontWeight: '800', color: '#9e472a', marginTop: 4 },
 });

@@ -1,12 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-<<<<<<< HEAD
-import type { AppStore, Workout, WorkoutItem } from '../modules/workouts/types';
-import ExerciseGuideButton from '../ui/exercise-guide';
-=======
 import type { AppStore, Region, Workout, WorkoutItem } from '../modules/workouts/types';
 import { REGION_LABELS } from '../shared/constants';
->>>>>>> origin/main
+import ExerciseGuideButton from '../ui/exercise-guide';
 import { Button, Heading, Sheet } from '../ui/parts';
 import { colors } from '../ui/theme';
 
