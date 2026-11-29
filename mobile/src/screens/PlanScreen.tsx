@@ -268,9 +268,16 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
         return (
           <View key={date} style={[styles.day, date === todayStr && styles.dayToday]} testID={`day-${date}`}>
             <View style={styles.dayHead}>
-              <Text style={styles.dayTitle}>
-                {DAYS[i]} <Text style={styles.dayDate}>{fmt(date)}</Text>
-              </Text>
+              <View style={styles.dayTitleRow}>
+                <Text style={styles.dayTitle}>
+                  {DAYS[i]} <Text style={styles.dayDate}>{fmt(date)}</Text>
+                </Text>
+                {date === todayStr && (
+                  <View style={styles.todayPill} testID="today-badge">
+                    <Text style={styles.todayPillText}>Today</Text>
+                  </View>
+                )}
+              </View>
               <Pressable
                 testID={`add-${date}`}
                 accessibilityRole="button"
@@ -545,10 +552,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   status: { minHeight: 20, fontSize: 13, fontWeight: '700', color: '#51705f' },
   day: { backgroundColor: colors.card, borderWidth: 1, borderColor: '#e0e6d6', borderRadius: 20, padding: 12, gap: 6 },
-  dayToday: { borderColor: colors.accent },
+  dayToday: { borderColor: colors.accent, borderWidth: 2, backgroundColor: '#f3f7ee' },
   dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dayTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dayTitle: { fontSize: 15, fontWeight: '900', color: colors.ink },
   dayDate: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  todayPill: { backgroundColor: colors.accent, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  todayPillText: { fontSize: 11, fontWeight: '800', color: colors.white },
   add: {
     width: 34,
     height: 34,
