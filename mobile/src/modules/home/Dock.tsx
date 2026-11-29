@@ -6,7 +6,7 @@ import { colors } from '../../ui/theme';
 import { Icon } from './Icon';
 
 const items = [
-  { route: ROUTES.home, label: 'Today', icon: 'home' },
+  { route: ROUTES.home, label: 'Home', icon: 'home' },
   { route: ROUTES.workouts, label: 'Workouts', icon: 'workouts' },
   { route: ROUTES.plan, label: 'Plan', icon: 'plan' },
   { route: ROUTES.history, label: 'History', icon: 'history' },
