@@ -19,7 +19,6 @@ import {
 } from '../modules/activity/activity';
 import { ActivityScreen as ActivityForm } from '../modules/activity/ActivityForm';
 import { HomeScreen as HomeView } from '../modules/home/HomeView';
-import { HomeDock } from '../modules/home/Dock';
 import { StepsScreen } from '../modules/home/StepsView';
 import { Icon } from '../modules/home/Icon';
 import { Button, styles as s, colors } from '../modules/home/primitives';
@@ -280,11 +279,6 @@ export default function HomeScreen() {
         />
         <Button
           quiet
-          label="Workout history"
-          onPress={() => nav.navigate('History')}
-        />
-        <Button
-          quiet
           label="Camera setup"
           onPress={() => nav.navigate('Camera', { exerciseId: 'goblet-squat' })}
         />
@@ -296,7 +290,6 @@ export default function HomeScreen() {
           />
         )}
       </ScrollView>
-      <HomeDock />
       <Modal
         visible={overlay !== null}
         animationType="slide"

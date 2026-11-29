@@ -31,6 +31,11 @@ export function Icon({
         </>
       ) : name === 'insights' ? (
         <Path d="M4 20V12m6 8V8m6 12v-6m5 6V4" />
+      ) : name === 'history' ? (
+        <>
+          <Circle cx={12} cy={12} r={8.5} />
+          <Path d="M12 7.5v4.5l3 2" />
+        </>
       ) : name === 'profile' ? (
         <>
           <Circle cx={12} cy={7.2} r={3.2} />
