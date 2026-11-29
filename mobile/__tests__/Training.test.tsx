@@ -365,3 +365,19 @@ test('bad characters never reach a set field, and an invalid value clears on lea
   expect(field('Set 1 weight in kg').props.value).toBe('1.5');
   expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ kg: 1.5, reps: null, done: false });
 });
+
+
+test.each(['biceps-curl','lateral-raise','push-up','glute-bridge'])('camera rep hand-off for %s survives durable Finish', async exerciseId => {
+  const store=getStore();
+  const workout=store.createWorkout({title:`Camera ${exerciseId}`,items:[{exerciseId,sets:1,reps:"8",rest:0}]})!;
+  await reopenTraining({workout:workout.id});
+  expect(cameraButtons()).toHaveLength(1);
+  await act(async()=>cameraButtons()[0].props.onPress());
+  expect(mockNav.navigate).toHaveBeenCalledWith('Camera',{exerciseId,targetReps:8});
+  await returnFromCamera(8);
+  await enter('Set 1 weight in kg','0');
+  await click('Complete set');
+  await click('Finish workout');
+  await hydrate(persistence);
+  expect(getHistory()[0].sets).toEqual([{exerciseId,kg:0,reps:8}]);
+});
