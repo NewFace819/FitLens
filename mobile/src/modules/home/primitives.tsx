@@ -38,12 +38,14 @@ export function Button({
   label,
   onPress,
   quiet = false,
+  bordered = false,
   disabled = false,
   inverse = false,
 }: {
   label: string;
   onPress: () => void;
   quiet?: boolean;
+  bordered?: boolean;
   disabled?: boolean;
   inverse?: boolean;
 }) {
@@ -59,6 +61,12 @@ export function Button({
         borderRadius: 18,
         alignItems: 'center',
         justifyContent: 'center',
+        borderWidth: bordered ? 1 : 0,
+        borderColor: bordered
+          ? inverse
+            ? 'rgba(209, 223, 189, 0.55)'
+            : colors.rule
+          : 'transparent',
         backgroundColor: quiet
           ? 'transparent'
           : inverse

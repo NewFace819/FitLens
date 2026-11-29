@@ -177,9 +177,9 @@ export function HomeScreen({
           {first === weekStartOf(today())
             ? 'This week'
             : new Date(first + 'T12:00:00').toLocaleDateString('en', {
-                month: 'short',
-                day: 'numeric',
-              })}
+              month: 'short',
+              day: 'numeric',
+            })}
         </Text>
         <View style={{ flexDirection: 'row' }}>
           {[-7, 7].map(delta => (
@@ -235,7 +235,7 @@ export function HomeScreen({
               </Text>
               <Text style={{ color: colors.muted, fontSize: 10 }}>
                 {entries.some(e => e.date === d) ||
-                plans.some(p => p.date === d)
+                  plans.some(p => p.date === d)
                   ? '●'
                   : ' '}
               </Text>
@@ -302,10 +302,10 @@ export function HomeScreen({
           {error
             ? 'Activity couldn’t be loaded.'
             : live
-            ? live.title
-            : planned
-            ? planned.name
-            : 'No workout scheduled.'}
+              ? live.title
+              : planned
+                ? planned.name
+                : 'No workout scheduled.'}
         </Text>
         {error ? (
           <Button label="Try again" onPress={retry} />
@@ -342,24 +342,25 @@ export function HomeScreen({
                   live
                     ? 'Resume workout'
                     : planned
-                    ? isToday
-                      ? 'Start workout'
-                      : 'View workout'
-                    : date > today()
-                    ? 'Schedule workout'
-                    : 'Choose a workout'
+                      ? isToday
+                        ? 'Start workout'
+                        : 'View workout'
+                      : date > today()
+                        ? 'Schedule workout'
+                        : 'Choose a workout'
                 }
                 onPress={() =>
                   live && onResume
                     ? onResume()
                     : planned && onSession
-                    ? onSession(planned.id)
-                    : go(date > today() ? 'plan' : 'workouts')
+                      ? onSession(planned.id)
+                      : go(date > today() ? 'plan' : 'workouts')
                 }
               />
               {date <= today() && (
                 <Button
                   quiet
+                  bordered
                   inverse={dark}
                   label="Log activity"
                   onPress={() => onLog(date)}
@@ -372,6 +373,7 @@ export function HomeScreen({
       {onPracticeCamera && (
         <Button
           quiet
+          bordered
           label="Practice with camera"
           onPress={onPracticeCamera}
         />
