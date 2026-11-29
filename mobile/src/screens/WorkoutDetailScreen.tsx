@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { AppStore, Workout, WorkoutItem } from '../modules/workouts/types';
+import type { AppStore, Region, Workout, WorkoutItem } from '../modules/workouts/types';
+import { REGION_LABELS } from '../shared/constants';
+import ExerciseGuideButton from '../ui/exercise-guide';
 import { Button, Heading, Sheet } from '../ui/parts';
 import { colors } from '../ui/theme';
+
+export type CautionRegions = {
+  profile?: readonly Region[];
+  recentPain?: readonly Region[];
+};
 
 type Props = {
   store: AppStore;
@@ -11,13 +18,21 @@ type Props = {
   onDeleted: () => void;
   /** Opens the workout screen for this workout (route 'Workout', param `workout`). Hidden when absent. */
   onStart?: (workoutId: string) => void;
+  /** Optional regions from profile avoidRegions and recent pain reports (soft guardrail only). */
+  cautionRegions?: CautionRegions;
 };
+
+function formatRegionList(regions: readonly Region[]): string {
+  const names = regions.map(r => (REGION_LABELS[r] ?? r).toLowerCase());
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 /**
  * Look at a workout and change it: rename, sets and reps, order, add or remove exercises.
  * Routines (templates) are never changed: the first edit makes your own copy (the store does this).
  */
-export default function WorkoutDetailScreen({ store, workoutId, onBack, onDeleted, onStart }: Props) {
+export default function WorkoutDetailScreen({ store, workoutId, onBack, onDeleted, onStart, cautionRegions }: Props) {
   const [workout, setWorkout] = useState<Workout | null>(() => store.getWorkout(workoutId));
   const [message, setMessage] = useState('');
   const [adding, setAdding] = useState(false);
@@ -85,6 +100,27 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
 
   const used = new Set(items.map(i => i.exerciseId));
   const catalog = store.listExercises();
+  const exerciseById = new Map(catalog.map(e => [e.id, e] as const));
+  const recentPainSet = new Set(cautionRegions?.recentPain ?? []);
+  const profileAvoidSet = new Set(cautionRegions?.profile ?? []);
+  const workoutRegions = new Set<Region>();
+  for (const it of items) {
+    for (const r of exerciseById.get(it.exerciseId)?.regions ?? []) workoutRegions.add(r);
+  }
+  const painHits = [...recentPainSet].filter(r => workoutRegions.has(r));
+  const profileHits = [...profileAvoidSet].filter(r => workoutRegions.has(r) && !recentPainSet.has(r));
+  const hasCaution = painHits.length > 0 || profileHits.length > 0;
+  const cautionCopy = [
+    painHits.length ? `This workout loads your ${formatRegionList(painHits)}, which you recently reported as painful.` : null,
+    profileHits.length
+      ? painHits.length
+        ? `It also loads your ${formatRegionList(profileHits)} from your areas to avoid.`
+        : `This workout loads your ${formatRegionList(profileHits)} from your areas to avoid.`
+      : null,
+    'Consider removing or swapping those exercises, or keep the load light — stop right away if it hurts.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
@@ -94,6 +130,12 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
         {items.length} {items.length === 1 ? 'exercise' : 'exercises'} · about {store.estimateMinutes(workout)} min
       </Text>
       {onStart && items.length > 0 && <Button label="Start workout" testID="start-workout" onPress={() => onStart(workout.id)} />}
+      {hasCaution && (
+        <View style={styles.caution} accessibilityRole="alert" testID="pain-warning-banner">
+          <Text style={styles.cautionTitle}>Heads up for your body</Text>
+          <Text style={styles.cautionBody}>{cautionCopy}</Text>
+        </View>
+      )}
       {isTemplate && <Text style={styles.note}>Changing a routine makes your own copy. The original stays as it is.</Text>}
 
       {!isTemplate && (
@@ -111,11 +153,21 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
       </Text>
 
       {items.length === 0 && <Text style={styles.meta}>No exercises yet. Add your first one.</Text>}
-      {items.map((it, i) => (
+      {items.map((it, i) => {
+        const itemHits = (exerciseById.get(it.exerciseId)?.regions ?? []).filter(
+          r => recentPainSet.has(r) || profileAvoidSet.has(r),
+        );
+        return (
         <View key={`${it.exerciseId}-${i}`} style={styles.card} testID={`item-${i}`}>
           <Text style={styles.title}>
             {String(i + 1).padStart(2, '0')}  {store.exerciseName(it.exerciseId)}
           </Text>
+          <ExerciseGuideButton exerciseId={it.exerciseId} testID={`guide-${i}`} />
+          {itemHits.length > 0 && (
+            <Text style={styles.itemCaution} testID={`item-caution-${i}`}>
+              Loads {formatRegionList(itemHits)}
+            </Text>
+          )}
           <View style={styles.row}>
             <Text style={styles.label}>Sets</Text>
             <Pressable testID={`sets-minus-${i}`} accessibilityRole="button" accessibilityLabel="Fewer sets" style={styles.step} onPress={() => it.sets > 1 && setItem(i, { sets: it.sets - 1 })}>
@@ -141,7 +193,8 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
             <Button kind="danger" label="Remove" onPress={() => remove(i)} testID={`remove-${i}`} />
           </View>
         </View>
-      ))}
+        );
+      })}
 
       <Button label="Add exercise" onPress={() => setAdding(true)} testID="add-exercise" />
       {!isTemplate && <Button kind="danger" label="Delete this workout" onPress={del} testID="delete-workout" />}
@@ -149,13 +202,16 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
       <Sheet visible={adding} title="Add an exercise" onClose={() => setAdding(false)}>
         <ScrollView>
           {catalog.filter(e => !used.has(e.id)).map(e => (
-            <Pressable key={e.id} testID={`exercise-${e.id}`} accessibilityRole="button" style={styles.pick} onPress={() => addExercise(e.id)}>
-              <Text style={styles.title}>{e.name}</Text>
-              <Text style={styles.meta}>
-                {e.defaults.sets} sets × {e.defaults.reps} reps
-                {e.equipment.length ? ` · ${e.equipment.join(', ')}` : ' · no equipment'}
-              </Text>
-            </Pressable>
+            <View key={e.id} style={styles.pick}>
+              <Pressable testID={`exercise-${e.id}`} accessibilityRole="button" style={styles.pickMain} onPress={() => addExercise(e.id)}>
+                <Text style={styles.title}>{e.name}</Text>
+                <Text style={styles.meta}>
+                  {e.defaults.sets} sets × {e.defaults.reps} reps
+                  {e.equipment.length ? ` · ${e.equipment.join(', ')}` : ' · no equipment'}
+                </Text>
+              </Pressable>
+              <ExerciseGuideButton exerciseId={e.id} testID={`pick-guide-${e.id}`} />
+            </View>
           ))}
         </ScrollView>
       </Sheet>
@@ -166,6 +222,10 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
 const styles = StyleSheet.create({
   page: { padding: 20, paddingBottom: 40, gap: 10 },
   meta: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  caution: { backgroundColor: colors.blushSoft, borderWidth: 1, borderColor: '#e5b8ad', borderRadius: 16, padding: 12, gap: 4 },
+  cautionTitle: { fontSize: 14, fontWeight: '900', color: colors.danger },
+  cautionBody: { fontSize: 13, lineHeight: 18, color: colors.ink },
+  itemCaution: { fontSize: 12, fontWeight: '700', color: colors.danger },
   note: { fontSize: 13, fontWeight: '700', color: colors.accent },
   status: { minHeight: 20, fontSize: 13, fontWeight: '700', color: '#51705f' },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.white, padding: 12, fontSize: 15, color: colors.ink },
@@ -178,5 +238,6 @@ const styles = StyleSheet.create({
   stepText: { fontSize: 18, fontWeight: '900', color: colors.ink },
   value: { minWidth: 22, textAlign: 'center', fontSize: 15, fontWeight: '900', color: colors.ink },
   reps: { minWidth: 70, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.white, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, color: colors.ink },
-  pick: { backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginBottom: 6 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginBottom: 6 },
+  pickMain: { flex: 1 },
 });

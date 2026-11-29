@@ -19,7 +19,6 @@ import {
 } from '../modules/activity/activity';
 import { ActivityScreen as ActivityForm } from '../modules/activity/ActivityForm';
 import { HomeScreen as HomeView } from '../modules/home/HomeView';
-import { HomeDock } from '../modules/home/Dock';
 import { StepsScreen } from '../modules/home/StepsView';
 import { Icon } from '../modules/home/Icon';
 import { Button, styles as s, colors } from '../modules/home/primitives';
@@ -30,6 +29,8 @@ import {
   getWeekSchedule,
   getWorkout,
 } from '../modules/workouts/schedule';
+import { getStore } from '../modules/workouts/store';
+import { supportsCameraExercise } from '../modules/camera/camera-session';
 import { noteActivityMood } from '../modules/mascot/mascot';
 import { getStrength, strengthHint } from '../modules/mascot/strength';
 import { toDateKey, weekStartOf } from '../shared/dates';
@@ -52,7 +53,7 @@ export default function HomeScreen() {
   useStore();
   const nav = useAppNavigation();
   const [date, setDate] = useState(toDateKey(new Date())),
-    [overlay, setOverlay] = useState<'activity' | 'steps' | null>(null),
+    [overlay, setOverlay] = useState<'activity' | 'steps' | 'camera' | null>(null),
     [logDate, setLogDate] = useState(date);
   useEffect(
     () => onStorageError(message => Alert.alert('Storage', message)),
@@ -131,6 +132,7 @@ export default function HomeScreen() {
           onDateChange={setDate}
           inProgress={inProgress}
           onResume={() => nav.navigate('Workout')}
+          onPracticeCamera={() => setOverlay('camera')}
           onSession={id => {
             const session = getWeekSchedule(weekStartOf(date)).find(
               item => item.id === id,
@@ -151,51 +153,53 @@ export default function HomeScreen() {
           error={false}
           retry={() => {}}
         />
-        {next && !plans.some(p => p.date === date && p.id === next.id) && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="View plan"
-            onPress={() => nav.navigate('Plan')}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 14,
-              padding: 18,
-              borderRadius: 24,
-              borderWidth: 1,
-              borderColor: '#dce3d4',
-              backgroundColor: '#eeefe7',
-            }}
-          >
-            <View
+        {date === toDateKey(new Date()) &&
+          next &&
+          !plans.some(p => p.date === date && p.id === next.id) && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View plan"
+              onPress={() => nav.navigate('Plan')}
               style={{
-                width: 42,
-                height: 42,
-                borderRadius: 15,
-                backgroundColor: '#dce6d1',
+                flexDirection: 'row',
                 alignItems: 'center',
-                justifyContent: 'center',
+                gap: 14,
+                padding: 18,
+                borderRadius: 24,
+                borderWidth: 1,
+                borderColor: '#dce3d4',
+                backgroundColor: '#eeefe7',
               }}
             >
-              <Icon name="plan" />
-            </View>
-            <View style={{ flex: 1, gap: 5 }}>
-              <Text
-                style={{ fontSize: 10, color: colors.muted, letterSpacing: 1 }}
+              <View
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 15,
+                  backgroundColor: '#dce6d1',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
               >
-                UP NEXT
-              </Text>
-              <Text style={s.heading}>
-                {getWorkout(next.workoutId)?.title ?? 'Workout'}
-              </Text>
-              <Text style={{ fontSize: 12, color: colors.muted }}>
-                {next.date}
-                {next.time ? ' · ' + next.time : ''}
-              </Text>
-            </View>
-            <Icon name="right" size={16} />
-          </Pressable>
-        )}
+                <Icon name="plan" />
+              </View>
+              <View style={{ flex: 1, gap: 5 }}>
+                <Text
+                  style={{ fontSize: 10, color: colors.muted, letterSpacing: 1 }}
+                >
+                  UP NEXT
+                </Text>
+                <Text style={s.heading}>
+                  {getWorkout(next.workoutId)?.title ?? 'Workout'}
+                </Text>
+                <Text style={{ fontSize: 12, color: colors.muted }}>
+                  {next.date}
+                  {next.time ? ' · ' + next.time : ''}
+                </Text>
+              </View>
+              <Icon name="right" size={16} />
+            </Pressable>
+          )}
         <View
           style={{
             gap: 14,
@@ -274,20 +278,6 @@ export default function HomeScreen() {
             />
           </View>
         </View>
-        <Button
-          label="Start or resume workout"
-          onPress={() => nav.navigate('Workout')}
-        />
-        <Button
-          quiet
-          label="Workout history"
-          onPress={() => nav.navigate('History')}
-        />
-        <Button
-          quiet
-          label="Camera setup"
-          onPress={() => nav.navigate('Camera', { exerciseId: 'goblet-squat' })}
-        />
         {__DEV__ && (
           <Button
             quiet
@@ -296,7 +286,6 @@ export default function HomeScreen() {
           />
         )}
       </ScrollView>
-      <HomeDock />
       <Modal
         visible={overlay !== null}
         animationType="slide"
@@ -322,7 +311,7 @@ export default function HomeScreen() {
           >
             <ScrollView
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+              contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 12 }}
             >
               {overlay === 'activity' ? (
                 <ActivityForm
@@ -333,6 +322,49 @@ export default function HomeScreen() {
                 />
               ) : overlay === 'steps' ? (
                 <StepsScreen />
+              ) : overlay === 'camera' ? (
+                <>
+                  <Text style={s.title}>Practice with camera</Text>
+                  <Text style={s.body}>
+                    Choose an exercise to test on-device rep counting. Video stays in RAM and is never saved.
+                  </Text>
+                  {getStore()
+                    .listExercises()
+                    .filter(ex => supportsCameraExercise(ex.id))
+                    .map(ex => (
+                      <Pressable
+                        key={ex.id}
+                        testID={`camera-practice-${ex.id}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Practice ${ex.name} with camera`}
+                        onPress={() => {
+                          setOverlay(null);
+                          nav.navigate('Camera', { exerciseId: ex.id });
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: 16,
+                          borderRadius: 20,
+                          borderWidth: 1,
+                          borderColor: '#dce3d4',
+                          backgroundColor: '#eeefe7',
+                        }}
+                      >
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <Text style={s.heading}>{ex.name}</Text>
+                          <Text style={{ fontSize: 12, color: colors.muted }}>
+                            {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'} · Live rep counter
+                          </Text>
+                        </View>
+                        <Icon name="right" size={16} />
+                      </Pressable>
+                    ))}
+                  <Text style={{ fontSize: 12, color: colors.muted, marginTop: 4 }}>
+                    Squats, curls, lateral raises, push-ups, and glute bridges are supported on-device.
+                  </Text>
+                </>
               ) : null}
             </ScrollView>
           </KeyboardAvoidingView>

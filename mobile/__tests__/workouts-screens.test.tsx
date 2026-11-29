@@ -186,6 +186,10 @@ test('detail: reps, order, add and remove exercises, rename', async () => {
   });
   await press(tree, 'create-workout');
   await press(tree, 'add-exercise');
+  // the picker offers How to beside exercises that have a guide, and only those
+  const shown = (id: string) => tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === id).length > 0;
+  expect(shown('pick-guide-goblet-squat')).toBe(true);
+  expect(shown('pick-guide-heel-slide')).toBe(false);
   await press(tree, 'exercise-goblet-squat');
   await press(tree, 'add-exercise');
   await press(tree, 'exercise-biceps-curl');
@@ -451,6 +455,60 @@ test('Plan: 1 exercise tab warns on painful regions and adds a single exercise t
   await press(tree, 'plan-caution-confirm');
   expect(byId(tree, 'plan-status').props.children).toBe('Added Goblet Squat.');
   expect(byId(tree, 'day-2026-11-10').findAllByProps({ children: 'Goblet Squat' }).length).toBeGreaterThan(0);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
 
+test('WorkoutDetail warns on recent pain or avoided regions without blocking Start, and clears when offending exercises are removed', async () => {
+  await hydrate(null);
+  const store = getStore();
+  const startCb = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <WorkoutsScreen
+        store={store}
+        onStart={startCb}
+        cautionRegions={{ recentPain: ['knees'], profile: ['wrists'] }}
+      />,
+    );
+  });
+
+  // Lower Body has goblet-squat (knees) → banner + item caution shown, Start still works.
+  await press(tree, 'workout-tpl-lower');
+  expect(has(tree, 'pain-warning-banner')).toBe(true);
+  expect(text(tree)).toContain('knees');
+  expect(has(tree, 'item-caution-0')).toBe(true);
+  await press(tree, 'start-workout');
+  expect(startCb).toHaveBeenLastCalledWith('tpl-lower');
+
+  // A workout with no knee/wrist exercises (Core) shows no warning banner.
+  await press(tree, 'back');
+  await press(tree, 'workout-tpl-core');
+  expect(has(tree, 'pain-warning-banner')).toBe(false);
+
+  // Create a custom workout with one knee exercise + one core exercise; removing the knee exercise clears the banner.
+  await press(tree, 'back');
+  const custom = store.createWorkout({
+    title: 'Knee check',
+    items: [
+      { exerciseId: 'chair-squat', sets: 2, reps: '10', rest: 60 },
+      { exerciseId: 'dead-bug', sets: 2, reps: '8', rest: 45 },
+    ],
+  });
+  await ReactTestRenderer.act(async () => {
+    tree.unmount();
+    tree = ReactTestRenderer.create(
+      <WorkoutsScreen
+        store={store}
+        onStart={startCb}
+        cautionRegions={{ profile: ['knees'] }}
+      />,
+    );
+  });
+  await press(tree, `workout-${custom!.id}`);
+  expect(has(tree, 'pain-warning-banner')).toBe(true);
+  expect(text(tree)).toContain('areas to avoid');
+  await press(tree, 'remove-0');
+  expect(has(tree, 'pain-warning-banner')).toBe(false);
   await ReactTestRenderer.act(async () => tree.unmount());
 });

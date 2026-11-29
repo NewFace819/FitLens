@@ -3,7 +3,8 @@ import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-
 import type { AppStore, ExerciseInfo, Region, Workout } from '../modules/workouts/types';
 import { SAFETY_NOTICE } from '../shared/safety';
 import { Button, ConfirmDialog, Heading, Sheet } from '../ui/parts';
-import WorkoutDetailScreen from './WorkoutDetailScreen';
+import ExerciseGuideButton from '../ui/exercise-guide';
+import WorkoutDetailScreen, { type CautionRegions } from './WorkoutDetailScreen';
 import { colors } from '../ui/theme';
 
 export type ExerciseCautionRegions = {
@@ -47,11 +48,13 @@ export default function WorkoutsScreen({
   store,
   onStart,
   onStartExercise,
+  cautionRegions,
   exerciseCautionRegions,
 }: {
   store: AppStore;
   onStart?: (workoutId: string) => void;
   onStartExercise?: (exerciseId: string) => void;
+  cautionRegions?: CautionRegions;
   exerciseCautionRegions?: ExerciseCautionRegions;
 }) {
   const [workouts, setWorkouts] = useState<Workout[]>(() => store.listWorkouts());
@@ -109,6 +112,7 @@ export default function WorkoutsScreen({
         store={store}
         workoutId={detail}
         onStart={onStart}
+        cautionRegions={cautionRegions}
         onBack={() => {
           setDetail(null);
           refresh();
@@ -189,24 +193,26 @@ export default function WorkoutsScreen({
                 onStartExercise(ex.id);
               };
               return (
-                <Pressable
-                  key={ex.id}
-                  testID={`quick-ex-${ex.id}`}
-                  accessibilityRole="button"
-                  onPress={choose}
-                  style={styles.pickerRow}
-                >
-                  <Text style={styles.title}>{ex.name}</Text>
-                  <Text style={styles.meta}>
-                    {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
-                    {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
-                  </Text>
-                  {warn && (
-                    <Text style={styles.caution} testID={`quick-caution-${ex.id}`}>
-                      ⚠ {warn.summary}
+                <View key={ex.id} style={styles.pickerRow}>
+                  <Pressable
+                    testID={`quick-ex-${ex.id}`}
+                    accessibilityRole="button"
+                    onPress={choose}
+                    style={styles.pickerRowMain}
+                  >
+                    <Text style={styles.title}>{ex.name}</Text>
+                    <Text style={styles.meta}>
+                      {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
+                      {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
                     </Text>
-                  )}
-                </Pressable>
+                    {warn && (
+                      <Text style={styles.caution} testID={`quick-caution-${ex.id}`}>
+                        ⚠ {warn.summary}
+                      </Text>
+                    )}
+                  </Pressable>
+                  <ExerciseGuideButton exerciseId={ex.id} testID={`quick-guide-${ex.id}`} />
+                </View>
               );
             })}
             {filteredExercises.length === 0 && (
@@ -258,10 +264,14 @@ const styles = StyleSheet.create({
   },
   pickerList: { maxHeight: 360, marginTop: 10 },
   pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
+  pickerRowMain: { flex: 1 },
   create: { gap: 10 },
   input: {
     borderWidth: 1,

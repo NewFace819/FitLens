@@ -114,13 +114,13 @@ export function actOnSession(
   ) {
     restMs = 0;
   }
-  // The per-set timer restarts when a set is completed or the exercise changes.
-  const newSet = action.type === 'completeSet' || action.type === 'nextExercise';
+  // The per-exercise timer restarts when moving to the next exercise.
+  const newExercise = action.type === 'nextExercise';
   return {
     ...timed,
     training: result.state,
     restMs,
-    setMarkMs: newSet ? timed.elapsedMs : timed.setMarkMs ?? 0,
+    setMarkMs: newExercise ? timed.elapsedMs : timed.setMarkMs ?? 0,
     revision: session.revision + 1,
     finishedAt: terminal(result.state)
       ? new Date(timed.clockMs).toISOString()

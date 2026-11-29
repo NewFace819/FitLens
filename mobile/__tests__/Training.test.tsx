@@ -43,6 +43,7 @@ jest.mock('../src/ui/components', () => {
         <Text>{label}</Text>
       </Pressable>
     ),
+    Sheet: ({ visible, children }: any) => (visible ? <View>{children}</View> : null),
   };
 });
 
@@ -314,6 +315,17 @@ test('timed sets do not offer the camera', async () => {
   expect(cameraButtons()).toHaveLength(0);
 });
 
+test('exercises the camera cannot count do not offer it, and manual entry still works', async () => {
+  const upper = getStore().getWorkout('tpl-upper')!;
+  expect(upper.items[0].exerciseId).toBe('bench-press');
+  await click(upper.title);
+  expect(cameraButtons()).toHaveLength(0);
+  await enter('Set 1 weight in kg', '30');
+  await enter('Set 1 repetitions', '8');
+  await click('Complete set');
+  expect(getActiveTraining()!.training.exercises[0].sets[0]).toEqual({ kg: 30, reps: 8, done: true });
+});
+
 test('paused workouts keep the camera button disabled', async () => {
   await click(getStore().getWorkout('tpl-lower')!.title);
   await click('Pause');
@@ -338,18 +350,22 @@ test('opening Workout with a quick single exercise starts it with catalog defaul
   expect(button('Complete set')).toBeDefined();
 });
 
-test('the set timer restarts on Complete set while the total keeps running', async () => {
+test('the exercise timer keeps running across sets and restarts on Next exercise while total keeps running', async () => {
   await click(getStore().getWorkout('tpl-upper')!.title);
   await act(async () => { jest.advanceTimersByTime(90000); });
   const text = () => JSON.stringify(app.toJSON());
-  expect(text()).toContain('This set 1:30');
+  expect(text()).toContain('This exercise 1:30');
   await enter('Set 1 weight in kg', '0');
   await enter('Set 1 repetitions', '10');
   await click('Complete set');
   await act(async () => { jest.advanceTimersByTime(20000); });
-  expect(text()).toContain('This set 0:20');
+  expect(text()).toContain('This exercise 1:50');
   expect(text()).toContain('Total 1:50');
   expect(button('Skip rest')).toBeUndefined();
+  await click('Next exercise (skip unfinished sets)');
+  await act(async () => { jest.advanceTimersByTime(15000); });
+  expect(text()).toContain('This exercise 0:15');
+  expect(text()).toContain('Total 2:05');
 });
 
 test('bad characters never reach a set field, and an invalid value clears on leaving it', async () => {
@@ -364,4 +380,20 @@ test('bad characters never reach a set field, and an invalid value clears on lea
   expect(field('Set 1 repetitions').props.value).toBe('');
   expect(field('Set 1 weight in kg').props.value).toBe('1.5');
   expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ kg: 1.5, reps: null, done: false });
+});
+
+
+test.each(['biceps-curl','lateral-raise','push-up','glute-bridge'])('camera rep hand-off for %s survives durable Finish', async exerciseId => {
+  const store=getStore();
+  const workout=store.createWorkout({title:`Camera ${exerciseId}`,items:[{exerciseId,sets:1,reps:"8",rest:0}]})!;
+  await reopenTraining({workout:workout.id});
+  expect(cameraButtons()).toHaveLength(1);
+  await act(async()=>cameraButtons()[0].props.onPress());
+  expect(mockNav.navigate).toHaveBeenCalledWith('Camera',{exerciseId,targetReps:8});
+  await returnFromCamera(8);
+  await enter('Set 1 weight in kg','0');
+  await click('Complete set');
+  await click('Finish workout');
+  await hydrate(persistence);
+  expect(getHistory()[0].sets).toEqual([{exerciseId,kg:0,reps:8}]);
 });

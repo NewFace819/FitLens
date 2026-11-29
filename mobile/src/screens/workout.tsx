@@ -163,10 +163,10 @@ export default function WorkoutScreen() {
       const next = current.current.finishedAt
         ? current.current
         : actOnSession(
-            current.current,
-            { type: pain ? 'stopByPain' : 'finish' },
-            Date.now(),
-          );
+          current.current,
+          { type: pain ? 'stopByPain' : 'finish' },
+          Date.now(),
+        );
       publish(next); // Pain stops immediately, even when the device save later fails.
       const result = await completeWorkout(next);
       publish(null);
@@ -272,8 +272,8 @@ export default function WorkoutScreen() {
   const matchesSelection = params?.session
     ? session?.sessionId === params.session
     : params?.exercise
-    ? session?.sessionId === null && session.workoutId === `quick:${params.exercise}`
-    : session?.sessionId === null && session.workoutId === params?.workout;
+      ? session?.sessionId === null && session.workoutId === `quick:${params.exercise}`
+      : session?.sessionId === null && session.workoutId === params?.workout;
   const showConflict = !!session && !!selectionKey && !matchesSelection &&
     !(acceptedSelection?.activeId === session.id && acceptedSelection.key === selectionKey);
   const selectedWorkoutId = showConflict
@@ -283,8 +283,8 @@ export default function WorkoutScreen() {
     ? params?.exercise
       ? getExercise(params.exercise)?.name
       : selectedWorkoutId
-      ? getStore().getWorkout(selectedWorkoutId)?.title
-      : undefined
+        ? getStore().getWorkout(selectedWorkoutId)?.title
+        : undefined
     : undefined;
   const schedules = getWeekSchedule(weekStartOf(toDateKey(new Date()))).filter(
     s => s.status === 'planned',
@@ -357,8 +357,8 @@ export default function WorkoutScreen() {
             {pending || busy
               ? 'Saving…'
               : dirty
-              ? 'Not saved — retry below'
-              : 'Saved on device'}
+                ? 'Not saved — retry below'
+                : 'Saved on device'}
           </Text>
           <Text style={type.caption}>
             Background time counts. Pause to freeze the timers.

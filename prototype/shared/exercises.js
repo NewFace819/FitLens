@@ -22,6 +22,7 @@ const list=[
 {id:'biceps-curl',legacyId:'biceps',name:'Biceps Curl',art:'press',regions:['wrists'],equipment:['dumbbells'],muscles:['arms'],defaults:d(3,'10–12',60)},
 // from FitLensPlan.library
 {id:'chair-squat',name:'Chair squat',art:'press',regions:['knees','hips'],equipment:[],muscles:['legs','glutes'],defaults:B},
+{id:'push-up',name:'Push-up',art:'bench',regions:['wrists','shoulders'],equipment:[],muscles:['chest','arms','shoulders'],defaults:B},
 {id:'wall-push-up',name:'Wall push-up',art:'bench',regions:['wrists','shoulders'],equipment:[],muscles:['chest','arms','shoulders'],defaults:B},
 {id:'standing-hip-hinge',name:'Standing hip hinge',art:'bench',regions:['hips','back'],equipment:[],muscles:['glutes','legs'],defaults:B},
 {id:'seated-dumbbell-curl',name:'Seated dumbbell curl',art:'press',regions:['wrists'],equipment:['dumbbells'],muscles:['arms'],defaults:B},

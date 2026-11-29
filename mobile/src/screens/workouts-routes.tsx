@@ -5,10 +5,9 @@
 import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLoadAdjustForWeek } from '../modules/checkin/checkin';
-import { getNextWeekAdjustment } from '../modules/checkin/next-week';
+import { getRecentPainAreas } from '../modules/checkin/next-week';
 import { getProfile } from '../modules/profile/profile';
 import { getStore } from '../modules/workouts/store';
-import { addDays, toDateKey, weekStartOf } from '../shared/dates';
 import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
 import { TopBar } from '../ui/components';
 import { colors } from '../ui/theme';
@@ -20,16 +19,16 @@ import WorkoutsScreen from './WorkoutsScreen';
 const style = { flex: 1, backgroundColor: colors.background };
 
 function currentCautionRegions() {
-  const nextWeek = addDays(weekStartOf(toDateKey(new Date())), 7);
   return {
     profile: getProfile().avoidRegions,
-    recentPain: getNextWeekAdjustment(nextWeek).avoidRegions,
+    recentPain: getRecentPainAreas().regions,
   };
 }
 
 export function WorkoutsRoute() {
   useStore();
   const nav = useAppNavigation();
+  const cautionRegions = currentCautionRegions();
   return (
     <SafeAreaView style={style} edges={['top', 'bottom']}>
       <TopBar title="Workouts" />
@@ -37,7 +36,8 @@ export function WorkoutsRoute() {
         store={getStore()}
         onStart={(workout) => nav.navigate('Workout', { workout })}
         onStartExercise={(exercise) => nav.navigate('Workout', { exercise })}
-        exerciseCautionRegions={currentCautionRegions()}
+        cautionRegions={cautionRegions}
+        exerciseCautionRegions={cautionRegions}
       />
     </SafeAreaView>
   );
@@ -49,6 +49,10 @@ export function WorkoutDetailRoute() {
   const nav = useAppNavigation();
   const workoutId = useAppRoute<'WorkoutDetail'>().params?.workout;
   const exists = !!workoutId && !!getStore().getWorkout(workoutId);
+  const cautionRegions = {
+    profile: getProfile().avoidRegions,
+    recentPain: getRecentPainAreas().regions,
+  };
   useEffect(() => {
     if (!exists) goBackOrHome(nav);
   }, [exists, nav]);
@@ -61,6 +65,7 @@ export function WorkoutDetailRoute() {
         onBack={() => goBackOrHome(nav)}
         onDeleted={() => goBackOrHome(nav)}
         onStart={(workout) => nav.navigate('Workout', { workout })}
+        cautionRegions={cautionRegions}
       />
     </SafeAreaView>
   );

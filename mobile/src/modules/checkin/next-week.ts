@@ -10,7 +10,7 @@
  * The pure parts take plain data so they are easy to test; `getNextWeekAdjustment()` reads storage.
  */
 import { REGIONS, REGION_LABELS, isOneOf, type Region } from '../../shared/constants';
-import { addDays, weekStartOf, type DateKey } from '../../shared/dates';
+import { addDays, toDateKey, weekStartOf, type DateKey } from '../../shared/dates';
 import { getHistory, getReviews } from '../history/history';
 import { getExercise } from '../workouts/exercises';
 import { feelsPain, weeklyLoadAdjust, type Review } from './review-model';
@@ -130,6 +130,18 @@ export function getNextWeekAdjustment(weekStart: DateKey): NextWeekAdjustment {
   const pain = painAreas(entries, reviews, (id) => getExercise(id)?.regions ?? []);
   const stops = entries.filter((e) => e.stoppedByPain).length;
   return { ...explainLoadAdjust(reviews, stops, pain.regions), avoidRegions: pain.regions, avoidExercises: pain.exercises };
+}
+
+/**
+ * Pain areas/exercises reported in the last `days` days (including today).
+ * Synchronous on the hydrated cache; used as a soft guardrail when opening a workout manually.
+ */
+export function getRecentPainAreas(days = 7, now: Date = new Date()): { regions: Region[]; exercises: string[] } {
+  const today = toDateKey(now);
+  const entries: PainEntry[] = getHistory({ from: addDays(today, -days), to: today });
+  const ids = new Set(entries.map((e) => e.id));
+  const reviews = getReviews().filter((r) => ids.has(r.historyId));
+  return painAreas(entries, reviews, (id) => getExercise(id)?.regions ?? []);
 }
 
 /**

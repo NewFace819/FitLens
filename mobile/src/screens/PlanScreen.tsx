@@ -4,6 +4,7 @@ import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { AppStore, Draft, Equipment, ExerciseInfo, GOALS, Goal, HOME_EQUIPMENT, REGIONS, Region, Session } from '../modules/workouts/types';
 import { SAFETY_NOTICE } from '../shared/safety';
 import { Button, Chip, ConfirmDialog, Heading, Sheet } from '../ui/parts';
+import ExerciseGuideButton from '../ui/exercise-guide';
 import { colors } from '../ui/theme';
 import { exerciseCaution, type ExerciseCautionRegions } from './WorkoutsScreen';
 
@@ -298,9 +299,16 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
         return (
           <View key={date} style={[styles.day, date === todayStr && styles.dayToday]} testID={`day-${date}`}>
             <View style={styles.dayHead}>
-              <Text style={styles.dayTitle}>
-                {DAYS[i]} <Text style={styles.dayDate}>{fmt(date)}</Text>
-              </Text>
+              <View style={styles.dayTitleRow}>
+                <Text style={styles.dayTitle}>
+                  {DAYS[i]} <Text style={styles.dayDate}>{fmt(date)}</Text>
+                </Text>
+                {date === todayStr && (
+                  <View style={styles.todayPill} testID="today-badge">
+                    <Text style={styles.todayPillText}>Today</Text>
+                  </View>
+                )}
+              </View>
               <Pressable
                 testID={`add-${date}`}
                 accessibilityRole="button"
@@ -392,23 +400,25 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
                     addSingleExercise(ex);
                   };
                   return (
-                    <Pressable
-                      key={ex.id}
-                      testID={`plan-ex-${ex.id}`}
-                      accessibilityRole="button"
-                      style={styles.pick}
-                      onPress={choose}>
-                      <Text style={styles.sessionTitle}>{ex.name}</Text>
-                      <Text style={styles.sessionMeta}>
-                        {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
-                        {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
-                      </Text>
-                      {warn && (
-                        <Text style={styles.caution} testID={`plan-ex-caution-${ex.id}`}>
-                          ⚠ {warn.summary}
+                    <View key={ex.id} style={styles.pickRow}>
+                      <Pressable
+                        testID={`plan-ex-${ex.id}`}
+                        accessibilityRole="button"
+                        style={styles.flex}
+                        onPress={choose}>
+                        <Text style={styles.sessionTitle}>{ex.name}</Text>
+                        <Text style={styles.sessionMeta}>
+                          {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
+                          {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
                         </Text>
-                      )}
-                    </Pressable>
+                        {warn && (
+                          <Text style={styles.caution} testID={`plan-ex-caution-${ex.id}`}>
+                            ⚠ {warn.summary}
+                          </Text>
+                        )}
+                      </Pressable>
+                      <ExerciseGuideButton exerciseId={ex.id} testID={`plan-ex-guide-${ex.id}`} />
+                    </View>
                   );
                 })}
             </ScrollView>
@@ -661,10 +671,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   status: { minHeight: 20, fontSize: 13, fontWeight: '700', color: '#51705f' },
   day: { backgroundColor: colors.card, borderWidth: 1, borderColor: '#e0e6d6', borderRadius: 20, padding: 12, gap: 6 },
-  dayToday: { borderColor: colors.accent },
+  dayToday: { borderColor: colors.accent, borderWidth: 2, backgroundColor: '#f3f7ee' },
   dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dayTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dayTitle: { fontSize: 15, fontWeight: '900', color: colors.ink },
   dayDate: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  todayPill: { backgroundColor: colors.accent, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  todayPillText: { fontSize: 11, fontWeight: '800', color: colors.white },
   add: {
     width: 34,
     height: 34,
@@ -689,6 +702,15 @@ const styles = StyleSheet.create({
   sessionTitle: { fontSize: 14, fontWeight: '800', color: colors.ink },
   sessionMeta: { fontSize: 12, fontWeight: '700', color: colors.muted },
   pick: { backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginBottom: 6 },
+  pickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.accentSoft,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 6,
+  },
   exerciseList: { maxHeight: 320 },
   caution: { fontSize: 12, fontWeight: '800', color: '#9e472a', marginTop: 4 },
   stack: { gap: 10 },
