@@ -370,47 +370,11 @@ export function HomeScreen({
         )}
       </View>
       {onPracticeCamera && (
-        <Pressable
-          testID="practice-camera-card"
-          accessibilityRole="button"
-          accessibilityLabel="Practice with camera"
+        <Button
+          quiet
+          label="Practice with camera"
           onPress={onPracticeCamera}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 14,
-            padding: 18,
-            borderRadius: 24,
-            borderWidth: 1,
-            borderColor: '#dce3d4',
-            backgroundColor: '#eeefe7',
-          }}
-        >
-          <View
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 15,
-              backgroundColor: '#dce6d1',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="camera" />
-          </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text
-              style={{ fontSize: 10, color: colors.muted, letterSpacing: 1 }}
-            >
-              ON-DEVICE CAMERA
-            </Text>
-            <Text style={s.heading}>Practice with camera</Text>
-            <Text style={{ fontSize: 12, color: colors.muted }}>
-              Choose a supported exercise to test live rep counting
-            </Text>
-          </View>
-          <Icon name="right" size={16} />
-        </Pressable>
+        />
       )}
       <Text style={[s.heading, { marginTop: 10 }]}>Today’s activity</Text>
       <ActivitySection workouts={workouts} onSteps={() => go('steps')} />

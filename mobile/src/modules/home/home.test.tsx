@@ -64,10 +64,11 @@ test('Home omits Saved on this day history list and Practice with camera opens s
       return Array.isArray(c) ? c.join('') : String(c);
     });
   expect(texts().some(t => t.includes('Saved on this day'))).toBe(false);
+  expect(texts().includes('Start or resume workout')).toBe(false);
   expect(texts().includes('Practice with camera')).toBe(true);
 
   Renderer.act(() => {
-    tree!.root.findByProps({ testID: 'practice-camera-card' }).props.onPress();
+    tree!.root.findByProps({ label: 'Practice with camera' }).props.onPress();
   });
   expect(texts().includes('Goblet Squat')).toBe(true);
   expect(texts().includes('Chair squat')).toBe(true);
