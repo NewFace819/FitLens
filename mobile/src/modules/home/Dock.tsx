@@ -9,15 +9,16 @@ const items = [
   { route: ROUTES.home, label: 'Today', icon: 'home' },
   { route: ROUTES.workouts, label: 'Workouts', icon: 'workouts' },
   { route: ROUTES.plan, label: 'Plan', icon: 'plan' },
+  { route: ROUTES.history, label: 'History', icon: 'history' },
   { route: ROUTES.insights, label: 'Insights', icon: 'insights' },
 ] as const;
 
 export type TabRoute = (typeof items)[number]['route'];
 
 /**
- * The dock shows only on the four top-level tabs. Every other screen is either a focused task
+ * The dock shows only on the five top-level tabs. Every other screen is either a focused task
  * (workout in progress, camera, check-in, recap, onboarding) or a page opened from a tab with its
- * own Back (workout detail, history, profile, reminders, rhythm), so it stays hidden there.
+ * own Back (workout detail, profile, reminders, rhythm), so it stays hidden there.
  */
 export function showsDock(routeName: string | undefined): routeName is TabRoute {
   return items.some(item => item.route === routeName);

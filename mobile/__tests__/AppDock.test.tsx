@@ -6,11 +6,11 @@ import { AppDock, showsDock, tabState } from '../src/modules/home/Dock';
 const metrics = { frame: { x: 0, y: 0, width: 400, height: 800 }, insets: { top: 0, left: 0, right: 0, bottom: 24 } };
 const inApp = (ui: React.ReactElement) => <SafeAreaProvider initialMetrics={metrics}>{ui}</SafeAreaProvider>;
 
-test('the dock shows on the four tabs only, never during a focused task or on a pushed page', () => {
-  for (const tab of ['Home', 'Workouts', 'Plan', 'Insights']) {
+test('the dock shows on the five tabs only, never during a focused task or on a pushed page', () => {
+  for (const tab of ['Home', 'Workouts', 'Plan', 'History', 'Insights']) {
     expect(showsDock(tab)).toBe(true);
   }
-  for (const page of ['Workout', 'Camera', 'CheckIn', 'Recap', 'Welcome', 'Onboarding', 'WorkoutDetail', 'History', 'Profile', 'Reminders', 'Rhythm', undefined]) {
+  for (const page of ['Workout', 'Camera', 'CheckIn', 'Recap', 'Welcome', 'Onboarding', 'WorkoutDetail', 'Profile', 'Reminders', 'Rhythm', undefined]) {
     expect(showsDock(page)).toBe(false);
   }
 });
