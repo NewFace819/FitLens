@@ -23,6 +23,8 @@ import { StepsScreen } from '../modules/home/StepsView';
 import { Icon } from '../modules/home/Icon';
 import { Button, styles as s, colors } from '../modules/home/primitives';
 import { getHistory } from '../modules/history/history';
+import { getRecentPainAreas } from '../modules/checkin/next-week';
+import { getProfile } from '../modules/profile/profile';
 import { getRhythm } from '../modules/rhythm/rhythm';
 import {
   getNextSession,
@@ -34,10 +36,14 @@ import { supportsCameraExercise } from '../modules/camera/camera-session';
 import { noteActivityMood } from '../modules/mascot/mascot';
 import { getStrength, strengthHint } from '../modules/mascot/strength';
 import { toDateKey, weekStartOf } from '../shared/dates';
+import { SAFETY_NOTICE } from '../shared/safety';
 import { onStorageError } from '../shared/storage';
+import ExerciseGuideButton from '../ui/exercise-guide';
+import { ConfirmDialog } from '../ui/parts';
 import { useStore } from '../ui/use-store';
 import { getActiveTraining } from '../modules/training/training-service';
 import type { ActiveTraining } from '../modules/training/session-model';
+import { exerciseCaution } from './WorkoutsScreen';
 
 /** "Set 3 of 12 · 14 min" for the Home card; a workout ended but not yet saved says so. */
 function inProgressCard(active: ActiveTraining) {
@@ -54,7 +60,12 @@ export default function HomeScreen() {
   const nav = useAppNavigation();
   const [date, setDate] = useState(toDateKey(new Date())),
     [overlay, setOverlay] = useState<'activity' | 'steps' | 'camera' | null>(null),
-    [logDate, setLogDate] = useState(date);
+    [logDate, setLogDate] = useState(date),
+    [pendingCameraEx, setPendingCameraEx] = useState<{ id: string; name: string; summary: string } | null>(null);
+  const cautionRegions = {
+    profile: getProfile().avoidRegions,
+    recentPain: getRecentPainAreas().regions,
+  };
   useEffect(
     () => onStorageError(message => Alert.alert('Storage', message)),
     [],
@@ -331,36 +342,51 @@ export default function HomeScreen() {
                   {getStore()
                     .listExercises()
                     .filter(ex => supportsCameraExercise(ex.id))
-                    .map(ex => (
-                      <Pressable
-                        key={ex.id}
-                        testID={`camera-practice-${ex.id}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Practice ${ex.name} with camera`}
-                        onPress={() => {
-                          setOverlay(null);
-                          nav.navigate('Camera', { exerciseId: ex.id });
-                        }}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: 16,
-                          borderRadius: 20,
-                          borderWidth: 1,
-                          borderColor: '#dce3d4',
-                          backgroundColor: '#eeefe7',
-                        }}
-                      >
-                        <View style={{ flex: 1, gap: 4 }}>
-                          <Text style={s.heading}>{ex.name}</Text>
-                          <Text style={{ fontSize: 12, color: colors.muted }}>
-                            {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'} · Live rep counter
-                          </Text>
+                    .map(ex => {
+                      const warn = exerciseCaution(ex, cautionRegions);
+                      const openCamera = () => {
+                        setOverlay(null);
+                        if (warn) {
+                          setPendingCameraEx({ id: ex.id, name: ex.name, summary: warn.summary });
+                          return;
+                        }
+                        nav.navigate('Camera', { exerciseId: ex.id });
+                      };
+                      return (
+                        <View
+                          key={ex.id}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 10,
+                            padding: 16,
+                            borderRadius: 20,
+                            borderWidth: 1,
+                            borderColor: '#dce3d4',
+                            backgroundColor: '#eeefe7',
+                          }}
+                        >
+                          <Pressable
+                            testID={`camera-practice-${ex.id}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Practice ${ex.name} with camera`}
+                            onPress={openCamera}
+                            style={{ flex: 1, gap: 4 }}
+                          >
+                            <Text style={s.heading}>{ex.name}</Text>
+                            <Text style={{ fontSize: 12, color: colors.muted }}>
+                              {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'} · Live rep counter
+                            </Text>
+                            {warn ? (
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#9e472a' }}>
+                                ⚠ {warn.summary}
+                              </Text>
+                            ) : null}
+                          </Pressable>
+                          <ExerciseGuideButton exerciseId={ex.id} testID={`camera-guide-${ex.id}`} />
                         </View>
-                        <Icon name="right" size={16} />
-                      </Pressable>
-                    ))}
+                      );
+                    })}
                   <Text style={{ fontSize: 12, color: colors.muted, marginTop: 4 }}>
                     Squats, curls, lateral raises, push-ups, and glute bridges are supported on-device.
                   </Text>
@@ -370,6 +396,31 @@ export default function HomeScreen() {
           </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
+      <ConfirmDialog
+        visible={pendingCameraEx !== null}
+        eyebrow="HEADS UP"
+        title="Heads up for your body"
+        message={
+          pendingCameraEx
+            ? `${pendingCameraEx.name} ${pendingCameraEx.summary.toLowerCase()}.`
+            : ''
+        }
+        note={SAFETY_NOTICE}
+        cancelLabel="Cancel"
+        confirmLabel="Practice anyway"
+        tone="caution"
+        cancelTestID="camera-caution-cancel"
+        confirmTestID="camera-caution-confirm"
+        onCancel={() => {
+          setPendingCameraEx(null);
+          setOverlay('camera');
+        }}
+        onConfirm={() => {
+          const ex = pendingCameraEx;
+          setPendingCameraEx(null);
+          if (ex) nav.navigate('Camera', { exerciseId: ex.id });
+        }}
+      />
     </SafeAreaView>
   );
 }
