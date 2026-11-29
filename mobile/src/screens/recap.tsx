@@ -1,5 +1,6 @@
 /** Owner: npdwuy. One workout's recap in the prototype's review style, plus its month (#43). */
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { getCheckInContext } from '../modules/checkin/checkin';
 import { effortLevel } from '../modules/checkin/review-model';
 import { getHistory, type SetRecord } from '../modules/history/history';
@@ -26,6 +27,22 @@ function setLabel(set: SetRecord): string {
   if (set.durationSec !== undefined) return timeLabel(set.durationSec);
   if (set.kg === null) return `${set.reps} reps`;
   return `${set.kg} kg · ${set.reps} reps`;
+}
+
+function RecapPhoto({ uri }: { uri: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
+  return (
+    <View style={styles.photoWrap}>
+      <Image
+        source={{ uri }}
+        style={styles.photo}
+        resizeMode="cover"
+        accessibilityLabel="Check-in photo"
+        onError={() => setBroken(true)}
+      />
+    </View>
+  );
 }
 
 export default function RecapScreen() {
@@ -70,6 +87,8 @@ export default function RecapScreen() {
           <Text style={[styles.status, styles.done]}>✓ Complete</Text>
         )}
       </View>
+
+      {existing?.photoUri ? <RecapPhoto uri={existing.photoUri} /> : null}
 
       <View style={styles.tiles}>
         <StatTile
@@ -126,6 +145,8 @@ const styles = StyleSheet.create({
   status: { ...type.body, fontWeight: '700' },
   done: { color: colors.accent },
   pain: { color: colors.danger },
+  photoWrap: { marginTop: space.lg },
+  photo: { width: '100%', height: 240, borderRadius: radius.lg, backgroundColor: colors.surface },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.lg },
   section: { marginTop: space.xl },
   exercise: { gap: space.xs, marginTop: space.md },
