@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { AppStore, Draft, Equipment, ExerciseInfo, GOALS, Goal, HOME_EQUIPMENT, REGIONS, Region, Session } from '../modules/workouts/types';
+import { SAFETY_NOTICE } from '../shared/safety';
 import { Button, Chip, ConfirmDialog, Heading, Sheet } from '../ui/parts';
 import { colors } from '../ui/theme';
 import { exerciseCaution, type ExerciseCautionRegions } from './WorkoutsScreen';
@@ -335,7 +336,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
       <Sheet visible={addDate !== null} title="Add a workout" onClose={closeAdd}>
         <View style={[styles.chips, styles.tabs]}>
           <Chip testID="add-tab-saved" label="Saved workouts" selected={addTab === 'saved'} onPress={() => setAddTab('saved')} />
-          <Chip testID="add-tab-exercise" label="1 exercise" selected={addTab === 'exercise'} onPress={() => setAddTab('exercise')} />
+          <Chip testID="add-tab-exercise" label="Quick exercise" selected={addTab === 'exercise'} onPress={() => setAddTab('exercise')} />
           <Chip testID="add-tab-build" label="Build your own" selected={addTab === 'build'} onPress={() => setAddTab('build')} />
         </View>
         {addTab === 'saved' ? (
@@ -461,7 +462,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
             ? `${pendingExercise.ex.name} ${pendingExercise.summary.toLowerCase()}.`
             : ''
         }
-        note="General fitness information, not medical advice. Stop if something hurts."
+        note={SAFETY_NOTICE}
         cancelLabel="Cancel"
         confirmLabel="Add anyway"
         tone="caution"

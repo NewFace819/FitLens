@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
 import type { AppStore, ExerciseInfo, Region, Workout } from '../modules/workouts/types';
+import { SAFETY_NOTICE } from '../shared/safety';
 import { Button, ConfirmDialog, Heading, Sheet } from '../ui/parts';
 import WorkoutDetailScreen from './WorkoutDetailScreen';
 import { colors } from '../ui/theme';
@@ -38,7 +39,7 @@ export function exerciseCaution(
         : 'areas to avoid';
   return {
     summary: `Loads ${names} (${source})`,
-    detail: `This exercise loads your ${names} (${source}). General fitness information, not medical advice. Stop if something hurts.`,
+    detail: `This exercise loads your ${names} (${source}).`,
   };
 }
 
@@ -126,7 +127,7 @@ export default function WorkoutsScreen({
       <Heading eyebrow="FITLENS / WORKOUTS" title="Find your next move" />
       {onStartExercise && (
         <View style={styles.quickCard}>
-          <Text style={styles.title}>Quick 1 exercise</Text>
+          <Text style={styles.title}>Quick exercise</Text>
           <Text style={styles.meta}>
             Jump straight into one exercise without creating a routine.
           </Text>
@@ -163,7 +164,7 @@ export default function WorkoutsScreen({
       {onStartExercise && (
         <Sheet
           visible={pickerOpen}
-          title="Quick 1 exercise"
+          title="Quick exercise"
           onClose={() => setPickerOpen(false)}
         >
           <TextInput
@@ -224,7 +225,7 @@ export default function WorkoutsScreen({
               ? `${pendingExercise.ex.name} ${pendingExercise.summary.toLowerCase()}.`
               : ''
           }
-          note="General fitness information, not medical advice. Stop if something hurts."
+          note={SAFETY_NOTICE}
           cancelLabel="Cancel"
           confirmLabel="Start anyway"
           tone="caution"
