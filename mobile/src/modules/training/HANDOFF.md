@@ -22,7 +22,7 @@ sets → History → calendar completion → CheckIn → Review. A later edit to
 original workout must not alter an active snapshot. Targets, including ranges or
 time labels, are informational; recorded sets still require explicit kg/reps.
 Since #57 (Tu): a selected workout or session starts on open, the footer shows a
-per-set timer (`setMarkMs`, optional for older snapshots) and the total, and the
+per-exercise timer (`setMarkMs`, optional for older snapshots) and the total, and the
 rest countdown and rest override input are gone. Rest still exists in the model.
 
 Read [README.md](README.md) for behavior and file responsibilities. Key files:

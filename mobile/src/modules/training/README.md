@@ -8,7 +8,7 @@ a planned session → Start workout, or Home → Start or resume workout.
 Custom workouts and template targets (including ranges/time labels) use the owner models.
 Opening Workout with a chosen workout or planned session starts it straight away
 (an active workout still asks to resume or discard first). The footer shows two
-timers: "This set" (restarts on Complete set or Next exercise, stored as
+timers: "This exercise" (restarts on Next exercise, stored as
 `setMarkMs`) and "Total". Rest is no longer counted down on screen, and there is
 no rest override input (changed by Tu in #57).
 Review this dependent branch against feature/mobile-workout-plan before main integration.
