@@ -30,6 +30,8 @@ import {
   getWeekSchedule,
   getWorkout,
 } from '../modules/workouts/schedule';
+import { getStore } from '../modules/workouts/store';
+import { supportsSquat } from '../modules/camera/camera-session';
 import { noteActivityMood } from '../modules/mascot/mascot';
 import { getStrength, strengthHint } from '../modules/mascot/strength';
 import { toDateKey, weekStartOf } from '../shared/dates';
@@ -52,7 +54,7 @@ export default function HomeScreen() {
   useStore();
   const nav = useAppNavigation();
   const [date, setDate] = useState(toDateKey(new Date())),
-    [overlay, setOverlay] = useState<'activity' | 'steps' | null>(null),
+    [overlay, setOverlay] = useState<'activity' | 'steps' | 'camera' | null>(null),
     [logDate, setLogDate] = useState(date);
   useEffect(
     () => onStorageError(message => Alert.alert('Storage', message)),
@@ -131,6 +133,7 @@ export default function HomeScreen() {
           onDateChange={setDate}
           inProgress={inProgress}
           onResume={() => nav.navigate('Workout')}
+          onPracticeCamera={() => setOverlay('camera')}
           onSession={id => {
             const session = getWeekSchedule(weekStartOf(date)).find(
               item => item.id === id,
@@ -283,11 +286,6 @@ export default function HomeScreen() {
           label="Workout history"
           onPress={() => nav.navigate('History')}
         />
-        <Button
-          quiet
-          label="Camera setup"
-          onPress={() => nav.navigate('Camera', { exerciseId: 'goblet-squat' })}
-        />
         {__DEV__ && (
           <Button
             quiet
@@ -322,7 +320,7 @@ export default function HomeScreen() {
           >
             <ScrollView
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+              contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 12 }}
             >
               {overlay === 'activity' ? (
                 <ActivityForm
@@ -333,6 +331,49 @@ export default function HomeScreen() {
                 />
               ) : overlay === 'steps' ? (
                 <StepsScreen />
+              ) : overlay === 'camera' ? (
+                <>
+                  <Text style={s.title}>Practice with camera</Text>
+                  <Text style={s.body}>
+                    Choose an exercise to test on-device rep counting. Video stays in RAM and is never saved.
+                  </Text>
+                  {getStore()
+                    .listExercises()
+                    .filter(ex => supportsSquat(ex.id))
+                    .map(ex => (
+                      <Pressable
+                        key={ex.id}
+                        testID={`camera-practice-${ex.id}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Practice ${ex.name} with camera`}
+                        onPress={() => {
+                          setOverlay(null);
+                          nav.navigate('Camera', { exerciseId: ex.id });
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: 16,
+                          borderRadius: 20,
+                          borderWidth: 1,
+                          borderColor: '#dce3d4',
+                          backgroundColor: '#eeefe7',
+                        }}
+                      >
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <Text style={s.heading}>{ex.name}</Text>
+                          <Text style={{ fontSize: 12, color: colors.muted }}>
+                            {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'} · Live squat counter
+                          </Text>
+                        </View>
+                        <Icon name="right" size={16} />
+                      </Pressable>
+                    ))}
+                  <Text style={{ fontSize: 12, color: colors.muted, marginTop: 4 }}>
+                    Squat variations are supported right now. More exercises coming soon.
+                  </Text>
+                </>
               ) : null}
             </ScrollView>
           </KeyboardAvoidingView>

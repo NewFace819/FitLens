@@ -96,6 +96,7 @@ export function HomeScreen({
   onAccount,
   inProgress,
   onResume,
+  onPracticeCamera,
 }: {
   entries: Entry[];
   plans?: HomePlan[];
@@ -109,6 +110,7 @@ export function HomeScreen({
   onAccount?: () => void;
   inProgress?: HomeInProgress | null;
   onResume?: () => void;
+  onPracticeCamera?: () => void;
 }) {
   const [date, setDate] = useState(today());
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
@@ -117,7 +119,6 @@ export function HomeScreen({
   }, [date, onDateChange]);
   const shift = addDays;
   const first = weekStartOf(date);
-  const records = entries.filter(e => e.date === date);
   const planned = plans.find(p => p.date === date);
   const isToday = date === today();
   // An unfinished workout wins over today's schedule, so Home never invites a second start.
@@ -297,11 +298,6 @@ export function HomeScreen({
             Scheduled{planned.time ? ` · ${planned.time}` : ''}
           </Text>
         ) : null}
-        {!dark && records.length > 0 && (
-          <Text style={{ color: colors.muted, fontSize: 13 }}>
-            Saved on this day.
-          </Text>
-        )}
         <Text style={[s.title, dark && { color: '#fff9ec' }]}>
           {error
             ? 'Activity couldn’t be loaded.'
@@ -309,12 +305,6 @@ export function HomeScreen({
             ? live.title
             : planned
             ? planned.name
-            : records.length
-            ? isToday
-              ? records[0].name
-              : 'Recorded activity.'
-            : date < today()
-            ? 'No recorded activity.'
             : 'No workout scheduled.'}
         </Text>
         {error ? (
@@ -337,23 +327,6 @@ export function HomeScreen({
                   .join(' · ')}
               </Text>
             )}
-            {records.map(e => (
-              <View
-                key={e.id}
-                style={{
-                  paddingVertical: 10,
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.rule,
-                }}
-              >
-                <Text style={[s.heading, dark && { color: '#fff9ec' }]}>
-                  {e.name}
-                </Text>
-                <Text style={[s.body, dark && { color: '#d1dfbd' }]}>
-                  {Math.round(e.durationSec / 60)} min · Saved
-                </Text>
-              </View>
-            ))}
             <View
               style={{
                 flexDirection: 'row',
@@ -396,6 +369,49 @@ export function HomeScreen({
           </>
         )}
       </View>
+      {onPracticeCamera && (
+        <Pressable
+          testID="practice-camera-card"
+          accessibilityRole="button"
+          accessibilityLabel="Practice with camera"
+          onPress={onPracticeCamera}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+            padding: 18,
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: '#dce3d4',
+            backgroundColor: '#eeefe7',
+          }}
+        >
+          <View
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 15,
+              backgroundColor: '#dce6d1',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="camera" />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text
+              style={{ fontSize: 10, color: colors.muted, letterSpacing: 1 }}
+            >
+              ON-DEVICE CAMERA
+            </Text>
+            <Text style={s.heading}>Practice with camera</Text>
+            <Text style={{ fontSize: 12, color: colors.muted }}>
+              Choose a supported exercise to test live rep counting
+            </Text>
+          </View>
+          <Icon name="right" size={16} />
+        </Pressable>
+      )}
       <Text style={[s.heading, { marginTop: 10 }]}>Today’s activity</Text>
       <ActivitySection workouts={workouts} onSteps={() => go('steps')} />
     </View>

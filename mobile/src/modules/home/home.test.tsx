@@ -38,7 +38,7 @@ test('Home renders shared planned session and opens Workout with its session id'
   expect(mockNavigate).toHaveBeenCalledWith('Workout', { session: 'ss-home' });
   Renderer.act(() => tree!.unmount());
 });
-test('saved manual activity immediately appears on Home via shared subscription', () => {
+test('Home omits Saved on this day history list and Practice with camera opens supported exercises', () => {
   let tree: Renderer.ReactTestRenderer;
   Renderer.act(() => {
     tree = Renderer.create(<Home />);
@@ -58,11 +58,24 @@ test('saved manual activity immediately appears on Home via shared subscription'
       at: new Date().toISOString(),
     });
   });
-  expect(
-    tree!.root
-      .findAllByType(Text)
-      .some(node => node.props.children === 'Park walk'),
-  ).toBe(true);
+  const texts = () =>
+    tree!.root.findAllByType(Text).map(node => {
+      const c = node.props.children;
+      return Array.isArray(c) ? c.join('') : String(c);
+    });
+  expect(texts().some(t => t.includes('Saved on this day'))).toBe(false);
+  expect(texts().includes('Practice with camera')).toBe(true);
+
+  Renderer.act(() => {
+    tree!.root.findByProps({ testID: 'practice-camera-card' }).props.onPress();
+  });
+  expect(texts().includes('Goblet Squat')).toBe(true);
+  expect(texts().includes('Chair squat')).toBe(true);
+
+  Renderer.act(() => {
+    tree!.root.findByProps({ testID: 'camera-practice-goblet-squat' }).props.onPress();
+  });
+  expect(mockNavigate).toHaveBeenCalledWith('Camera', { exerciseId: 'goblet-squat' });
   Renderer.act(() => tree!.unmount());
 });
 
