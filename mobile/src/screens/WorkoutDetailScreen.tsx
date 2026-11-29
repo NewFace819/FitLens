@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { AppStore, Workout, WorkoutItem } from '../modules/workouts/types';
+import ExerciseGuideButton from '../ui/exercise-guide';
 import { Button, Heading, Sheet } from '../ui/parts';
 import { colors } from '../ui/theme';
 
@@ -116,6 +117,7 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
           <Text style={styles.title}>
             {String(i + 1).padStart(2, '0')}  {store.exerciseName(it.exerciseId)}
           </Text>
+          <ExerciseGuideButton exerciseId={it.exerciseId} testID={`guide-${i}`} />
           <View style={styles.row}>
             <Text style={styles.label}>Sets</Text>
             <Pressable testID={`sets-minus-${i}`} accessibilityRole="button" accessibilityLabel="Fewer sets" style={styles.step} onPress={() => it.sets > 1 && setItem(i, { sets: it.sets - 1 })}>

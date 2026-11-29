@@ -43,6 +43,7 @@ jest.mock('../src/ui/components', () => {
         <Text>{label}</Text>
       </Pressable>
     ),
+    Sheet: ({ visible, children }: any) => (visible ? <View>{children}</View> : null),
   };
 });
 
