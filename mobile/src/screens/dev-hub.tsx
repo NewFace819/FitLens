@@ -26,7 +26,6 @@ import { Button, styles as s, colors } from '../modules/home/primitives';
 import { getHistory } from '../modules/history/history';
 import { getRhythm } from '../modules/rhythm/rhythm';
 import {
-  getNextSession,
   getWeekSchedule,
   getWorkout,
 } from '../modules/workouts/schedule';
@@ -64,7 +63,6 @@ export default function HomeScreen() {
     history = getHistory(),
     rhythm = getRhythm(),
     strength = getStrength();
-  const next = getNextSession();
   // A saved workout that needs recovery still opens Workout, which shows the recovery message.
   let inProgress: { title: string; detail: string } | null = null;
   try {
@@ -154,51 +152,6 @@ export default function HomeScreen() {
           error={false}
           retry={() => {}}
         />
-        {next && !plans.some(p => p.date === date && p.id === next.id) && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="View plan"
-            onPress={() => nav.navigate('Plan')}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 14,
-              padding: 18,
-              borderRadius: 24,
-              borderWidth: 1,
-              borderColor: '#dce3d4',
-              backgroundColor: '#eeefe7',
-            }}
-          >
-            <View
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 15,
-                backgroundColor: '#dce6d1',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="plan" />
-            </View>
-            <View style={{ flex: 1, gap: 5 }}>
-              <Text
-                style={{ fontSize: 10, color: colors.muted, letterSpacing: 1 }}
-              >
-                UP NEXT
-              </Text>
-              <Text style={s.heading}>
-                {getWorkout(next.workoutId)?.title ?? 'Workout'}
-              </Text>
-              <Text style={{ fontSize: 12, color: colors.muted }}>
-                {next.date}
-                {next.time ? ' · ' + next.time : ''}
-              </Text>
-            </View>
-            <Icon name="right" size={16} />
-          </Pressable>
-        )}
         <View
           style={{
             gap: 14,

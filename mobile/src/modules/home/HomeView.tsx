@@ -31,7 +31,6 @@ export function ActivitySection({
   date?: string;
 }) {
   const recorded = workouts.filter(w => w.date === date);
-  const showSteps = date === today();
   const metricCards = [
     [
       'Workout Time',
@@ -41,32 +40,24 @@ export function ActivitySection({
     ['Sets completed', recorded.reduce((n, w) => n + w.sets, 0), 'sets'],
   ] as const;
   return (
-    <View style={{ flexDirection: 'row', gap: 12, height: showSteps ? 188 : 96 }}>
-      {showSteps && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onSteps}
-          style={{
-            flex: 1,
-            backgroundColor: '#e4ecd9',
-            borderRadius: 22,
-            padding: 16,
-            gap: 12,
-          }}
-        >
-          <Text style={s.body}>
-            Steps <Text style={{ fontSize: 10 }}>Sample</Text> ›
-          </Text>
-          <StepSun size={126} steps={3150} />
-        </Pressable>
-      )}
-      <View
+    <View style={{ flexDirection: 'row', gap: 12, height: 188 }}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onSteps}
         style={{
           flex: 1,
-          flexDirection: showSteps ? 'column' : 'row',
+          backgroundColor: '#e4ecd9',
+          borderRadius: 22,
+          padding: 16,
           gap: 12,
         }}
       >
+        <Text style={s.body}>
+          Steps <Text style={{ fontSize: 10 }}>Sample</Text> ›
+        </Text>
+        <StepSun size={126} steps={3150} />
+      </Pressable>
+      <View style={{ flex: 1, gap: 12 }}>
         {metricCards.map(([label, value, unit], i) => (
           <View
             key={label}
