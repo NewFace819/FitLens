@@ -15,6 +15,7 @@ export type HistoryEntry = {
   stoppedByPain: boolean;
   sets: SetRecord[];
   completedAt?: string;
+  photoUri?: string;
 };
 
 export type HistoryFilter = {
@@ -88,6 +89,7 @@ export function parseHistory(
         Number.isFinite(Date.parse(entry.completedAt))
           ? { completedAt: new Date(entry.completedAt).toISOString() }
           : {}),
+        ...(isId(entry.photoUri) ? { photoUri: entry.photoUri.trim() } : {}),
       },
     ];
   });
