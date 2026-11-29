@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.white,
     paddingHorizontal: space.md,
     paddingVertical: 6,
   },

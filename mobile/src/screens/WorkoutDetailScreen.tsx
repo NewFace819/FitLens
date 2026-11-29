@@ -151,13 +151,16 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
       <Sheet visible={adding} title="Add an exercise" onClose={() => setAdding(false)}>
         <ScrollView>
           {catalog.filter(e => !used.has(e.id)).map(e => (
-            <Pressable key={e.id} testID={`exercise-${e.id}`} accessibilityRole="button" style={styles.pick} onPress={() => addExercise(e.id)}>
-              <Text style={styles.title}>{e.name}</Text>
-              <Text style={styles.meta}>
-                {e.defaults.sets} sets × {e.defaults.reps} reps
-                {e.equipment.length ? ` · ${e.equipment.join(', ')}` : ' · no equipment'}
-              </Text>
-            </Pressable>
+            <View key={e.id} style={styles.pick}>
+              <Pressable testID={`exercise-${e.id}`} accessibilityRole="button" style={styles.pickMain} onPress={() => addExercise(e.id)}>
+                <Text style={styles.title}>{e.name}</Text>
+                <Text style={styles.meta}>
+                  {e.defaults.sets} sets × {e.defaults.reps} reps
+                  {e.equipment.length ? ` · ${e.equipment.join(', ')}` : ' · no equipment'}
+                </Text>
+              </Pressable>
+              <ExerciseGuideButton exerciseId={e.id} testID={`pick-guide-${e.id}`} />
+            </View>
           ))}
         </ScrollView>
       </Sheet>
@@ -180,5 +183,6 @@ const styles = StyleSheet.create({
   stepText: { fontSize: 18, fontWeight: '900', color: colors.ink },
   value: { minWidth: 22, textAlign: 'center', fontSize: 15, fontWeight: '900', color: colors.ink },
   reps: { minWidth: 70, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.white, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, color: colors.ink },
-  pick: { backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginBottom: 6 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginBottom: 6 },
+  pickMain: { flex: 1 },
 });
