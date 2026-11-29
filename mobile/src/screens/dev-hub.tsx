@@ -19,7 +19,6 @@ import {
 } from '../modules/activity/activity';
 import { ActivityScreen as ActivityForm } from '../modules/activity/ActivityForm';
 import { HomeScreen as HomeView } from '../modules/home/HomeView';
-import { HomeDock } from '../modules/home/Dock';
 import { StepsScreen } from '../modules/home/StepsView';
 import { Icon } from '../modules/home/Icon';
 import { Button, styles as s, colors } from '../modules/home/primitives';
@@ -31,7 +30,7 @@ import {
   getWorkout,
 } from '../modules/workouts/schedule';
 import { getStore } from '../modules/workouts/store';
-import { supportsSquat } from '../modules/camera/camera-session';
+import { supportsCameraExercise } from '../modules/camera/camera-session';
 import { noteActivityMood } from '../modules/mascot/mascot';
 import { getStrength, strengthHint } from '../modules/mascot/strength';
 import { toDateKey, weekStartOf } from '../shared/dates';
@@ -279,11 +278,6 @@ export default function HomeScreen() {
             />
           </View>
         </View>
-        <Button
-          quiet
-          label="Workout history"
-          onPress={() => nav.navigate('History')}
-        />
         {__DEV__ && (
           <Button
             quiet
@@ -292,7 +286,6 @@ export default function HomeScreen() {
           />
         )}
       </ScrollView>
-      <HomeDock />
       <Modal
         visible={overlay !== null}
         animationType="slide"
@@ -337,7 +330,7 @@ export default function HomeScreen() {
                   </Text>
                   {getStore()
                     .listExercises()
-                    .filter(ex => supportsSquat(ex.id))
+                    .filter(ex => supportsCameraExercise(ex.id))
                     .map(ex => (
                       <Pressable
                         key={ex.id}
@@ -362,14 +355,14 @@ export default function HomeScreen() {
                         <View style={{ flex: 1, gap: 4 }}>
                           <Text style={s.heading}>{ex.name}</Text>
                           <Text style={{ fontSize: 12, color: colors.muted }}>
-                            {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'} · Live squat counter
+                            {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'} · Live rep counter
                           </Text>
                         </View>
                         <Icon name="right" size={16} />
                       </Pressable>
                     ))}
                   <Text style={{ fontSize: 12, color: colors.muted, marginTop: 4 }}>
-                    Squat variations are supported right now. More exercises coming soon.
+                    Squats, curls, lateral raises, push-ups, and glute bridges are supported on-device.
                   </Text>
                 </>
               ) : null}

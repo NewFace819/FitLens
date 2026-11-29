@@ -393,3 +393,58 @@ test('Plan: build your own combination, saved as your workout and planned on tha
   await press(tree, 'add-tab-build');
   expect(byId(tree, 'combo-add').props.disabled).toBe(true);
 });
+
+test('WorkoutDetail warns on recent pain or avoided regions without blocking Start, and clears when offending exercises are removed', async () => {
+  await hydrate(null);
+  const store = getStore();
+  const startCb = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <WorkoutsScreen
+        store={store}
+        onStart={startCb}
+        cautionRegions={{ recentPain: ['knees'], profile: ['wrists'] }}
+      />,
+    );
+  });
+
+  // Lower Body has goblet-squat (knees) → banner + item caution shown, Start still works.
+  await press(tree, 'workout-tpl-lower');
+  expect(has(tree, 'pain-warning-banner')).toBe(true);
+  expect(text(tree)).toContain('knees');
+  expect(has(tree, 'item-caution-0')).toBe(true);
+  await press(tree, 'start-workout');
+  expect(startCb).toHaveBeenLastCalledWith('tpl-lower');
+
+  // A workout with no knee/wrist exercises (Core) shows no warning banner.
+  await press(tree, 'back');
+  await press(tree, 'workout-tpl-core');
+  expect(has(tree, 'pain-warning-banner')).toBe(false);
+
+  // Create a custom workout with one knee exercise + one core exercise; removing the knee exercise clears the banner.
+  await press(tree, 'back');
+  const custom = store.createWorkout({
+    title: 'Knee check',
+    items: [
+      { exerciseId: 'chair-squat', sets: 2, reps: '10', rest: 60 },
+      { exerciseId: 'dead-bug', sets: 2, reps: '8', rest: 45 },
+    ],
+  });
+  await ReactTestRenderer.act(async () => {
+    tree.unmount();
+    tree = ReactTestRenderer.create(
+      <WorkoutsScreen
+        store={store}
+        onStart={startCb}
+        cautionRegions={{ profile: ['knees'] }}
+      />,
+    );
+  });
+  await press(tree, `workout-${custom!.id}`);
+  expect(has(tree, 'pain-warning-banner')).toBe(true);
+  expect(text(tree)).toContain('areas to avoid');
+  await press(tree, 'remove-0');
+  expect(has(tree, 'pain-warning-banner')).toBe(false);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});

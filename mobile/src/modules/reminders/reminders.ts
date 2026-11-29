@@ -7,13 +7,43 @@
 import { addDays, toDateKey, weekStartOf } from '../../shared/dates';
 import { newId } from '../../shared/ids';
 import { KEYS, read, write } from '../../shared/storage';
+import { getHistory } from '../history/history';
+import { getRhythm } from '../rhythm/rhythm';
 import { getWeekSchedule, getWorkout } from '../workouts/schedule';
+import type { NudgeStyle } from './nudge-bank';
 import {
   MINUTES_BEFORE, notificationPlan, parseReminders, resolveReminder,
   type MinutesBefore, type PlannedSession, type Reminder, type ScheduledNotification,
 } from './reminder-model';
+import { DEFAULT_SMART_NUDGE_PREFS, planSmartNudges, type SmartNudgePrefs } from './smart-nudges';
+
+const NUDGE_PREFS_KEY = 'fitlens.smart-nudges';
+const STYLES: readonly NudgeStyle[] = ['warm', 'minimal', 'all'];
 
 const load = () => read(KEYS.reminders, [] as Reminder[], { parse: parseReminders });
+
+function parseSmartNudgePrefs(data: unknown): SmartNudgePrefs {
+  if (!data || typeof data !== 'object') return DEFAULT_SMART_NUDGE_PREFS;
+  const raw = data as Partial<SmartNudgePrefs>;
+  return {
+    enabled: raw.enabled !== false,
+    style: STYLES.includes(raw.style as NudgeStyle) ? (raw.style as NudgeStyle) : 'warm',
+  };
+}
+
+export function getSmartNudgesPrefs(): SmartNudgePrefs {
+  return read(NUDGE_PREFS_KEY, DEFAULT_SMART_NUDGE_PREFS, { parse: parseSmartNudgePrefs });
+}
+
+export function setSmartNudgesPrefs(patch: Partial<SmartNudgePrefs>): SmartNudgePrefs {
+  const current = getSmartNudgesPrefs();
+  const next: SmartNudgePrefs = {
+    enabled: patch.enabled ?? current.enabled,
+    style: patch.style && STYLES.includes(patch.style) ? patch.style : current.style,
+  };
+  write(NUDGE_PREFS_KEY, next);
+  return next;
+}
 
 export function getReminder(sessionId: string | null): Reminder | null {
   return resolveReminder(load(), sessionId);
@@ -51,8 +81,37 @@ export function upcomingSessions(now: Date = new Date()): PlannedSession[] {
   }));
 }
 
+export function pendingSmartNudges(now: Date = new Date()): ScheduledNotification[] {
+  const reminders = load();
+  const masterEnabled = resolveReminder(reminders, null).enabled;
+  const prefs = getSmartNudgesPrefs();
+  if (!masterEnabled || !prefs.enabled) return [];
+
+  const today = toDateKey(now);
+  const rhythm = getRhythm(today);
+  const history = getHistory();
+  const latest = history[0] ?? null;
+  const threeDaysAgo = addDays(today, -3);
+  const lastStoppedByPain = Boolean(latest && latest.stoppedByPain && latest.date >= threeDaysAgo);
+
+  return planSmartNudges(
+    {
+      sessions: upcomingSessions(now),
+      reminders,
+      paused: rhythm.paused,
+      lastStoppedByPain,
+      lastActivityDate: latest?.date ?? null,
+      prefs,
+    },
+    now,
+  );
+}
+
 export function pendingNotifications(now: Date = new Date()): ScheduledNotification[] {
-  return notificationPlan(upcomingSessions(now), load(), now);
+  const prefs = getSmartNudgesPrefs();
+  const upcoming = notificationPlan(upcomingSessions(now), load(), now, prefs.style);
+  const nudges = pendingSmartNudges(now);
+  return [...upcoming, ...nudges].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
 export function seedReminders(): void {

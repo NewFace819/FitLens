@@ -2,10 +2,18 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
 import type { AppStore, Workout } from '../modules/workouts/types';
 import { Button, Heading } from '../ui/parts';
-import WorkoutDetailScreen from './WorkoutDetailScreen';
+import WorkoutDetailScreen, { type CautionRegions } from './WorkoutDetailScreen';
 import { colors } from '../ui/theme';
 
-export default function WorkoutsScreen({ store, onStart }: { store: AppStore; onStart?: (workoutId: string) => void }) {
+export default function WorkoutsScreen({
+  store,
+  onStart,
+  cautionRegions,
+}: {
+  store: AppStore;
+  onStart?: (workoutId: string) => void;
+  cautionRegions?: CautionRegions;
+}) {
   const [workouts, setWorkouts] = useState<Workout[]>(() => store.listWorkouts());
   const [detail, setDetail] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -48,6 +56,7 @@ export default function WorkoutsScreen({ store, onStart }: { store: AppStore; on
         store={store}
         workoutId={detail}
         onStart={onStart}
+        cautionRegions={cautionRegions}
         onBack={() => {
           setDetail(null);
           refresh();

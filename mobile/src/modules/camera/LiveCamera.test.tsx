@@ -1,6 +1,6 @@
 import React from 'react';
 import Renderer from 'react-test-renderer';
-import { AppState, PermissionsAndroid } from 'react-native';
+import { AppState, PermissionsAndroid, Text } from 'react-native';
 import { LiveCamera } from './LiveCamera';
 import { NativePoseCamera } from './NativePoseCamera';
 import { Button } from '../home/primitives';
@@ -24,11 +24,11 @@ afterEach(() => {
   jest.useRealTimers();
   jest.restoreAllMocks();
 });
-async function mount() {
+async function mount(exerciseId = 'goblet-squat') {
   await Renderer.act(async () => {
     tree = Renderer.create(
       <LiveCamera
-        exerciseId="goblet-squat"
+        exerciseId={exerciseId}
         onBack={jest.fn()}
         onFinish={jest.fn()}
       />,
@@ -48,7 +48,7 @@ test('permission denial never mounts the camera and retains an explicit enable a
   expect(tree!.root.findAllByType(NativePoseCamera)).toHaveLength(0);
   expect(tree!.root.findByProps({ label: 'Enable camera' })).toBeDefined();
 });
-test('no-pose frames cannot enable Start; background stops capture', async () => {
+test('starts counting automatically without a Start button; no-pose stays at 0 and background stops capture', async () => {
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
   let change: (state: 'background') => void = () => {};
   jest
@@ -60,16 +60,62 @@ test('no-pose frames cannot enable Start; background stops capture', async () =>
   await mount();
   expect(tree!.root.findByType(NativePoseCamera).props.active).toBe(true);
   Renderer.act(() => {
-    tree!.root
-      .findByType(NativePoseCamera)
-      .props.onPose({
-        nativeEvent: { tMs: 100, width: 640, height: 480, landmarks: [] },
-      });
+    tree!.root.findByType(NativePoseCamera).props.onPose({
+      nativeEvent: { tMs: 100, width: 640, height: 480, landmarks: [] },
+    });
   });
-  const start = tree!.root
-    .findAllByType(Button)
-    .find(button => button.props.label === 'Start counting');
-  expect(start!.props.disabled).toBe(true);
+  const buttons = tree!.root.findAllByType(Button);
+  expect(buttons.find(b => b.props.label === 'Start counting')).toBeUndefined();
+  expect(buttons.find(b => b.props.label === 'Done · 0 reps')).toBeDefined();
   Renderer.act(() => change('background'));
   expect(tree!.root.findByType(NativePoseCamera).props.active).toBe(false);
+});
+
+test.each([
+  ['biceps-curl', 'Biceps Curl'],
+  ['lateral-raise', 'Lateral Raise'],
+  ['push-up', 'Push-up'],
+  ['glute-bridge', 'Glute Bridge'],
+])('shows the %s profile instead of squat copy', async (id, name) => {
+  jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
+  await mount(id);
+  const texts = tree!.root
+    .findAllByType(Text)
+    .map(node =>
+      Array.isArray(node.props.children)
+        ? node.props.children.join('')
+        : String(node.props.children),
+    );
+  expect(texts).toContain(`${name} counter`);
+  expect(texts).not.toContain('Squat counter');
+  expect(tree!.root.findByType(NativePoseCamera).props.active).toBe(true);
+});
+test('a permission prompt foreground round-trip does not pause the initial auto-count session', async () => {
+  jest
+    .spyOn(PermissionsAndroid, 'check')
+    .mockResolvedValueOnce(false)
+    .mockResolvedValue(true);
+  let complete!: (result: 'granted') => void;
+  jest.spyOn(PermissionsAndroid, 'request').mockReturnValue(
+    new Promise(resolve => {
+      complete = resolve;
+    }),
+  );
+  let change: (state: 'active' | 'background') => void = () => {};
+  jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, listener) => {
+      change = listener;
+      return { remove: jest.fn() };
+    });
+  await mount('biceps-curl');
+  Renderer.act(() =>
+    tree!.root.findByProps({ label: 'Enable camera' }).props.onPress(),
+  );
+  Renderer.act(() => change('background'));
+  await Renderer.act(async () => {
+    complete('granted');
+    change('active');
+  });
+  expect(tree!.root.findByType(NativePoseCamera).props.active).toBe(true);
 });

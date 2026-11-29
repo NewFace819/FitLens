@@ -1,4 +1,4 @@
-# Android squat camera (DO2 / DO3)
+# Android exercise camera (DO2 / DO3)
 
 ## Decision: native CameraX + MediaPipe Pose Landmarker
 
@@ -35,17 +35,20 @@ Metro refresh alone cannot register the native view.
 
 rep-counter.ts, its tests and angle fixtures are reused unchanged from PR #15
 (feature/rep-counter), which was merged into main on 2026-11-28. Do not implement a second
-angle counter. Native pixels stay in RAM; JS calls kneeAngle() then
-SquatCounter.update() through CameraSession.
+squat counter. Native pixels stay in RAM; squat still uses kneeAngle() and
+SquatCounter.update() unchanged. The new MovementCounter handles baseline-armed
+cycles for the other four exercises and bilateral shoulder measurements.
 
-Preview does not count. Start resets the session count; Pause/Resume and camera
-switch preserve completed reps and discard a half-finished rep. Reset requires
+Counting starts automatically (PR #66); there is no Start button to reach while
+standing in frame. The new exercises require a visible resting baseline first.
+Pause/Resume and camera switch preserve completed reps and discard a half-finished rep. Reset requires
 confirmation. Backgrounding, leaving the screen or closing it releases capture
 and pauses counting. Lost legs and out-of-frame joints do not create reps.
 
-Supported exercises: squat, bodyweight-squat, goblet-squat, chair-squat,
-barbell-squat. Other IDs show an unsupported state. This counts repetitions;
-it does not evaluate form or diagnose pain.
+Supported exercises: existing squat IDs plus biceps-curl, lateral-raise, push-up
+and glute-bridge. supportsCameraExercise() is the general capability API;
+supportsSquat() remains squat-only for compatibility. Other IDs show an unsupported
+state. This counts repetitions; it does not evaluate form or diagnose pain.
 
 Camera route and App.tsx are unchanged. Done returns cameraReps to an existing
 previous Workout route via setParams, then goes back. It does not create or save
@@ -56,10 +59,13 @@ from Home also works and returns to Home when done.
 
 1. Open Home -> Camera setup. Decline permission: app remains usable. Enable or
    open Settings after permanent denial: camera opens after permission is granted.
-2. Keep the whole leg visible from the side. Confirm camera preview, live
-   landmarks, a knee angle and ready state; Start stays disabled without a pose.
-3. Start, squat down and stand up: one completed cycle should add one rep.
-   Pause at the bottom and resume standing: no rep should be added.
+2. For standalone practice, Choose camera exercise lists five distinct exercises.
+   Select a profile and follow its side/front placement instructions. There is no
+   exercise picker when Camera belongs to a Workout set, so counts cannot be
+   accidentally attached to a different exercise.
+3. No-pose frames must stay at 0. For each new profile, start at its resting
+   baseline, complete one whole cycle and return: one rep. Pause halfway, resume
+   at rest: no extra rep. Reset requires confirmation.
 4. Switch cameras / background and return / leave and reopen: capture releases
    and no unseen movement should finish a rep.
 5. Done from Workout should return the count; from Home it simply goes back.
@@ -114,3 +120,34 @@ PR #47 Workout camera hand-off. Device-only acceptance remains open in #37/#39.
   Complete set, durable Finish and reading the count after rehydration.
 - Phone-only acceptance in #37/#39 is still open. Fallback #38 is conditional on
   the 2 December go/no-go decision; no manual/fake count is substituted here.
+
+## Four new profiles (2026-11-29)
+
+- Biceps Curl: shoulder–elbow–wrist flexion, below 65° then above 150°;
+  side view with hip visible to reject a horizontal-body motion. Counts one
+  consistently visible arm; it does not combine halves from different arms.
+- Lateral Raise: both hip–shoulder–elbow angles above 70° then both below 25°;
+  front view with both arms/hips visible. One arm alone cannot complete a cycle.
+- Push-up: shoulder–elbow–wrist below 100° then above 155°; low side view,
+  roughly horizontal torso and shoulder–hip–ankle visible. A standing curl is
+  rejected. A standard Push-up item is added to the shared catalogue.
+- Glute Bridge: shoulder–hip–knee above 155° then below 130°; low side view
+  with bent knees and ankle visible. These checks select a usable camera pose,
+  not a form/safety rating.
+
+These are initial engineering thresholds, not clinical or exercise-prescription
+criteria. Median-of-five smoothing, a 400 ms minimum active phase, whole-cycle
+baseline arming, offscreen/visibility checks, stable side selection and a 1 s
+lost-pose reset reduce false counts. Missing pose never means zero-angle input.
+No new native library, model download, recording or upload is added.
+
+All four new counters are tested with synthetic landmark sequences, not recorded
+human movement. Real-phone accuracy for each profile, both camera facings, body
+sizes, clothing, lighting and placement remains unverified. Do not describe the
+synthetic tests as live-camera validation. The existing squat video fixtures
+remain unchanged.
+
+The separate Home picker in pending PR #73 must use supportsCameraExercise()
+instead of supportsSquat(), and its squat-only caption must be updated when it
+is integrated. The Camera screen picker added here already exposes all five
+profiles, independently of that pending Home UI.
