@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
 import type { AppStore, ExerciseInfo, Region, Workout } from '../modules/workouts/types';
-import { Button, Heading, Sheet } from '../ui/parts';
+import { Button, ConfirmDialog, Heading, Sheet } from '../ui/parts';
 import WorkoutDetailScreen from './WorkoutDetailScreen';
 import { colors } from '../ui/theme';
 
@@ -34,8 +34,8 @@ export function exerciseCaution(
     hitPain.length && hitProfile.length
       ? 'recent pain & areas to avoid'
       : hitPain.length
-      ? 'recent pain'
-      : 'areas to avoid';
+        ? 'recent pain'
+        : 'areas to avoid';
   return {
     summary: `Loads ${names} (${source})`,
     detail: `This exercise loads your ${names} (${source}). General fitness information, not medical advice. Stop if something hurts.`,
@@ -59,16 +59,17 @@ export default function WorkoutsScreen({
   const [message, setMessage] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [pendingExercise, setPendingExercise] = useState<{ ex: ExerciseInfo; summary: string } | null>(null);
   const refresh = useCallback(() => setWorkouts(store.listWorkouts()), [store]);
 
   const exercises = onStartExercise ? store.listExercises() : [];
   const trimmedQuery = query.trim().toLowerCase();
   const filteredExercises = trimmedQuery
     ? exercises.filter(
-        ex =>
-          ex.name.toLowerCase().includes(trimmedQuery) ||
-          ex.equipment.some(eq => eq.toLowerCase().includes(trimmedQuery)),
-      )
+      ex =>
+        ex.name.toLowerCase().includes(trimmedQuery) ||
+        ex.equipment.some(eq => eq.toLowerCase().includes(trimmedQuery)),
+    )
     : exercises;
 
   const create = () => {
@@ -179,16 +180,8 @@ export default function WorkoutsScreen({
               const warn = exerciseCaution(ex, exerciseCautionRegions);
               const choose = () => {
                 if (warn) {
-                  Alert.alert('Heads up for your body', `${ex.name}: ${warn.detail}`, [
-                    { text: 'Cancel', style: 'cancel' },
-                    {
-                      text: 'Start anyway',
-                      onPress: () => {
-                        setPickerOpen(false);
-                        onStartExercise(ex.id);
-                      },
-                    },
-                  ]);
+                  setPickerOpen(false);
+                  setPendingExercise({ ex, summary: warn.summary });
                   return;
                 }
                 setPickerOpen(false);
@@ -220,6 +213,33 @@ export default function WorkoutsScreen({
             )}
           </ScrollView>
         </Sheet>
+      )}
+      {onStartExercise && (
+        <ConfirmDialog
+          visible={pendingExercise !== null}
+          eyebrow="HEADS UP"
+          title="Heads up for your body"
+          message={
+            pendingExercise
+              ? `${pendingExercise.ex.name} ${pendingExercise.summary.toLowerCase()}.`
+              : ''
+          }
+          note="General fitness information, not medical advice. Stop if something hurts."
+          cancelLabel="Cancel"
+          confirmLabel="Start anyway"
+          tone="caution"
+          cancelTestID="quick-caution-cancel"
+          confirmTestID="quick-caution-confirm"
+          onCancel={() => {
+            setPendingExercise(null);
+            setPickerOpen(true);
+          }}
+          onConfirm={() => {
+            const ex = pendingExercise?.ex;
+            setPendingExercise(null);
+            if (ex) onStartExercise(ex.id);
+          }}
+        />
       )}
     </ScrollView>
   );

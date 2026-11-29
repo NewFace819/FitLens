@@ -5,7 +5,7 @@
  */
 
 import React, { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
 import { getStore } from '../src/modules/workouts/store';
 import PlanScreen from '../src/screens/PlanScreen';
@@ -399,9 +399,6 @@ test('Workouts: Quick 1 exercise picker warns on painful regions and starts with
   const store = getStore();
   const beforeCount = store.listWorkouts().length;
   const onStartExercise = jest.fn();
-  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
-    buttons?.[1]?.onPress?.();
-  });
   let tree!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(
@@ -422,19 +419,16 @@ test('Workouts: Quick 1 exercise picker warns on painful regions and starts with
   expect(has(tree, 'quick-caution-goblet-squat')).toBe(true);
   expect(has(tree, 'quick-ex-biceps-curl')).toBe(false);
   await press(tree, 'quick-ex-goblet-squat');
-  expect(alertSpy).toHaveBeenCalledTimes(1);
+  expect(has(tree, 'quick-caution-confirm')).toBe(true);
+  await press(tree, 'quick-caution-confirm');
   expect(onStartExercise).toHaveBeenLastCalledWith('goblet-squat');
   expect(store.listWorkouts().length).toBe(beforeCount);
-  alertSpy.mockRestore();
   await ReactTestRenderer.act(async () => tree.unmount());
 });
 
 test('Plan: 1 exercise tab warns on painful regions and adds a single exercise to a day', async () => {
   await render();
   const store = getStore();
-  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
-    buttons?.[1]?.onPress?.();
-  });
   let tree!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(
@@ -453,10 +447,10 @@ test('Plan: 1 exercise tab warns on painful regions and adds a single exercise t
   });
   expect(has(tree, 'plan-ex-caution-goblet-squat')).toBe(true);
   await press(tree, 'plan-ex-goblet-squat');
-  expect(alertSpy).toHaveBeenCalledTimes(1);
+  expect(has(tree, 'plan-caution-confirm')).toBe(true);
+  await press(tree, 'plan-caution-confirm');
   expect(byId(tree, 'plan-status').props.children).toBe('Added Goblet Squat.');
   expect(byId(tree, 'day-2026-11-10').findAllByProps({ children: 'Goblet Squat' }).length).toBeGreaterThan(0);
 
-  alertSpy.mockRestore();
   await ReactTestRenderer.act(async () => tree.unmount());
 });

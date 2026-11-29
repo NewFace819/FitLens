@@ -25,6 +25,7 @@ import { getSession, getWeekSchedule } from '../modules/workouts/schedule';
 import { toDateKey, weekStartOf } from '../shared/dates';
 import { storageReady } from '../shared/storage';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
+import { ConfirmDialog } from '../ui/parts';
 import SafetyNotice from '../ui/safety-notice';
 import { colors, space, type } from '../ui/theme';
 import TrainingSetRow from './training-set-row';
@@ -230,6 +231,7 @@ export default function WorkoutScreen() {
   }, [cameraReps, nav]);
 
   const [discarded, setDiscarded] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   useEffect(() => {
     if (discarded && !busy && pending === 0 && !session) {
       setDiscarded(false);
@@ -237,35 +239,25 @@ export default function WorkoutScreen() {
     }
   }, [discarded, busy, pending, session, nav]);
 
-  const discard = () =>
-    Alert.alert(
-      'Discard this workout?',
-      'Its sets will not be added to history.',
-      [
-        { text: 'Keep workout', style: 'cancel' },
-        {
-          text: 'Discard',
-          style: 'destructive',
-          onPress: async () => {
-            if (!current.current || busyRef.current || pending) return;
-            busyRef.current = true;
-            setBusy(true);
-            try {
-              await discardTraining(current.current.id);
-              publish(null);
-              setAck(0);
-              setError('');
-              setDiscarded(true);
-            } catch (e) {
-              message(e);
-            } finally {
-              busyRef.current = false;
-              setBusy(false);
-            }
-          },
-        },
-      ],
-    );
+  const discard = () => setConfirmDiscardOpen(true);
+  const confirmDiscard = async () => {
+    setConfirmDiscardOpen(false);
+    if (!current.current || busyRef.current || pending) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await discardTraining(current.current.id);
+      publish(null);
+      setAck(0);
+      setError('');
+      setDiscarded(true);
+    } catch (e) {
+      message(e);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
 
   const view = session ? advanceClock(session, now) : null;
   const exercise = view?.training.exercises[view.training.exerciseIndex];
@@ -536,6 +528,19 @@ export default function WorkoutScreen() {
           <Button title="Workout history" variant="text" onPress={() => nav.navigate('History')} />
         </View>
       )}
+      <ConfirmDialog
+        visible={confirmDiscardOpen}
+        eyebrow="DISCARD WORKOUT"
+        title="Discard this workout?"
+        message="Its sets will not be added to your workout history."
+        cancelLabel="Keep workout"
+        confirmLabel="Discard"
+        tone="danger"
+        cancelTestID="discard-cancel"
+        confirmTestID="discard-confirm"
+        onCancel={() => setConfirmDiscardOpen(false)}
+        onConfirm={confirmDiscard}
+      />
     </Screen>
   );
 }

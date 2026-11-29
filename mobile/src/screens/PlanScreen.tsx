@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { AppStore, Draft, Equipment, ExerciseInfo, GOALS, Goal, HOME_EQUIPMENT, REGIONS, Region, Session } from '../modules/workouts/types';
-import { Button, Chip, Heading, Sheet } from '../ui/parts';
+import { Button, Chip, ConfirmDialog, Heading, Sheet } from '../ui/parts';
 import { colors } from '../ui/theme';
 import { exerciseCaution, type ExerciseCautionRegions } from './WorkoutsScreen';
 
@@ -71,6 +71,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
   // "Build your own": exercises in the order they were ticked, plus an optional name.
   const [addTab, setAddTab] = useState<'saved' | 'exercise' | 'build'>('saved');
   const [exerciseQuery, setExerciseQuery] = useState('');
+  const [pendingExercise, setPendingExercise] = useState<{ ex: ExerciseInfo; date: string; summary: string } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [comboName, setComboName] = useState('');
   const [editError, setEditError] = useState('');
@@ -94,11 +95,11 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
   const label =
     week === thisWeek ? 'This week' : week === store.addDays(thisWeek, 7) ? 'Next week' : `Week of ${fmt(week)}`;
 
-  const add = (workoutId: string) => {
-    if (!addDate) {
+  const add = (workoutId: string, targetDate = addDate) => {
+    if (!targetDate) {
       return;
     }
-    const r = store.addSession({ workoutId, date: addDate, time: null });
+    const r = store.addSession({ workoutId, date: targetDate, time: null });
     closeAdd();
     setMessage(r.ok ? `Added ${titleOf(workoutId)}.` : 'Couldn’t add this workout.');
     bump();
@@ -130,8 +131,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
     setPicked([]);
     setComboName('');
   };
-  const addSingleExercise = (ex: ExerciseInfo) => {
-    if (!addDate) return;
+  const addSingleExercise = (ex: ExerciseInfo, targetDate = addDate) => {
+    if (!targetDate) return;
     const existing = store
       .listWorkouts()
       .find(
@@ -151,7 +152,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
       setMessage('Couldn’t add this exercise.');
       return;
     }
-    add(workout.id);
+    add(workout.id, targetDate);
   };
   // Saves the ticked exercises as your own workout (so it can be picked again later) and plans it.
   const addCombo = () => {
@@ -188,8 +189,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
       !r.ok
         ? 'Couldn’t copy this week.'
         : r.created.length
-        ? `Copied ${r.created.length} ${r.created.length === 1 ? 'session' : 'sessions'} to next week.`
-        : 'Nothing new to copy.',
+          ? `Copied ${r.created.length} ${r.created.length === 1 ? 'session' : 'sessions'} to next week.`
+          : 'Nothing new to copy.',
     );
   };
 
@@ -227,8 +228,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
       !r.ok
         ? 'Couldn’t apply this plan.'
         : r.added
-        ? `Added ${r.added} ${r.added === 1 ? 'session' : 'sessions'} to your week.`
-        : 'Those sessions are already in your plan.',
+          ? `Added ${r.added} ${r.added === 1 ? 'session' : 'sessions'} to your week.`
+          : 'Those sessions are already in your plan.',
     );
     bump();
   };
@@ -381,11 +382,10 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
                 .map(ex => {
                   const warn = exerciseCaution(ex, exerciseCautionRegions);
                   const choose = () => {
-                    if (warn) {
-                      Alert.alert('Heads up for your body', `${ex.name}: ${warn.detail}`, [
-                        { text: 'Cancel', style: 'cancel' },
-                        { text: 'Add anyway', onPress: () => addSingleExercise(ex) },
-                      ]);
+                    if (warn && addDate) {
+                      const target = addDate;
+                      setAddDate(null);
+                      setPendingExercise({ ex, date: target, summary: warn.summary });
                       return;
                     }
                     addSingleExercise(ex);
@@ -451,6 +451,36 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
           </ScrollView>
         )}
       </Sheet>
+
+      <ConfirmDialog
+        visible={pendingExercise !== null}
+        eyebrow="HEADS UP"
+        title="Heads up for your body"
+        message={
+          pendingExercise
+            ? `${pendingExercise.ex.name} ${pendingExercise.summary.toLowerCase()}.`
+            : ''
+        }
+        note="General fitness information, not medical advice. Stop if something hurts."
+        cancelLabel="Cancel"
+        confirmLabel="Add anyway"
+        tone="caution"
+        cancelTestID="plan-caution-cancel"
+        confirmTestID="plan-caution-confirm"
+        onCancel={() => {
+          const prevDate = pendingExercise?.date ?? null;
+          setPendingExercise(null);
+          if (prevDate) {
+            setAddDate(prevDate);
+            setAddTab('exercise');
+          }
+        }}
+        onConfirm={() => {
+          const pending = pendingExercise;
+          setPendingExercise(null);
+          if (pending) addSingleExercise(pending.ex, pending.date);
+        }}
+      />
 
       <Sheet
         visible={selected !== null}
