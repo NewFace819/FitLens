@@ -1,9 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { AppStore, Draft, Equipment, GOALS, Goal, HOME_EQUIPMENT, REGIONS, Region, Session } from '../modules/workouts/types';
+import { AppStore, Draft, Equipment, ExerciseInfo, GOALS, Goal, HOME_EQUIPMENT, REGIONS, Region, Session } from '../modules/workouts/types';
 import { Button, Chip, Heading, Sheet } from '../ui/parts';
 import { colors } from '../ui/theme';
+import { exerciseCaution, type ExerciseCautionRegions } from './WorkoutsScreen';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -44,6 +45,8 @@ type PlanProps = {
   getProfile?: () => SavedProfile;
   /** Last week's check-in result for a week (Tu's getLoadAdjustForWeek): -0.3 … +0.1. */
   getLoadAdjust?: (weekStart: string) => number;
+  /** Pain / avoided regions used to warn when picking a single exercise. */
+  exerciseCautionRegions?: ExerciseCautionRegions;
 };
 
 /** The profile fields Plan reads. Loosely typed: values are checked here and again in the draft model. */
@@ -55,7 +58,7 @@ const ADJUST_NOTE: Record<'pain' | 'hard' | 'easy', string> = {
   easy: 'A bit more: last week felt easy, so the workouts are longer.',
 };
 
-export default function PlanScreen({ store, today, onStart, getProfile, getLoadAdjust }: PlanProps) {
+export default function PlanScreen({ store, today, onStart, getProfile, getLoadAdjust, exerciseCautionRegions }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
@@ -66,7 +69,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
   const [editDate, setEditDate] = useState('');
   const [editTime, setEditTime] = useState<string | null>(null);
   // "Build your own": exercises in the order they were ticked, plus an optional name.
-  const [addTab, setAddTab] = useState<'saved' | 'build'>('saved');
+  const [addTab, setAddTab] = useState<'saved' | 'exercise' | 'build'>('saved');
+  const [exerciseQuery, setExerciseQuery] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [comboName, setComboName] = useState('');
   const [editError, setEditError] = useState('');
@@ -122,8 +126,32 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
   const closeAdd = () => {
     setAddDate(null);
     setAddTab('saved');
+    setExerciseQuery('');
     setPicked([]);
     setComboName('');
+  };
+  const addSingleExercise = (ex: ExerciseInfo) => {
+    if (!addDate) return;
+    const existing = store
+      .listWorkouts()
+      .find(
+        w =>
+          w.source === 'custom' &&
+          w.title === ex.name &&
+          w.items.length === 1 &&
+          w.items[0].exerciseId === ex.id,
+      );
+    const workout =
+      existing ??
+      store.createWorkout({
+        title: ex.name,
+        items: [{ exerciseId: ex.id, sets: ex.defaults.sets, reps: ex.defaults.reps, rest: ex.defaults.rest }],
+      });
+    if (!workout) {
+      setMessage('Couldn’t add this exercise.');
+      return;
+    }
+    add(workout.id);
   };
   // Saves the ticked exercises as your own workout (so it can be picked again later) and plans it.
   const addCombo = () => {
@@ -306,6 +334,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
       <Sheet visible={addDate !== null} title="Add a workout" onClose={closeAdd}>
         <View style={[styles.chips, styles.tabs]}>
           <Chip testID="add-tab-saved" label="Saved workouts" selected={addTab === 'saved'} onPress={() => setAddTab('saved')} />
+          <Chip testID="add-tab-exercise" label="1 exercise" selected={addTab === 'exercise'} onPress={() => setAddTab('exercise')} />
           <Chip testID="add-tab-build" label="Build your own" selected={addTab === 'build'} onPress={() => setAddTab('build')} />
         </View>
         {addTab === 'saved' ? (
@@ -327,6 +356,62 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
               </Pressable>
             ))}
           </ScrollView>
+        ) : addTab === 'exercise' ? (
+          <View style={styles.stack}>
+            <TextInput
+              testID="plan-exercise-search"
+              accessibilityLabel="Search exercises"
+              style={styles.input}
+              value={exerciseQuery}
+              onChangeText={setExerciseQuery}
+              placeholder="Search exercises..."
+              placeholderTextColor={colors.muted}
+            />
+            <ScrollView style={styles.exerciseList} keyboardShouldPersistTaps="handled">
+              {store
+                .listExercises()
+                .filter(ex => {
+                  const q = exerciseQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    ex.name.toLowerCase().includes(q) ||
+                    ex.equipment.some(eq => eq.toLowerCase().includes(q))
+                  );
+                })
+                .map(ex => {
+                  const warn = exerciseCaution(ex, exerciseCautionRegions);
+                  const choose = () => {
+                    if (warn) {
+                      Alert.alert('Heads up for your body', `${ex.name}: ${warn.detail}`, [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Add anyway', onPress: () => addSingleExercise(ex) },
+                      ]);
+                      return;
+                    }
+                    addSingleExercise(ex);
+                  };
+                  return (
+                    <Pressable
+                      key={ex.id}
+                      testID={`plan-ex-${ex.id}`}
+                      accessibilityRole="button"
+                      style={styles.pick}
+                      onPress={choose}>
+                      <Text style={styles.sessionTitle}>{ex.name}</Text>
+                      <Text style={styles.sessionMeta}>
+                        {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
+                        {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
+                      </Text>
+                      {warn && (
+                        <Text style={styles.caution} testID={`plan-ex-caution-${ex.id}`}>
+                          ⚠ {warn.summary}
+                        </Text>
+                      )}
+                    </Pressable>
+                  );
+                })}
+            </ScrollView>
+          </View>
         ) : (
           <ScrollView contentContainerStyle={styles.stack} keyboardShouldPersistTaps="handled">
             <Text style={styles.sessionMeta}>
@@ -573,6 +658,8 @@ const styles = StyleSheet.create({
   sessionTitle: { fontSize: 14, fontWeight: '800', color: colors.ink },
   sessionMeta: { fontSize: 12, fontWeight: '700', color: colors.muted },
   pick: { backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginBottom: 6 },
+  exerciseList: { maxHeight: 320 },
+  caution: { fontSize: 12, fontWeight: '800', color: '#9e472a', marginTop: 4 },
   stack: { gap: 10 },
   error: { fontSize: 13, fontWeight: '700', color: colors.danger },
   group: { fontSize: 13, fontWeight: '800', color: colors.ink },

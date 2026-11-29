@@ -1,18 +1,57 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
-import type { AppStore, Workout } from '../modules/workouts/types';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
+import type { AppStore, ExerciseInfo, Region, Workout } from '../modules/workouts/types';
 import { Button, Heading, Sheet } from '../ui/parts';
 import WorkoutDetailScreen from './WorkoutDetailScreen';
 import { colors } from '../ui/theme';
+
+export type ExerciseCautionRegions = {
+  profile?: readonly Region[];
+  recentPain?: readonly Region[];
+};
+
+const REGION_NAME: Record<Region, string> = {
+  knees: 'knees',
+  back: 'lower back',
+  wrists: 'wrists',
+  shoulders: 'shoulders',
+  ankles: 'ankles',
+  hips: 'hips',
+};
+
+export function exerciseCaution(
+  ex: Pick<ExerciseInfo, 'regions'>,
+  caution?: ExerciseCautionRegions,
+): { summary: string; detail: string } | null {
+  const painSet = new Set(caution?.recentPain ?? []);
+  const profileSet = new Set(caution?.profile ?? []);
+  const hitPain = ex.regions.filter(r => painSet.has(r));
+  const hitProfile = ex.regions.filter(r => profileSet.has(r));
+  const hitAll = [...new Set([...hitPain, ...hitProfile])];
+  if (!hitAll.length) return null;
+  const names = hitAll.map(r => REGION_NAME[r]).join(', ');
+  const source =
+    hitPain.length && hitProfile.length
+      ? 'recent pain & areas to avoid'
+      : hitPain.length
+      ? 'recent pain'
+      : 'areas to avoid';
+  return {
+    summary: `Loads ${names} (${source})`,
+    detail: `This exercise loads your ${names} (${source}). General fitness information, not medical advice. Stop if something hurts.`,
+  };
+}
 
 export default function WorkoutsScreen({
   store,
   onStart,
   onStartExercise,
+  exerciseCautionRegions,
 }: {
   store: AppStore;
   onStart?: (workoutId: string) => void;
   onStartExercise?: (exerciseId: string) => void;
+  exerciseCautionRegions?: ExerciseCautionRegions;
 }) {
   const [workouts, setWorkouts] = useState<Workout[]>(() => store.listWorkouts());
   const [detail, setDetail] = useState<string | null>(null);
@@ -136,24 +175,46 @@ export default function WorkoutsScreen({
             accessibilityLabel="Search exercises"
           />
           <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
-            {filteredExercises.map(ex => (
-              <Pressable
-                key={ex.id}
-                testID={`quick-ex-${ex.id}`}
-                accessibilityRole="button"
-                onPress={() => {
-                  setPickerOpen(false);
-                  onStartExercise(ex.id);
-                }}
-                style={styles.pickerRow}
-              >
-                <Text style={styles.title}>{ex.name}</Text>
-                <Text style={styles.meta}>
-                  {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
-                  {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
-                </Text>
-              </Pressable>
-            ))}
+            {filteredExercises.map(ex => {
+              const warn = exerciseCaution(ex, exerciseCautionRegions);
+              const choose = () => {
+                if (warn) {
+                  Alert.alert('Heads up for your body', `${ex.name}: ${warn.detail}`, [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Start anyway',
+                      onPress: () => {
+                        setPickerOpen(false);
+                        onStartExercise(ex.id);
+                      },
+                    },
+                  ]);
+                  return;
+                }
+                setPickerOpen(false);
+                onStartExercise(ex.id);
+              };
+              return (
+                <Pressable
+                  key={ex.id}
+                  testID={`quick-ex-${ex.id}`}
+                  accessibilityRole="button"
+                  onPress={choose}
+                  style={styles.pickerRow}
+                >
+                  <Text style={styles.title}>{ex.name}</Text>
+                  <Text style={styles.meta}>
+                    {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
+                    {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
+                  </Text>
+                  {warn && (
+                    <Text style={styles.caution} testID={`quick-caution-${ex.id}`}>
+                      ⚠ {warn.summary}
+                    </Text>
+                  )}
+                </Pressable>
+              );
+            })}
             {filteredExercises.length === 0 && (
               <Text style={styles.meta}>No exercises match your search.</Text>
             )}
@@ -195,4 +256,5 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: '#e0e6d6', borderRadius: 20, padding: 14 },
   title: { fontSize: 16, fontWeight: '900', color: colors.ink },
   meta: { fontSize: 12, fontWeight: '700', color: colors.muted, marginTop: 2 },
+  caution: { fontSize: 12, fontWeight: '800', color: '#9e472a', marginTop: 4 },
 });

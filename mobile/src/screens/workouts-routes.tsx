@@ -5,8 +5,10 @@
 import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLoadAdjustForWeek } from '../modules/checkin/checkin';
+import { getNextWeekAdjustment } from '../modules/checkin/next-week';
 import { getProfile } from '../modules/profile/profile';
 import { getStore } from '../modules/workouts/store';
+import { addDays, toDateKey, weekStartOf } from '../shared/dates';
 import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
 import { TopBar } from '../ui/components';
 import { colors } from '../ui/theme';
@@ -16,6 +18,14 @@ import WorkoutDetailScreen from './WorkoutDetailScreen';
 import WorkoutsScreen from './WorkoutsScreen';
 
 const style = { flex: 1, backgroundColor: colors.background };
+
+function currentCautionRegions() {
+  const nextWeek = addDays(weekStartOf(toDateKey(new Date())), 7);
+  return {
+    profile: getProfile().avoidRegions,
+    recentPain: getNextWeekAdjustment(nextWeek).avoidRegions,
+  };
+}
 
 export function WorkoutsRoute() {
   useStore();
@@ -27,6 +37,7 @@ export function WorkoutsRoute() {
         store={getStore()}
         onStart={(workout) => nav.navigate('Workout', { workout })}
         onStartExercise={(exercise) => nav.navigate('Workout', { exercise })}
+        exerciseCautionRegions={currentCautionRegions()}
       />
     </SafeAreaView>
   );
@@ -66,6 +77,7 @@ export function PlanRoute() {
         onStart={(session) => nav.navigate('Workout', { session })}
         getProfile={getProfile}
         getLoadAdjust={getLoadAdjustForWeek}
+        exerciseCautionRegions={currentCautionRegions()}
       />
     </SafeAreaView>
   );

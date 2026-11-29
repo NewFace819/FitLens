@@ -5,7 +5,7 @@
  */
 
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
 import { getStore } from '../src/modules/workouts/store';
 import PlanScreen from '../src/screens/PlanScreen';
@@ -394,11 +394,14 @@ test('Plan: build your own combination, saved as your workout and planned on tha
   expect(byId(tree, 'combo-add').props.disabled).toBe(true);
 });
 
-test('Workouts: Quick 1 exercise picker filters and starts without creating a custom workout', async () => {
+test('Workouts: Quick 1 exercise picker warns on painful regions and starts without creating a custom workout', async () => {
   await render();
   const store = getStore();
   const beforeCount = store.listWorkouts().length;
   const onStartExercise = jest.fn();
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
+    buttons?.[1]?.onPress?.();
+  });
   let tree!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(
@@ -406,6 +409,7 @@ test('Workouts: Quick 1 exercise picker filters and starts without creating a cu
         store={store}
         onStart={onStart}
         onStartExercise={onStartExercise}
+        exerciseCautionRegions={{ recentPain: ['knees'] }}
       />,
     );
   });
@@ -415,9 +419,44 @@ test('Workouts: Quick 1 exercise picker filters and starts without creating a cu
     byId(tree, 'quick-exercise-search').props.onChangeText('goblet');
   });
   expect(has(tree, 'quick-ex-goblet-squat')).toBe(true);
+  expect(has(tree, 'quick-caution-goblet-squat')).toBe(true);
   expect(has(tree, 'quick-ex-biceps-curl')).toBe(false);
   await press(tree, 'quick-ex-goblet-squat');
+  expect(alertSpy).toHaveBeenCalledTimes(1);
   expect(onStartExercise).toHaveBeenLastCalledWith('goblet-squat');
   expect(store.listWorkouts().length).toBe(beforeCount);
+  alertSpy.mockRestore();
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('Plan: 1 exercise tab warns on painful regions and adds a single exercise to a day', async () => {
+  await render();
+  const store = getStore();
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
+    buttons?.[1]?.onPress?.();
+  });
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanScreen
+        store={store}
+        today={TODAY}
+        exerciseCautionRegions={{ recentPain: ['knees'] }}
+      />,
+    );
+  });
+
+  await press(tree, 'add-2026-11-10');
+  await press(tree, 'add-tab-exercise');
+  await ReactTestRenderer.act(async () => {
+    byId(tree, 'plan-exercise-search').props.onChangeText('goblet');
+  });
+  expect(has(tree, 'plan-ex-caution-goblet-squat')).toBe(true);
+  await press(tree, 'plan-ex-goblet-squat');
+  expect(alertSpy).toHaveBeenCalledTimes(1);
+  expect(byId(tree, 'plan-status').props.children).toBe('Added Goblet Squat.');
+  expect(byId(tree, 'day-2026-11-10').findAllByProps({ children: 'Goblet Squat' }).length).toBeGreaterThan(0);
+
+  alertSpy.mockRestore();
   await ReactTestRenderer.act(async () => tree.unmount());
 });
