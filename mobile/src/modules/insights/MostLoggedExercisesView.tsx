@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { insightsRounded, insightsText } from './insights-fonts';
 import type { ExerciseHighlights } from './monthly-recap-model';
 
 export function MostLoggedExercisesView({
@@ -69,15 +70,15 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   cardTitle: {
+    ...insightsRounded('bold'),
     fontSize: 18,
-    fontWeight: '800',
-    color: '#273046',
+    color: '#000000',
     marginBottom: 12,
   },
   singleRowText: {
+    ...insightsText('regular'),
     fontSize: 15,
-    fontWeight: '600',
-    color: '#505B70',
+    color: '#88888A',
     lineHeight: 22,
   },
   barsContainer: {
@@ -92,14 +93,14 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
   },
   exerciseName: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#273046',
+    ...insightsRounded('bold'),
+    fontSize: 14.5,
+    color: '#000000',
   },
   workoutCount: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#505B70',
+    ...insightsText('semibold'),
+    fontSize: 12.5,
+    color: '#88888A',
   },
   barTrack: {
     height: 8,
