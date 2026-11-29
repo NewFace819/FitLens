@@ -359,8 +359,6 @@ export function HomeScreen({
               />
               {date <= today() && (
                 <Button
-                  quiet
-                  bordered
                   inverse={dark}
                   label="Log activity"
                   onPress={() => onLog(date)}
@@ -372,8 +370,6 @@ export function HomeScreen({
       </View>
       {onPracticeCamera && (
         <Button
-          quiet
-          bordered
           label="Practice with camera"
           onPress={onPracticeCamera}
         />
