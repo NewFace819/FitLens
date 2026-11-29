@@ -38,6 +38,6 @@ export function getStore(): AppStore {
 }
 
 /** Exercise catalogue lookup (DATA_CONTRACT §9: id, name, regions, equipment, muscles). */
-export function getCatalogExercise(id: string): { id: string; name: string; regions: string[]; equipment: string[]; muscles: string[] } | null {
+export function getCatalogExercise(id: string): { id: string; name: string; regions: string[]; equipment: string[]; muscles: string[]; defaults?: { sets: number; reps: string; rest: number } } | null {
   return Exercises.getExercise(id) ?? null;
 }

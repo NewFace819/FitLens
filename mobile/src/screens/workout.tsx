@@ -44,8 +44,10 @@ const time = (ms: number) =>
 export default function WorkoutScreen() {
   const nav = useAppNavigation();
   const params = useAppRoute<'Workout'>().params;
-  const selectedId = params?.session ?? params?.workout;
-  const selectionKey = selectedId ? `${params?.session ? 'session' : 'workout'}:${selectedId}` : null;
+  const selectedId = params?.session ?? params?.workout ?? params?.exercise;
+  const selectionKey = selectedId
+    ? `${params?.session ? 'session' : params?.workout ? 'workout' : 'exercise'}:${selectedId}`
+    : null;
   const [initial] = useState(() => {
     try {
       return { session: getActiveTraining(), error: '' };
@@ -122,7 +124,7 @@ export default function WorkoutScreen() {
     if (selectionKey) setAcceptedSelection({ activeId, key: selectionKey });
   };
   const begin = async (
-    input: { workout?: string; session?: string },
+    input: { workout?: string; session?: string; exercise?: string },
     replace?: ActiveTraining,
   ) => {
     if (busyRef.current) return;
@@ -268,13 +270,21 @@ export default function WorkoutScreen() {
   const locked = busy || terminal || session?.training.phase === 'paused';
   const matchesSelection = params?.session
     ? session?.sessionId === params.session
+    : params?.exercise
+    ? session?.sessionId === null && session.workoutId === `quick:${params.exercise}`
     : session?.sessionId === null && session.workoutId === params?.workout;
   const showConflict = !!session && !!selectionKey && !matchesSelection &&
     !(acceptedSelection?.activeId === session.id && acceptedSelection.key === selectionKey);
   const selectedWorkoutId = showConflict
     ? params?.session ? getSession(params.session)?.workoutId : params?.workout
     : undefined;
-  const selectedTitle = selectedWorkoutId ? getStore().getWorkout(selectedWorkoutId)?.title : undefined;
+  const selectedTitle = showConflict
+    ? params?.exercise
+      ? getExercise(params.exercise)?.name
+      : selectedWorkoutId
+      ? getStore().getWorkout(selectedWorkoutId)?.title
+      : undefined
+    : undefined;
   const schedules = getWeekSchedule(weekStartOf(toDateKey(new Date()))).filter(
     s => s.status === 'planned',
   );

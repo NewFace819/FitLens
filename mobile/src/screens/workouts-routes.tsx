@@ -23,7 +23,12 @@ export function WorkoutsRoute() {
   return (
     <SafeAreaView style={style} edges={['top', 'bottom']}>
       <TopBar title="Workouts" />
-      <WorkoutsScreen store={getStore()} onStart={(workout) => nav.navigate('Workout', { workout })} />
+      <WorkoutsScreen
+        store={getStore()}
+        onStart={(workout) => nav.navigate('Workout', { workout })}
+        onStartExercise={(exercise) => nav.navigate('Workout', { exercise })}
+        avoidRegions={getProfile().avoidRegions}
+      />
     </SafeAreaView>
   );
 }

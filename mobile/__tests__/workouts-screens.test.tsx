@@ -9,7 +9,7 @@ import { Pressable, Text, View } from 'react-native';
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
 import { getStore } from '../src/modules/workouts/store';
 import PlanScreen from '../src/screens/PlanScreen';
-import WorkoutsScreen from '../src/screens/WorkoutsScreen';
+import WorkoutsScreen, { pickRandomExercise } from '../src/screens/WorkoutsScreen';
 import { hydrate, localStorageView } from '../src/shared/storage';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
@@ -392,4 +392,45 @@ test('Plan: build your own combination, saved as your workout and planned on tha
   expect(has(tree, `pick-${mine!.id}`)).toBe(true);
   await press(tree, 'add-tab-build');
   expect(byId(tree, 'combo-add').props.disabled).toBe(true);
+});
+
+test('Workouts: Quick 1 exercise picker and Surprise me avoid painful regions without creating a custom workout', async () => {
+  await render();
+  const store = getStore();
+  const beforeCount = store.listWorkouts().length;
+  const onStartExercise = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <WorkoutsScreen
+        store={store}
+        onStart={onStart}
+        onStartExercise={onStartExercise}
+        avoidRegions={['knees', 'shoulders']}
+      />,
+    );
+  });
+
+  await press(tree, 'quick-pick-exercise');
+  await ReactTestRenderer.act(async () => {
+    byId(tree, 'quick-exercise-search').props.onChangeText('goblet');
+  });
+  expect(has(tree, 'quick-ex-goblet-squat')).toBe(true);
+  expect(has(tree, 'quick-ex-biceps-curl')).toBe(false);
+  await press(tree, 'quick-ex-goblet-squat');
+  expect(onStartExercise).toHaveBeenLastCalledWith('goblet-squat');
+  expect(store.listWorkouts().length).toBe(beforeCount);
+
+  await press(tree, 'quick-random-exercise');
+  const randomId = onStartExercise.mock.calls[1][0] as string;
+  const randomEx = store.listExercises().find(e => e.id === randomId);
+  expect(randomEx).toBeDefined();
+  expect(randomEx!.regions).not.toContain('knees');
+  expect(randomEx!.regions).not.toContain('shoulders');
+
+  const picked = pickRandomExercise(store.listExercises(), ['knees', 'shoulders'], () => 0);
+  expect(picked).not.toBeNull();
+  expect(picked!.regions).not.toContain('knees');
+  expect(picked!.regions).not.toContain('shoulders');
+  await ReactTestRenderer.act(async () => tree.unmount());
 });

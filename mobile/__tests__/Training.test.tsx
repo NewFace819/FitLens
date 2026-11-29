@@ -327,6 +327,17 @@ test('opening Workout with a chosen workout starts it straight away', async () =
   expect(button('Complete set')).toBeDefined();
 });
 
+test('opening Workout with a quick single exercise starts it with catalog defaults', async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  const active = getActiveTraining();
+  expect(active?.workoutId).toBe('quick:goblet-squat');
+  expect(active?.title).toBe('Goblet Squat');
+  expect(active?.training.exercises).toHaveLength(1);
+  expect(active?.training.exercises[0].exerciseId).toBe('goblet-squat');
+  expect(active?.training.exercises[0].sets).toHaveLength(3);
+  expect(button('Complete set')).toBeDefined();
+});
+
 test('the set timer restarts on Complete set while the total keeps running', async () => {
   await click(getStore().getWorkout('tpl-upper')!.title);
   await act(async () => { jest.advanceTimersByTime(90000); });
