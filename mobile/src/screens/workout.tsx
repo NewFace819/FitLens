@@ -25,6 +25,7 @@ import { getSession, getWeekSchedule } from '../modules/workouts/schedule';
 import { toDateKey, weekStartOf } from '../shared/dates';
 import { storageReady } from '../shared/storage';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
+import ExerciseGuideButton from '../ui/exercise-guide';
 import SafetyNotice from '../ui/safety-notice';
 import { colors, space, type } from '../ui/theme';
 import TrainingSetRow from './training-set-row';
@@ -359,6 +360,7 @@ export default function WorkoutScreen() {
             {view.training.exerciseIndex + 1}/{view.training.exercises.length} ·{' '}
             {getExercise(exercise.exerciseId)?.name ?? exercise.exerciseId}
           </Text>
+          <ExerciseGuideButton exerciseId={exercise.exerciseId} />
           {exercise.targetReps ? (
             <Text style={type.caption}>
               Target: {exercise.targetReps} per set. Record what you

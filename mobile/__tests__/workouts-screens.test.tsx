@@ -186,6 +186,10 @@ test('detail: reps, order, add and remove exercises, rename', async () => {
   });
   await press(tree, 'create-workout');
   await press(tree, 'add-exercise');
+  // the picker offers How to beside exercises that have a guide, and only those
+  const shown = (id: string) => tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === id).length > 0;
+  expect(shown('pick-guide-goblet-squat')).toBe(true);
+  expect(shown('pick-guide-heel-slide')).toBe(false);
   await press(tree, 'exercise-goblet-squat');
   await press(tree, 'add-exercise');
   await press(tree, 'exercise-biceps-curl');
