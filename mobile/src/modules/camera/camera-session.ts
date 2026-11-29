@@ -11,8 +11,23 @@ export type PoseFrame = {
   tMs: number;
   width: number;
   height: number;
+  /** Extra clockwise degrees applied beyond display rotation so MediaPipe sees gravity-upright frames. */
+  rotation?: number;
   landmarks: Landmark[];
 };
+
+/** Map normalized landmark coordinates from the gravity-upright bitmap back onto the display preview. */
+export function unrotateLandmark(
+  x: number,
+  y: number,
+  rotation = 0,
+): { x: number; y: number } {
+  const deg = ((rotation % 360) + 360) % 360;
+  if (deg === 90) return { x: y, y: 1 - x };
+  if (deg === 180) return { x: 1 - x, y: 1 - y };
+  if (deg === 270) return { x: 1 - y, y: x };
+  return { x, y };
+}
 export type CameraSnapshot = {
   reps: number;
   angle: number | null;
