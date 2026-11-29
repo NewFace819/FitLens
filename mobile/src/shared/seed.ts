@@ -4,15 +4,99 @@
  * All data is synthetic.
  */
 import { seedActivities } from '../modules/activity/activity';
-import { seedHistory } from '../modules/history/history';
+import { getHistory, seedHistory } from '../modules/history/history';
+import type { HistoryEntry, SetRecord } from '../modules/history/history-model';
 import { seedProfile } from '../modules/profile/profile';
 import { seedReminders } from '../modules/reminders/reminders';
 import { seedRhythm } from '../modules/rhythm/rhythm';
 import { seedSchedule } from '../modules/workouts/schedule';
-import { toDateKey, weekStartOf } from './dates';
+import { addDays, toDateKey, weekStartOf, type DateKey } from './dates';
 import { KEYS, clearAll, read, write } from './storage';
 
 const SEED_VERSION = 3;
+
+function setsForInsightsWorkout(workoutId: string, intensityBump: number): SetRecord[] {
+  if (workoutId === 'tpl-lower') {
+    return [
+      { exerciseId: 'goblet-squat', kg: 20 + intensityBump, reps: 10 },
+      { exerciseId: 'goblet-squat', kg: 22 + intensityBump, reps: 10 },
+      { exerciseId: 'romanian-deadlift', kg: 50 + intensityBump * 2, reps: 8 },
+      { exerciseId: 'leg-press', kg: 110 + intensityBump * 5, reps: 12 },
+      { exerciseId: 'calf-raise', kg: 35, reps: 15 },
+    ];
+  }
+  if (workoutId === 'tpl-full') {
+    return [
+      { exerciseId: 'romanian-deadlift', kg: 55 + intensityBump * 2, reps: 8 },
+      { exerciseId: 'bench-press', kg: 50 + intensityBump * 2, reps: 8 },
+      { exerciseId: 'seated-row', kg: 45 + intensityBump * 2, reps: 10 },
+      { exerciseId: 'goblet-squat', kg: 22 + intensityBump, reps: 10 },
+      { exerciseId: 'biceps-curl', kg: 14, reps: 12 },
+    ];
+  }
+  return [
+    { exerciseId: 'bench-press', kg: 55 + intensityBump * 2, reps: 8 },
+    { exerciseId: 'bench-press', kg: 57.5 + intensityBump * 2, reps: 8 },
+    { exerciseId: 'lat-pulldown', kg: 50 + intensityBump * 2, reps: 10 },
+    { exerciseId: 'shoulder-press', kg: 24 + intensityBump, reps: 10 },
+    { exerciseId: 'triceps-pushdown', kg: 25, reps: 12 },
+  ];
+}
+
+/**
+ * Enrich seeded workout history with multi-month progressive sets (for Monthly Recap)
+ * while keeping `seedHistory` itself strictly at 20 entries per history module tests.
+ * Week 7 stays a 1-session deload so the consecutive-goal streak remains 6 weeks.
+ */
+function extendHistoryForInsights(today: DateKey, monday: DateKey): void {
+  const workouts = ['tpl-upper', 'tpl-lower', 'tpl-full'] as const;
+  const baseEntries = getHistory().map((entry) => {
+    const weeksAgo = Math.max(0, Math.round((Date.parse(monday) - Date.parse(entry.date)) / (7 * 86400000)));
+    const bump = weeksAgo <= 2 ? 3 : weeksAgo <= 4 ? 2 : 1;
+    return {
+      ...entry,
+      durationSec: Math.max(entry.durationSec, 44 * 60),
+      sets: setsForInsightsWorkout(entry.workoutId, bump),
+    };
+  });
+
+  const extra: HistoryEntry[] = [];
+  const addExtra = (date: DateKey, workoutId: string, durationMin: number, bump: number) => {
+    if (date > today) return;
+    extra.push({
+      id: `hs-insights-${extra.length}`,
+      sessionId: null,
+      workoutId,
+      date,
+      durationSec: durationMin * 60,
+      stoppedByPain: false,
+      sets: setsForInsightsWorkout(workoutId, bump),
+    });
+  };
+
+  for (let w = 16; w >= 7; w--) {
+    const start = addDays(monday, -7 * w);
+    const bump = Math.floor((16 - w) / 4);
+    const offsets = w === 7 ? [2] : w % 3 === 0 ? [0, 2, 4, 5] : [0, 2, 4];
+    offsets.forEach((dayOffset, i) => {
+      addExtra(
+        addDays(start, dayOffset),
+        workouts[(w + i) % workouts.length],
+        44 + ((w + i) % 4) * 5,
+        bump,
+      );
+    });
+  }
+
+  for (let w = 59; w >= 53; w--) {
+    const start = addDays(monday, -7 * w);
+    [0, 3].forEach((dayOffset, i) => {
+      addExtra(addDays(start, dayOffset), workouts[(w + i) % workouts.length], 38 + i * 6, -2);
+    });
+  }
+
+  write(KEYS.history, [...baseEntries, ...extra]);
+}
 
 export function seedAll(now: Date = new Date()): void {
   const today = toDateKey(now);
@@ -20,6 +104,7 @@ export function seedAll(now: Date = new Date()): void {
   seedProfile();
   seedSchedule(today, monday);
   seedHistory(today, monday);
+  extendHistoryForInsights(today, monday);
   seedActivities(today);
   seedRhythm();
   seedReminders();
