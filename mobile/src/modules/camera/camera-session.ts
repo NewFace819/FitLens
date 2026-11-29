@@ -1,4 +1,12 @@
-import { SquatCounter, kneeAngle, type Landmark } from './rep-counter';
+import { SquatCounter, type Landmark } from './rep-counter';
+import {
+  getCameraExercise,
+  measureExercise,
+  type CameraExercise,
+  type TrackingSide,
+} from './exercise-profiles';
+import { MovementCounter } from './movement-counter';
+export { supportsSquat, supportsCameraExercise } from './exercise-profiles';
 export type PoseFrame = {
   tMs: number;
   width: number;
@@ -10,10 +18,22 @@ export type CameraSnapshot = {
   angle: number | null;
   isDown: boolean;
   visible: boolean;
+  ready: boolean;
 };
 /** State owned by this camera session only. Pauses never complete a half-rep. */
 export class CameraSession {
-  private counter = new SquatCounter();
+  private readonly exercise: CameraExercise | null;
+  private counter: SquatCounter | MovementCounter;
+  private side: TrackingSide | null = null;
+  constructor(exerciseId = 'squat') {
+    this.exercise = getCameraExercise(exerciseId);
+    this.counter = this.createCounter();
+  }
+  private createCounter() {
+    return this.exercise && this.exercise.id !== 'squat'
+      ? new MovementCounter(this.exercise)
+      : new SquatCounter();
+  }
   private carried = 0;
   private running = false;
   private epoch: number | null = null;
@@ -23,25 +43,35 @@ export class CameraSession {
     angle: null,
     isDown: false,
     visible: false,
+    ready: false,
   };
   start() {
-    this.counter = new SquatCounter();
+    this.counter = this.createCounter();
+    this.side = null;
     this.carried = 0;
     this.running = true;
     this.epoch = null;
     this.lastT = -1;
-    this.latest = { reps: 0, angle: null, isDown: false, visible: false };
+    this.latest = {
+      reps: 0,
+      angle: null,
+      isDown: false,
+      visible: false,
+      ready: false,
+    };
     return this.snapshot();
   }
   pause() {
     this.carried += this.counter.reps;
-    this.counter = new SquatCounter();
+    this.counter = this.createCounter();
+    this.side = null;
     this.running = false;
     this.latest = { ...this.latest, reps: this.carried, isDown: false };
     return this.snapshot();
   }
   resume() {
-    this.counter = new SquatCounter();
+    this.counter = this.createCounter();
+    this.side = null;
     this.running = true;
     this.epoch = null;
     this.lastT = -1;
@@ -70,29 +100,43 @@ export class CameraSession {
         ? point
         : { x: 0, y: 0, visibility: 0 },
     );
-    const knee = kneeAngle(points, frame.width, frame.height);
+    const measurement = this.exercise
+      ? measureExercise(
+          this.exercise,
+          points,
+          frame.width,
+          frame.height,
+          this.side,
+        )
+      : null;
+    if (measurement && this.side !== null && this.side !== measurement.side) {
+      this.carried += this.counter.reps;
+      this.counter = this.createCounter();
+      this.epoch = null;
+    }
+    if (measurement) this.side = measurement.side;
     if (this.epoch === null) this.epoch = frame.tMs;
+    const angles = measurement?.angles ?? null;
     const angle = this.running
-      ? this.counter.update(frame.tMs - this.epoch, knee?.angle ?? null)
-      : knee?.angle ?? null;
+      ? this.counter instanceof SquatCounter
+        ? this.counter.update(frame.tMs - this.epoch, angles?.[0] ?? null)
+        : this.counter.update(frame.tMs - this.epoch, angles)
+      : angles
+      ? angles.reduce((sum, a) => sum + a, 0) / angles.length
+      : null;
     this.latest = {
       reps: this.carried + this.counter.reps,
       angle,
       isDown: this.running && this.counter.isDown,
-      visible: knee !== null,
+      visible: measurement !== null,
+      ready:
+        this.counter instanceof MovementCounter
+          ? this.counter.ready
+          : measurement !== null,
     };
     return this.snapshot();
   }
   snapshot() {
     return { ...this.latest };
   }
-}
-export function supportsSquat(id: string) {
-  return [
-    'squat',
-    'bodyweight-squat',
-    'goblet-squat',
-    'chair-squat',
-    'barbell-squat',
-  ].includes(id);
 }

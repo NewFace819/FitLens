@@ -5,6 +5,7 @@ import CameraScreen from './camera';
 import { LiveCamera } from '../modules/camera/LiveCamera';
 const mockDispatch = jest.fn();
 const mockBack = jest.fn();
+const mockSetParams = jest.fn();
 let mockRoutes = [
   { name: 'Workout', key: 'workout-existing' },
   { name: 'Camera', key: 'camera' },
@@ -12,6 +13,7 @@ let mockRoutes = [
 jest.mock('../navigation', () => ({
   useAppNavigation: () => ({
     dispatch: mockDispatch,
+    setParams: mockSetParams,
     getState: () => ({ routes: mockRoutes }),
   }),
   useAppRoute: () => ({
@@ -56,4 +58,32 @@ test('Done opened from Home never changes a Workout route', () => {
   Renderer.act(() => tree.root.findByType(LiveCamera).props.onFinish(12));
   expect(mockDispatch).not.toHaveBeenCalled();
   expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+test('practice camera lists all five distinct exercises and can select Push-up', () => {
+  mockRoutes = [
+    { name: 'Home', key: 'home' },
+    { name: 'Camera', key: 'camera' },
+  ];
+  Renderer.act(() => tree.update(<CameraScreen />));
+  Renderer.act(() =>
+    tree.root.findByProps({ label: 'Choose camera exercise' }).props.onPress(),
+  );
+  for (const name of [
+    'Squat',
+    'Biceps Curl',
+    'Lateral Raise',
+    'Push-up',
+    'Glute Bridge',
+  ])
+    expect(tree.root.findByProps({ label: name })).toBeDefined();
+  Renderer.act(() =>
+    tree.root.findByProps({ label: 'Push-up' }).props.onPress(),
+  );
+  expect(mockSetParams).toHaveBeenCalledWith({ exerciseId: 'push-up' });
+});
+test('a Workout camera cannot change to a different exercise and fill the wrong set', () => {
+  expect(
+    tree.root.findAllByProps({ label: 'Choose camera exercise' }),
+  ).toHaveLength(0);
 });
