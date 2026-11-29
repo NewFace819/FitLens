@@ -1,5 +1,6 @@
 /** Owner: npdwuy. Workout history grouped by week, with this month's numbers on top (#43). */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getHistory, getReview, type HistoryEntry } from '../modules/history/history';
 import {
   formatDuration,
@@ -33,6 +34,20 @@ function entryDetail(entry: HistoryEntry): string {
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+function HistoryPhotoThumb({ uri }: { uri: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
+  return (
+    <Image
+      source={{ uri }}
+      style={styles.thumb}
+      resizeMode="cover"
+      accessibilityLabel="Check-in photo"
+      onError={() => setBroken(true)}
+    />
+  );
 }
 
 export default function HistoryScreen() {
@@ -88,6 +103,7 @@ export default function HistoryScreen() {
           {week.entries.map(entry => {
             const title = entryTitle(entry);
             const detail = entryDetail(entry);
+            const photoUri = getReview(entry.id)?.photoUri;
             return (
               <Pressable
                 key={entry.id}
@@ -101,6 +117,7 @@ export default function HistoryScreen() {
                   <Text style={type.caption}>{detail}</Text>
                   {entry.stoppedByPain ? <Text style={styles.pain}>Stopped for pain</Text> : null}
                 </View>
+                {photoUri ? <HistoryPhotoThumb uri={photoUri} /> : null}
                 <Text style={styles.chevron}>›</Text>
               </Pressable>
             );
@@ -129,6 +146,13 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   rowText: { flex: 1, gap: 2 },
+  thumb: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    marginLeft: space.md,
+  },
   pain: { ...type.caption, color: colors.danger },
   chevron: { ...type.h3, color: colors.muted, marginLeft: space.sm },
   pressed: { opacity: 0.7 },
