@@ -22,7 +22,7 @@ sets → History → calendar completion → CheckIn → Review. A later edit to
 original workout must not alter an active snapshot. Targets, including ranges or
 time labels, are informational; recorded sets still require explicit kg/reps.
 Since #57 (Tu): a selected workout or session starts on open, the footer shows a
-per-set timer (`setMarkMs`, optional for older snapshots) and the total, and the
+per-exercise timer (`setMarkMs`, optional for older snapshots) and the total, and the
 rest countdown and rest override input are gone. Rest still exists in the model.
 
 Read [README.md](README.md) for behavior and file responsibilities. Key files:
@@ -155,8 +155,12 @@ prototype tests. Native Android acceptance remains open.
    `navigate({ name: 'Workout', params: { cameraReps }, merge: true })`; the count
    fills the set that opened it (kg kept, not auto-completed) and the param is
    cleared. The active snapshot keeps its ID; camera never writes history itself.
-   Still open (#33): Đỗ Huy's Camera screen must call that navigate when the
-   counter (or the #38 manual fallback) finishes.
+   Đỗ Huy's live camera (#62) returns the count with
+   `setParams({ cameraReps })` on the previous Workout route, then goes back.
+   The button shows only where the camera can count (`supportsSquat()` in
+   `../camera/camera-session.ts`); other exercises keep manual entry only.
+   Still open (#33): the phone check that a camera-counted set shows the same
+   reps in History and Recap after a restart (#34).
 
 ## User's working rule
 

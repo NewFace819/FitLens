@@ -202,36 +202,55 @@ export function HomeScreen({
       <View style={{ flexDirection: 'row', gap: 4 }}>
         {Array.from({ length: 7 }, (_, i) => {
           const d = shift(first, i);
+          const selected = d === date;
+          const currentDay = d === today();
           return (
             <Pressable
               key={d}
               accessibilityRole="button"
-              accessibilityLabel={d}
-              accessibilityState={{ selected: d === date }}
+              accessibilityLabel={currentDay ? `${d}, today` : d}
+              accessibilityState={{ selected }}
               onPress={() => setDate(d)}
               style={{
                 flex: 1,
-                paddingVertical: 12,
+                paddingVertical: 10,
                 alignItems: 'center',
                 borderRadius: 18,
-                backgroundColor: d === date ? colors.selection : 'transparent',
-                gap: 3,
+                backgroundColor: selected ? colors.selection : 'transparent',
+                gap: 4,
                 borderWidth: 1,
-                borderColor: d === date ? '#738466' : 'transparent',
+                borderColor: selected ? '#738466' : 'transparent',
               }}
             >
-              <Text style={{ color: colors.muted, fontSize: 12 }}>
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]}
-              </Text>
               <Text
                 style={{
-                  color: colors.ink,
-                  fontSize: 19,
-                  fontWeight: d === today() ? '700' : '400',
+                  color: currentDay ? colors.ink : colors.muted,
+                  fontSize: 12,
+                  fontWeight: currentDay ? '700' : '400',
                 }}
               >
-                {Number(d.slice(-2))}
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]}
               </Text>
+              <View
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 15,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: currentDay ? colors.primary : 'transparent',
+                }}
+              >
+                <Text
+                  style={{
+                    color: currentDay ? '#fffef9' : colors.ink,
+                    fontSize: 17,
+                    fontWeight: currentDay ? '700' : '400',
+                  }}
+                >
+                  {Number(d.slice(-2))}
+                </Text>
+              </View>
               <Text style={{ color: colors.muted, fontSize: 10 }}>
                 {entries.some(e => e.date === d) ||
                 plans.some(p => p.date === d)

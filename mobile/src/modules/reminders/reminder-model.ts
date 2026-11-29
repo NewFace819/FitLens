@@ -4,6 +4,7 @@
  * The workout *time* belongs to Hải's Session.time; reminders only add the lead.
  */
 import { isDateKey, toLocalDate, type DateKey, type TimeOfDay } from '../../shared/dates';
+import { formatPhrase, pickPhrase, type NudgeStyle } from './nudge-bank';
 
 export const MINUTES_BEFORE = [0, 15, 30] as const;
 export type MinutesBefore = (typeof MINUTES_BEFORE)[number];
@@ -50,7 +51,12 @@ export type PlannedSession = { id: string; date: DateKey; time: TimeOfDay | null
 export type ScheduledNotification = { sessionId: string; at: Date; title: string; body: string };
 
 /** Which notifications should exist right now: planned, timed, enabled, still in the future. */
-export function notificationPlan(sessions: PlannedSession[], reminders: Reminder[], now: Date): ScheduledNotification[] {
+export function notificationPlan(
+  sessions: PlannedSession[],
+  reminders: Reminder[],
+  now: Date,
+  style: NudgeStyle = 'warm',
+): ScheduledNotification[] {
   const out: ScheduledNotification[] = [];
   for (const s of sessions) {
     if (s.status !== 'planned' || !s.time || !isDateKey(s.date)) continue;
@@ -62,7 +68,10 @@ export function notificationPlan(sessions: PlannedSession[], reminders: Reminder
       sessionId: s.id,
       at,
       title: r.minutesBefore ? `${s.title} in ${r.minutesBefore} minutes` : `Time for ${s.title.toLowerCase()}`,
-      body: 'A little movement goes a long way.',
+      body: formatPhrase(pickPhrase('upcoming', `${s.date}:upcoming:${s.id}`, style), {
+        workout: s.title,
+        mins: r.minutesBefore,
+      }),
     });
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());

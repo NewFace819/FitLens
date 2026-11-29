@@ -5,8 +5,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getCheckInContext, notePainStop, submitCheckInDurable } from '../modules/checkin/checkin';
+import { deleteCheckInPhoto, pickCheckInPhoto, takeCheckInPhoto } from '../modules/checkin/photo';
 import {
   DEFAULT_RPE, FEEDBACK_LABELS, NOTE_MAX, SENSATIONS, SENSATION_LABELS,
   effortLevel, hasPainSignal, moodAfterReview, scoreToFeedback,
@@ -60,6 +61,9 @@ function CheckInForm({ ctx, fromWorkout }: {
   const [showBody, setShowBody] = useState(discomfort.length > 0);
   const [showExercises, setShowExercises] = useState(Object.keys(scores).length > 0);
   const [note, setNote] = useState(existing?.note ?? '');
+  const [photoUri, setPhotoUri] = useState<string | null>(existing?.photoUri ?? null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const [sheet, setSheet] = useState<SheetName>(null);
   const [saved, setSaved] = useState<Review | null>(null);
   const [error, setError] = useState('');
@@ -69,10 +73,32 @@ function CheckInForm({ ctx, fromWorkout }: {
   // A pain stop shows on the mascot even if this check-in is skipped.
   useEffect(() => notePainStop(entry.id), [entry.id]);
 
-  const draft = { historyId: entry.id, rpe, discomfort, scores, note };
+  const draft = { historyId: entry.id, rpe, discomfort, scores, note, photoUri };
   const level = effortLevel(rpe);
   const pain = hasPainSignal(draft, stoppedByPain);
   const mood = moodAfterReview(draft, stoppedByPain);
+
+  const capturePhoto = async (source: 'camera' | 'gallery') => {
+    if (photoBusy || saving) return;
+    setPhotoBusy(true);
+    setPhotoError('');
+    try {
+      const next = source === 'camera' ? await takeCheckInPhoto() : await pickCheckInPhoto();
+      if (next) {
+        if (photoUri && photoUri !== existing?.photoUri) deleteCheckInPhoto(photoUri);
+        setPhotoUri(next);
+      }
+    } catch {
+      setPhotoError('Couldn’t attach that photo. Please try again.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+  const removePhoto = () => {
+    if (photoUri && photoUri !== existing?.photoUri) deleteCheckInPhoto(photoUri);
+    setPhotoUri(null);
+    setPhotoError('');
+  };
 
   const toggleRegion = (region: Region) =>
     setDiscomfort((list) =>
@@ -267,6 +293,34 @@ function CheckInForm({ ctx, fromWorkout }: {
 
       <Divider />
 
+      <Text style={type.h2}>Capture this moment</Text>
+      <Text style={[type.caption, { marginBottom: space.sm }]}>Add a check-in photo · optional · stored on this device only</Text>
+      {photoUri ? (
+        <View style={styles.photoCard}>
+          <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="cover" accessibilityLabel="Check-in photo preview" />
+          <View style={styles.photoActions}>
+            <View style={{ flex: 1 }}>
+              <Button title={photoBusy ? 'Opening…' : 'Retake'} variant="secondary" disabled={photoBusy} onPress={() => capturePhoto('camera')} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button title="Remove" variant="text" disabled={photoBusy} onPress={removePhoto} />
+            </View>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.photoActions}>
+          <View style={{ flex: 1 }}>
+            <Button title={photoBusy ? 'Opening…' : 'Take photo'} variant="secondary" disabled={photoBusy} onPress={() => capturePhoto('camera')} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button title="Choose photo" variant="secondary" disabled={photoBusy} onPress={() => capturePhoto('gallery')} />
+          </View>
+        </View>
+      )}
+      {photoError ? <Text style={[type.caption, { color: colors.danger, marginTop: space.sm }]}>{photoError}</Text> : null}
+
+      <Divider />
+
       <Text style={type.h2}>Anything worth remembering?</Text>
       <Text style={[type.caption, { marginBottom: space.sm }]}>A thought for your next session · optional</Text>
       <TextInput
@@ -308,6 +362,7 @@ function CheckInForm({ ctx, fromWorkout }: {
           {ctx.title} · {level.name} effort.{' '}
           {saved?.discomfortRegions.length ? `Body notes: ${saved.discomfortRegions.map((r) => REGION_LABELS[r]).join(', ')}.` : 'No discomfort reported.'}
           {saved?.exerciseFeedback.length ? ` ${saved.exerciseFeedback.length} exercises rated.` : ''}
+          {saved?.photoUri ? ' Your photo is saved on this device.' : ''}
           {saved?.note ? ' Your note is included.' : ''}
         </Text>
         <Button title={fromWorkout ? 'View recap' : 'Back to Today'} trailing="↗" onPress={leaveCheckIn} />
@@ -405,5 +460,8 @@ const styles = StyleSheet.create({
   chipRow: { gap: space.sm, paddingTop: space.sm },
   safety: { backgroundColor: colors.blushSoft, borderRadius: radius.md, padding: space.lg, marginTop: space.lg, gap: space.xs },
   collapse: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
+  photoCard: { gap: space.sm },
+  photoPreview: { width: '100%', height: 220, borderRadius: radius.md, backgroundColor: colors.surface },
+  photoActions: { flexDirection: 'row', gap: space.sm },
   note: { minHeight: 110, backgroundColor: colors.surface, borderRadius: radius.md, padding: space.lg, fontSize: 15, color: colors.ink, textAlignVertical: 'top' },
 });

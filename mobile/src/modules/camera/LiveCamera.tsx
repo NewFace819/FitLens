@@ -15,10 +15,11 @@ import { useIsFocused } from '@react-navigation/native';
 import { NativePoseCamera, hasNativePoseCamera } from './NativePoseCamera';
 import {
   CameraSession,
-  supportsSquat,
+  supportsCameraExercise,
   type PoseFrame,
   type CameraSnapshot,
 } from './camera-session';
+import { CAMERA_EXERCISES, getCameraExercise } from './exercise-profiles';
 import { Button } from '../home/primitives';
 import { Icon } from '../home/Icon';
 const empty: CameraSnapshot = {
@@ -26,6 +27,7 @@ const empty: CameraSnapshot = {
   angle: null,
   isDown: false,
   visible: false,
+  ready: false,
 };
 export function LiveCamera({
   exerciseId,
@@ -39,7 +41,13 @@ export function LiveCamera({
   onFinish: (reps: number) => void;
 }) {
   const focused = useIsFocused();
-  const session = useRef(new CameraSession()).current;
+  const sessionRef = useRef<CameraSession | null>(null);
+  if (sessionRef.current === null) {
+    const initial = new CameraSession(exerciseId);
+    initial.start();
+    sessionRef.current = initial;
+  }
+  const session = sessionRef.current;
   const [permission, setPermission] = useState<
       'checking' | 'granted' | 'denied' | 'blocked'
     >('checking'),
@@ -48,14 +56,16 @@ export function LiveCamera({
         AppState.currentState !== 'inactive',
     ),
     [front, setFront] = useState(false),
-    [mode, setMode] = useState<'preview' | 'running' | 'paused'>('preview'),
+    [mode, setMode] = useState<'running' | 'paused'>('running'),
     [pose, setPose] = useState(empty),
     [frame, setFrame] = useState<PoseFrame | null>(null),
     [error, setError] = useState(''),
     [received, setReceived] = useState(false),
     [restart, setRestart] = useState(0),
     [size, setSize] = useState({ width: 1, height: 1 });
-  const valid = supportsSquat(exerciseId);
+  const profile = getCameraExercise(exerciseId) ?? CAMERA_EXERCISES[0];
+  const valid = supportsCameraExercise(exerciseId);
+  const requestingPermission = useRef(false);
   const target =
     Number.isInteger(targetReps) && targetReps! > 0 ? targetReps : null;
   const active =
@@ -75,8 +85,10 @@ export function LiveCamera({
     const sub = AppState.addEventListener('change', state => {
       setForeground(state === 'active');
       if (state !== 'active') {
-        setPose(session.pause());
-        setMode(previous => (previous === 'running' ? 'paused' : previous));
+        if (!requestingPermission.current) {
+          setPose(session.pause());
+          setMode(previous => (previous === 'running' ? 'paused' : previous));
+        }
       } else
         PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA).then(
           granted => {
@@ -108,11 +120,12 @@ export function LiveCamera({
     return () => clearTimeout(timeout);
   }, [active, received]);
   async function request() {
+    requestingPermission.current = true;
     try {
       const result = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.CAMERA,
         {
-          title: 'Camera for squat counting',
+          title: 'Camera for rep counting',
           message:
             'FitLens processes your pose on this device. Video is never saved or uploaded.',
           buttonPositive: 'Continue',
@@ -128,6 +141,8 @@ export function LiveCamera({
       );
     } catch {
       setError('Camera permission could not be requested. Try again.');
+    } finally {
+      requestingPermission.current = false;
     }
   }
   function retry() {
@@ -153,10 +168,6 @@ export function LiveCamera({
     setFrame(value);
     setPose(session.frame(value));
   }
-  function start() {
-    setPose(session.start());
-    setMode('running');
-  }
   function pause() {
     setPose(session.pause());
     setMode('paused');
@@ -174,12 +185,12 @@ export function LiveCamera({
     : !received
     ? 'Preparing camera…'
     : !pose.visible
-    ? 'Bring your full leg into view'
-    : mode === 'preview'
-    ? 'Ready when you are'
+    ? profile.framing
+    : !pose.ready
+    ? profile.baseline
     : pose.isDown
-    ? 'Now stand tall'
-    : 'Squat down';
+    ? profile.returnCue
+    : profile.startCue;
   const scale = frame
     ? Math.min(size.width / frame.width, size.height / frame.height)
     : 1;
@@ -207,7 +218,7 @@ export function LiveCamera({
         </Pressable>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={s.kicker}>ON-DEVICE CAMERA</Text>
-          <Text style={s.title}>Squat counter</Text>
+          <Text style={s.title}>{profile.name} counter</Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -220,7 +231,7 @@ export function LiveCamera({
       </View>
       {!valid ? (
         <View style={s.message}>
-          <Text style={s.title}>Squats only for now</Text>
+          <Text style={s.title}>Exercise not supported yet</Text>
           <Text style={s.body}>
             This camera counter does not support {exerciseId}. Return to your
             workout to log reps manually.
@@ -238,8 +249,7 @@ export function LiveCamera({
         <View style={s.message}>
           <Text style={s.title}>A little room to move.</Text>
           <Text style={s.body}>
-            Place your phone side-on, about 2–3 metres away. Keep your hip, knee
-            and ankle visible.
+            {profile.setup} Leave enough room to move within the camera view.
           </Text>
           <Text style={s.body}>
             Camera frames stay on this device. Nothing is recorded or uploaded.
@@ -290,13 +300,7 @@ export function LiveCamera({
               height={size.height}
               style={StyleSheet.absoluteFill}
             >
-              {[
-                [23, 25],
-                [25, 27],
-                [24, 26],
-                [26, 28],
-                [23, 24],
-              ].map(([a, b]) => {
+              {profile.edges.map(([a, b]) => {
                 const p = point(a),
                   q = point(b);
                 return p && q ? (
@@ -311,7 +315,9 @@ export function LiveCamera({
                   />
                 ) : null;
               })}
-              {[23, 24, 25, 26, 27, 28].map(i => {
+              {Array.from(
+                new Set(profile.edges.flatMap(edge => [...edge])),
+              ).map(i => {
                 const p = point(i);
                 return p ? (
                   <Circle key={i} cx={p.x} cy={p.y} r={5} fill="#fff9ec" />
@@ -320,7 +326,7 @@ export function LiveCamera({
             </Svg>
             <View pointerEvents="none" style={s.overlay}>
               <Text style={s.live}>
-                {active ? '● LIVE · SIDE VIEW' : 'CAMERA PAUSED'}
+                {active ? `● LIVE · ${profile.view}` : 'CAMERA PAUSED'}
               </Text>
               <View style={s.repBubble}>
                 <Text style={s.count} accessibilityLiveRegion="polite">
@@ -348,65 +354,55 @@ export function LiveCamera({
                 (mode === 'paused'
                   ? 'Resume when you are ready. Camera is off.'
                   : pose.visible
-                  ? pose.angle === null
-                    ? 'Stand side-on before starting.'
-                    : `Knee angle ${Math.round(pose.angle)}° · ${
-                        mode === 'preview'
-                          ? 'Press Start to count.'
-                          : 'Move at your own pace.'
-                      }`
-                  : 'Turn sideways. Keep your feet in frame and use good lighting.')}
+                  ? pose.angle === null || !pose.ready
+                    ? profile.baseline
+                    : `${profile.angleName} angle ${Math.round(
+                        pose.angle,
+                      )}° · Auto-counting. Move at your own pace.`
+                  : profile.setup)}
             </Text>
           </View>
           {error && <Button label="Retry camera" onPress={retry} />}
-          {mode === 'preview' ? (
-            <Button
-              label="Start counting"
-              disabled={!pose.visible || !!error || !received}
-              onPress={start}
-            />
-          ) : (
-            <View style={{ gap: 8 }}>
-              <View style={s.actions}>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    label={mode === 'paused' ? 'Resume' : 'Pause'}
-                    disabled={!!error}
-                    onPress={mode === 'paused' ? resume : pause}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    quiet
-                    label="Reset"
-                    onPress={() =>
-                      Alert.alert(
-                        'Reset count?',
-                        'This clears reps in the current camera session only.',
-                        [
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Reset',
-                            onPress: () => {
-                              setPose(session.start());
-                              setMode('running');
-                            },
-                          },
-                        ],
-                      )
-                    }
-                  />
-                </View>
+          <View style={{ gap: 8 }}>
+            <View style={s.actions}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label={mode === 'paused' ? 'Resume' : 'Pause'}
+                  disabled={!!error}
+                  onPress={mode === 'paused' ? resume : pause}
+                />
               </View>
-              <Button
-                label={`Done · ${pose.reps} reps`}
-                onPress={() => {
-                  session.pause();
-                  onFinish(pose.reps);
-                }}
-              />
+              <View style={{ flex: 1 }}>
+                <Button
+                  quiet
+                  label="Reset"
+                  onPress={() =>
+                    Alert.alert(
+                      'Reset count?',
+                      'This clears reps in the current camera session only.',
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Reset',
+                          onPress: () => {
+                            setPose(session.start());
+                            setMode('running');
+                          },
+                        },
+                      ],
+                    )
+                  }
+                />
+              </View>
             </View>
-          )}
+            <Button
+              label={`Done · ${pose.reps} reps`}
+              onPress={() => {
+                session.pause();
+                onFinish(pose.reps);
+              }}
+            />
+          </View>
           <Text style={s.note}>
             Counts movement repetitions, not exercise form. Stop if you feel
             pain.

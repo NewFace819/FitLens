@@ -35,6 +35,7 @@ import {
   cameraTargetReps,
   type CameraTarget,
 } from '../modules/training/camera-handoff';
+import { supportsCameraExercise } from '../modules/camera/camera-session';
 
 const time = (ms: number) =>
   `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(
@@ -260,6 +261,8 @@ export default function WorkoutScreen() {
   const view = session ? advanceClock(session, now) : null;
   const exercise = view?.training.exercises[view.training.exerciseIndex];
   const timed = isDurationTarget(exercise?.targetReps);
+  // Only offer the camera where it can count (squats today, see camera-session.ts).
+  const cameraCounts = !!exercise && !timed && supportsCameraExercise(exercise.exerciseId);
   const exerciseIndex = view?.training.exerciseIndex;
   useEffect(() => setNotice(''), [exerciseIndex]);
   const lastSets = exercise ? getLastSets(exercise.exerciseId) : [];
@@ -280,13 +283,13 @@ export default function WorkoutScreen() {
     s => s.status === 'planned',
   );
   // Timers live in the fixed footer so they stay visible while the set list is scrolled.
-  // Rest is not counted down; the set timer restarts when a set is completed.
+  // Rest is not counted down; the exercise timer restarts when moving to the next exercise.
   const timerFooter =
     session && view && exercise && !showConflict && !terminal ? (
       <View style={styles.timerBar} accessibilityLiveRegion="none">
         <View style={styles.timerCell}>
-          <Text style={type.caption}>This set</Text>
-          <Text style={type.big} accessibilityLabel={`This set ${time(setElapsedMs(view))}`}>
+          <Text style={type.caption}>This exercise</Text>
+          <Text style={type.big} accessibilityLabel={`This exercise ${time(setElapsedMs(view))}`}>
             {time(setElapsedMs(view))}
           </Text>
         </View>
@@ -375,7 +378,7 @@ export default function WorkoutScreen() {
                 act({ type: 'editSet', setIndex: index, ...values })
               }
               onUndo={() => act({ type: 'undoSet', setIndex: index })}
-              onCamera={timed ? undefined : () => openCamera(index)}
+              onCamera={cameraCounts ? () => openCamera(index) : undefined}
               onComplete={values =>
                 change(s =>
                   actOnSession(

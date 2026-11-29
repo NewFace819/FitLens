@@ -74,6 +74,8 @@ export type Review = {
   // ---- Tu's optional extras ----
   discomfort: DiscomfortDetail[];
   note: string;
+  /** Optional local file:// URI of a post-workout check-in photo (stored on device only). */
+  photoUri?: string;
   /** ISO 8601 UTC. */
   createdAt: string;
 };
@@ -111,7 +113,16 @@ export type ReviewDraft = {
   /** exerciseId → score 1–10. Exercises the user didn't rate are left out. */
   scores: Record<string, number>;
   note: string;
+  /** Optional local photo URI (file:// or content://). */
+  photoUri?: string | null;
 };
+
+function sanitizePhotoUri(uri: unknown): string | undefined {
+  if (typeof uri !== 'string') return undefined;
+  const trimmed = uri.trim();
+  if (!trimmed) return undefined;
+  return trimmed.startsWith('file://') || trimmed.startsWith('content://') ? trimmed : undefined;
+}
 
 /** Validate and shape a draft into a contract Review. Throws only without a historyId. */
 export function buildReview(draft: ReviewDraft, now: Date = new Date()): Review {
@@ -122,6 +133,7 @@ export function buildReview(draft: ReviewDraft, now: Date = new Date()): Review 
     seen.add(d.region);
     return true;
   }).map((d) => ({ region: d.region, sensations: normalizeSensations(d), exerciseId: d.exerciseId ?? null }));
+  const photoUri = sanitizePhotoUri(draft.photoUri);
   return {
     id: newId('rv'),
     historyId: draft.historyId,
@@ -133,6 +145,7 @@ export function buildReview(draft: ReviewDraft, now: Date = new Date()): Review 
     }),
     discomfort,
     note: draft.note.trim().slice(0, NOTE_MAX),
+    ...(photoUri ? { photoUri } : {}),
     createdAt: now.toISOString(),
   };
 }
@@ -142,6 +155,7 @@ export function parseReview(raw: unknown): Review | null {
   const r = raw as Partial<Review> | null;
   if (!r || typeof r.historyId !== 'string' || typeof r.id !== 'string') return null;
   const regions = Array.isArray(r.discomfortRegions) ? r.discomfortRegions.filter((x) => isOneOf(REGIONS, x)) : [];
+  const photoUri = sanitizePhotoUri(r.photoUri);
   return {
     id: r.id,
     historyId: r.historyId,
@@ -158,6 +172,7 @@ export function parseReview(raw: unknown): Review | null {
           .map((d) => ({ region: d.region, sensations: normalizeSensations(d), exerciseId: typeof d.exerciseId === 'string' ? d.exerciseId : null }))
       : regions.map((region) => ({ region, sensations: [], exerciseId: null })),
     note: typeof r.note === 'string' ? r.note : '',
+    ...(photoUri ? { photoUri } : {}),
     createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date(0).toISOString(),
   };
 }

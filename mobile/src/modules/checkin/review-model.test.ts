@@ -68,3 +68,11 @@ test('a region keeps several sensations and old single-sensation reviews still l
   expect(old?.discomfort).toEqual([{ region: 'knees', sensations: ['pain'], exerciseId: null }]);
   expect(hasPainSignal({ discomfort: old!.discomfort, scores: {} })).toBe(true);
 });
+
+test('optional local photoUri survives build/parse and rejects non-local schemes', () => {
+  const withPhoto = buildReview(draft({ photoUri: 'file:///data/user/0/com.fitlens/files/checkin-photos/ci-1.jpg' }));
+  expect(withPhoto.photoUri).toBe('file:///data/user/0/com.fitlens/files/checkin-photos/ci-1.jpg');
+  expect(parseReview(JSON.parse(JSON.stringify(withPhoto)))?.photoUri).toBe(withPhoto.photoUri);
+  const bad = buildReview(draft({ photoUri: 'https://example.com/nope.jpg' }));
+  expect(bad.photoUri).toBeUndefined();
+});
