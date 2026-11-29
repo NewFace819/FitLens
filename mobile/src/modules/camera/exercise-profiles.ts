@@ -101,8 +101,8 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
     angleName: 'Elbow',
     edges: [...arms, [11, 23], [12, 24], [23, 27], [24, 28]],
     direction: 'below',
-    activeAt: 100,
-    restAt: 155,
+    activeAt: 112,
+    restAt: 148,
   },
   {
     id: 'glute-bridge',
@@ -118,8 +118,8 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
     angleName: 'Hip',
     edges: [...legs, [11, 23], [12, 24]],
     direction: 'above',
-    activeAt: 155,
-    restAt: 130,
+    activeAt: 152,
+    restAt: 140,
   },
 ];
 export function supportsSquat(id: string): boolean {
@@ -244,8 +244,8 @@ export function measureExercise(
       ex.id === 'biceps-curl'
         ? [j.shoulder, j.elbow, j.wrist, j.hip]
         : ex.id === 'push-up'
-        ? [j.shoulder, j.elbow, j.wrist, j.hip, j.ankle]
-        : [j.shoulder, j.hip, j.knee, j.ankle];
+        ? [j.shoulder, j.elbow, j.wrist, j.hip]
+        : [j.shoulder, j.hip, j.knee];
     if (!valid(indices)) continue;
     let value: number | null = null;
     if (ex.id === 'biceps-curl') {
@@ -254,29 +254,29 @@ export function measureExercise(
       value = angle(j.shoulder, j.elbow, j.wrist);
     } else if (ex.id === 'push-up') {
       const s = px(j.shoulder),
-        h = px(j.hip),
-        line = angle(j.shoulder, j.hip, j.ankle);
+        h = px(j.hip);
+      const lower = valid([j.ankle])
+        ? j.ankle
+        : valid([j.knee])
+        ? j.knee
+        : null;
+      const line = lower !== null ? angle(j.shoulder, j.hip, lower) : null;
       // Reject standing elbow flexion; this profile is a floor push-up, not a curl.
       if (
-        Math.abs(s.y - h.y) > Math.abs(s.x - h.x) * 0.75 ||
-        line === null ||
-        line < 145
+        Math.abs(s.y - h.y) > Math.abs(s.x - h.x) * 1.1 ||
+        (line !== null && line < 125)
       )
         continue;
       value = angle(j.shoulder, j.elbow, j.wrist);
     } else {
       const s = px(j.shoulder),
-        k = px(j.knee),
-        a = px(j.ankle),
-        bend = angle(j.hip, j.knee, j.ankle);
-      if (
-        Math.abs(s.x - k.x) < Math.abs(s.y - k.y) ||
-        a.y <= k.y ||
-        bend === null ||
-        bend < 45 ||
-        bend > 140
-      )
-        continue;
+        k = px(j.knee);
+      if (Math.abs(s.x - k.x) < Math.abs(s.y - k.y) * 0.85) continue;
+      if (valid([j.ankle])) {
+        const a = px(j.ankle),
+          bend = angle(j.hip, j.knee, j.ankle);
+        if (a.y <= k.y || bend === null || bend < 35 || bend > 155) continue;
+      }
       value = angle(j.shoulder, j.hip, j.knee);
     }
     if (value !== null)

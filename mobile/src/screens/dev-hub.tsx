@@ -33,6 +33,7 @@ import {
 } from '../modules/workouts/schedule';
 import { getStore } from '../modules/workouts/store';
 import { supportsCameraExercise } from '../modules/camera/camera-session';
+import { getCameraExercise } from '../modules/camera/exercise-profiles';
 import { noteActivityMood } from '../modules/mascot/mascot';
 import { getStrength, strengthHint } from '../modules/mascot/strength';
 import { toDateKey, weekStartOf } from '../shared/dates';
@@ -344,6 +345,7 @@ export default function HomeScreen() {
                     .filter(ex => supportsCameraExercise(ex.id))
                     .map(ex => {
                       const warn = exerciseCaution(ex, cautionRegions);
+                      const profile = getCameraExercise(ex.id);
                       const openCamera = () => {
                         setOverlay(null);
                         if (warn) {
@@ -373,7 +375,29 @@ export default function HomeScreen() {
                             onPress={openCamera}
                             style={{ flex: 1, gap: 4 }}
                           >
-                            <Text style={s.heading}>{ex.name}</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <Text style={s.heading}>{ex.name}</Text>
+                              {profile ? (
+                                <Text
+                                  style={{
+                                    fontSize: 10,
+                                    fontWeight: '800',
+                                    color: '#365B48',
+                                    backgroundColor: '#dce6d1',
+                                    paddingHorizontal: 8,
+                                    paddingVertical: 2,
+                                    borderRadius: 999,
+                                  }}
+                                >
+                                  {profile.view}
+                                </Text>
+                              ) : null}
+                            </View>
+                            {profile ? (
+                              <Text style={{ fontSize: 12, color: colors.ink }}>
+                                {profile.setup}
+                              </Text>
+                            ) : null}
                             <Text style={{ fontSize: 12, color: colors.muted }}>
                               {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'} · Live rep counter
                             </Text>
