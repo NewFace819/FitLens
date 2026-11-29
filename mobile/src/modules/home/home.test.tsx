@@ -77,6 +77,31 @@ test('Home omits Saved on this day history list and Practice with camera opens s
     tree!.root.findByProps({ testID: 'camera-practice-goblet-squat' }).props.onPress();
   });
   expect(mockNavigate).toHaveBeenCalledWith('Camera', { exerciseId: 'goblet-squat' });
+
+  // Navigating to a past day hides Choose a workout & Practice with camera, shows Back to today and past activity.
+  Renderer.act(() => {
+    tree!.root.findByProps({ accessibilityLabel: 'Previous week' }).props.onPress();
+  });
+  expect(texts().includes('Back to today')).toBe(true);
+  expect(texts().includes('Practice with camera')).toBe(false);
+  expect(texts().includes('Choose a workout')).toBe(false);
+  expect(texts().includes('Log activity')).toBe(true);
+  expect(texts().includes('Today’s activity')).toBe(false);
+
+  // Back to today restores today's view, and Next week hides Log activity & Activity section.
+  Renderer.act(() => {
+    tree!.root.findByProps({ label: 'Back to today' }).props.onPress();
+  });
+  expect(texts().includes('Today’s activity')).toBe(true);
+
+  Renderer.act(() => {
+    tree!.root.findByProps({ accessibilityLabel: 'Next week' }).props.onPress();
+  });
+  expect(texts().includes('Back to today')).toBe(true);
+  expect(texts().includes('Practice with camera')).toBe(false);
+  expect(texts().includes('Log activity')).toBe(false);
+  expect(texts().includes('Today’s activity')).toBe(false);
+
   Renderer.act(() => tree!.unmount());
 });
 

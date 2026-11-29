@@ -24,38 +24,50 @@ export type HomeInProgress = { title: string; detail: string };
 export function ActivitySection({
   onSteps,
   workouts = [],
+  date = today(),
 }: {
   onSteps?: () => void;
   workouts?: WorkoutMetric[];
+  date?: string;
 }) {
-  const recorded = workouts.filter(w => w.date === today());
+  const recorded = workouts.filter(w => w.date === date);
+  const showSteps = date === today();
+  const metricCards = [
+    [
+      'Workout Time',
+      Math.round(recorded.reduce((n, w) => n + w.durationSec, 0) / 60),
+      'min',
+    ],
+    ['Sets completed', recorded.reduce((n, w) => n + w.sets, 0), 'sets'],
+  ] as const;
   return (
-    <View style={{ flexDirection: 'row', gap: 12, height: 188 }}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onSteps}
+    <View style={{ flexDirection: 'row', gap: 12, height: showSteps ? 188 : 96 }}>
+      {showSteps && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onSteps}
+          style={{
+            flex: 1,
+            backgroundColor: '#e4ecd9',
+            borderRadius: 22,
+            padding: 16,
+            gap: 12,
+          }}
+        >
+          <Text style={s.body}>
+            Steps <Text style={{ fontSize: 10 }}>Sample</Text> ›
+          </Text>
+          <StepSun size={126} steps={3150} />
+        </Pressable>
+      )}
+      <View
         style={{
           flex: 1,
-          backgroundColor: '#e4ecd9',
-          borderRadius: 22,
-          padding: 16,
+          flexDirection: showSteps ? 'column' : 'row',
           gap: 12,
         }}
       >
-        <Text style={s.body}>
-          Steps <Text style={{ fontSize: 10 }}>Sample</Text> ›
-        </Text>
-        <StepSun size={126} steps={3150} />
-      </Pressable>
-      <View style={{ flex: 1, gap: 12 }}>
-        {[
-          [
-            'Workout Time',
-            Math.round(recorded.reduce((n, w) => n + w.durationSec, 0) / 60),
-            'min',
-          ],
-          ['Sets completed', recorded.reduce((n, w) => n + w.sets, 0), 'sets'],
-        ].map(([label, value, unit], i) => (
+        {metricCards.map(([label, value, unit], i) => (
           <View
             key={label}
             style={{
@@ -119,11 +131,19 @@ export function HomeScreen({
   }, [date, onDateChange]);
   const shift = addDays;
   const first = weekStartOf(date);
-  const planned = plans.find(p => p.date === date);
-  const isToday = date === today();
+  const todayKey = today();
+  const isToday = date === todayKey;
+  const isPast = date < todayKey;
+  const isFuture = date > todayKey;
+  const records = entries.filter(e => e.date === date);
+  const planned = isPast ? undefined : plans.find(p => p.date === date);
   // An unfinished workout wins over today's schedule, so Home never invites a second start.
   const live = isToday && inProgress ? inProgress : null;
   const dark = Boolean(planned || live);
+  const dateLabel = new Date(date + 'T12:00:00').toLocaleDateString('en', {
+    month: 'short',
+    day: 'numeric',
+  });
   return (
     <View style={{ gap: 14 }}>
       <View>
@@ -249,13 +269,14 @@ export function HomeScreen({
       <View style={[s.row, { minHeight: 40, paddingHorizontal: 20 }]}>
         <Text style={s.body}>
           {isToday ? 'Today, ' : ''}
-          {new Date(date + 'T12:00:00').toLocaleDateString('en', {
-            month: 'short',
-            day: 'numeric',
-          })}
+          {dateLabel}
         </Text>
         {!isToday && (
-          <Button quiet label="Today" onPress={() => setDate(today())} />
+          <Button
+            quiet
+            label="Back to today"
+            onPress={() => setDate(todayKey)}
+          />
         )}
       </View>
       <View
@@ -297,6 +318,10 @@ export function HomeScreen({
           <Text style={{ color: '#d1dfbd', fontSize: 13 }}>
             Scheduled{planned.time ? ` · ${planned.time}` : ''}
           </Text>
+        ) : isPast && records.length > 0 ? (
+          <Text style={{ color: colors.muted, fontSize: 13 }}>
+            Completed on {dateLabel}
+          </Text>
         ) : null}
         <Text style={[s.title, dark && { color: '#fff9ec' }]}>
           {error
@@ -305,7 +330,13 @@ export function HomeScreen({
               ? live.title
               : planned
                 ? planned.name
-                : 'No workout scheduled.'}
+                : isPast
+                  ? records.length > 0
+                    ? `${records.length} ${
+                        records.length === 1 ? 'session' : 'sessions'
+                      } recorded`
+                    : 'No recorded activity.'
+                  : 'No workout scheduled.'}
         </Text>
         {error ? (
           <Button label="Try again" onPress={retry} />
@@ -327,6 +358,22 @@ export function HomeScreen({
                   .join(' · ')}
               </Text>
             )}
+            {isPast &&
+              records.map(e => (
+                <View
+                  key={e.id}
+                  style={{
+                    paddingVertical: 10,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.rule,
+                  }}
+                >
+                  <Text style={s.heading}>{e.name}</Text>
+                  <Text style={s.body}>
+                    {Math.round(e.durationSec / 60)} min
+                  </Text>
+                </View>
+              ))}
             <View
               style={{
                 flexDirection: 'row',
@@ -336,28 +383,30 @@ export function HomeScreen({
                 marginTop: 6,
               }}
             >
-              <Button
-                inverse={dark}
-                label={
-                  live
-                    ? 'Resume workout'
-                    : planned
-                      ? isToday
-                        ? 'Start workout'
-                        : 'View workout'
-                      : date > today()
-                        ? 'Schedule workout'
-                        : 'Choose a workout'
-                }
-                onPress={() =>
-                  live && onResume
-                    ? onResume()
-                    : planned && onSession
-                      ? onSession(planned.id)
-                      : go(date > today() ? 'plan' : 'workouts')
-                }
-              />
-              {date <= today() && (
+              {!isPast && (
+                <Button
+                  inverse={dark}
+                  label={
+                    live
+                      ? 'Resume workout'
+                      : planned
+                        ? isToday
+                          ? 'Start workout'
+                          : 'View in Plan'
+                        : isFuture
+                          ? 'Schedule workout'
+                          : 'Choose a workout'
+                  }
+                  onPress={() =>
+                    live && onResume
+                      ? onResume()
+                      : planned && onSession
+                        ? onSession(planned.id)
+                        : go(isFuture ? 'plan' : 'workouts')
+                  }
+                />
+              )}
+              {!isFuture && (
                 <Button
                   inverse={dark}
                   label="Log activity"
@@ -368,14 +417,24 @@ export function HomeScreen({
           </>
         )}
       </View>
-      {onPracticeCamera && (
+      {isToday && onPracticeCamera && (
         <Button
           label="Practice with camera"
           onPress={onPracticeCamera}
         />
       )}
-      <Text style={[s.heading, { marginTop: 10 }]}>Today’s activity</Text>
-      <ActivitySection workouts={workouts} onSteps={() => go('steps')} />
+      {!isFuture && (
+        <>
+          <Text style={[s.heading, { marginTop: 10 }]}>
+            {isToday ? 'Today’s activity' : `${dateLabel} activity`}
+          </Text>
+          <ActivitySection
+            date={date}
+            workouts={workouts}
+            onSteps={() => go('steps')}
+          />
+        </>
+      )}
     </View>
   );
 }
