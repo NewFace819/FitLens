@@ -16,6 +16,7 @@ import { NativePoseCamera, hasNativePoseCamera } from './NativePoseCamera';
 import {
   CameraSession,
   supportsCameraExercise,
+  unrotateLandmark,
   type PoseFrame,
   type CameraSnapshot,
 } from './camera-session';
@@ -191,19 +192,23 @@ export function LiveCamera({
     : pose.isDown
     ? profile.returnCue
     : profile.startCue;
+  const extraRotation = frame?.rotation ?? 0;
+  const swapped = extraRotation === 90 || extraRotation === 270;
+  const displayWidth = frame ? (swapped ? frame.height : frame.width) : 1;
+  const displayHeight = frame ? (swapped ? frame.width : frame.height) : 1;
   const scale = frame
-    ? Math.min(size.width / frame.width, size.height / frame.height)
+    ? Math.min(size.width / displayWidth, size.height / displayHeight)
     : 1;
-  const offsetX = frame ? (size.width - frame.width * scale) / 2 : 0,
-    offsetY = frame ? (size.height - frame.height * scale) / 2 : 0;
+  const offsetX = frame ? (size.width - displayWidth * scale) / 2 : 0,
+    offsetY = frame ? (size.height - displayHeight * scale) / 2 : 0;
   const point = (index: number) => {
     const p = frame?.landmarks[index];
-    return p && p.visibility !== undefined && p.visibility >= 0.5
-      ? {
-          x: offsetX + (front ? 1 - p.x : p.x) * (frame?.width ?? 1) * scale,
-          y: offsetY + p.y * (frame?.height ?? 1) * scale,
-        }
-      : null;
+    if (!p || p.visibility === undefined || p.visibility < 0.5) return null;
+    const mapped = unrotateLandmark(p.x, p.y, extraRotation);
+    return {
+      x: offsetX + (front ? 1 - mapped.x : mapped.x) * displayWidth * scale,
+      y: offsetY + mapped.y * displayHeight * scale,
+    };
   };
   return (
     <View style={s.page}>

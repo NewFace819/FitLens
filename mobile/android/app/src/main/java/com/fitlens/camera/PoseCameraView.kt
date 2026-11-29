@@ -7,6 +7,8 @@ import android.graphics.Matrix
 import android.os.SystemClock
 import android.util.Size
 import android.util.Log
+import android.view.OrientationEventListener
+import android.view.Surface
 import android.widget.FrameLayout
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -36,12 +38,42 @@ class PoseCameraView(private val reactContext: ThemedReactContext) : FrameLayout
   private var analysis: ImageAnalysis? = null
   private var detector: PoseLandmarker? = null // touched only by worker
   @Volatile private var generation = 0
+  @Volatile private var sensorDegrees = 0
   private var requested = false
   private var front = false
   private var disposed = false
   private var resumed = true
   private var lastFrameMs = 0L
   private var lastErrorMs = 0L
+
+  private val orientationListener = object : OrientationEventListener(reactContext) {
+    override fun onOrientationChanged(orientation: Int) {
+      if (orientation == ORIENTATION_UNKNOWN) return
+      // Hysteresis around 45° boundaries avoids flicker when tilted diagonally.
+      val next = when {
+        orientation >= 315 || orientation < 45 -> 0
+        orientation in 45..134 -> 90
+        orientation in 135..224 -> 180
+        else -> 270
+      }
+      sensorDegrees = next
+    }
+  }
+
+  private fun displaySensorDegrees(): Int {
+    val rot = display?.rotation ?: Surface.ROTATION_0
+    return when (rot) {
+      Surface.ROTATION_90 -> 270
+      Surface.ROTATION_180 -> 180
+      Surface.ROTATION_270 -> 90
+      else -> 0
+    }
+  }
+
+  private fun extraRotationDegrees(): Int {
+    val delta = (sensorDegrees - displaySensorDegrees() + 360) % 360
+    return if (front) (360 - delta) % 360 else delta
+  }
 
   init {
     previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -68,10 +100,10 @@ class PoseCameraView(private val reactContext: ThemedReactContext) : FrameLayout
   }
   fun setCameraActive(value: Boolean) { if(requested == value) return; requested = value; restart() }
   fun setFrontFacing(value: Boolean) { if(front == value) return; front = value; restart() }
-  override fun onAttachedToWindow() { super.onAttachedToWindow(); start() }
-  override fun onDetachedFromWindow() { stop(); super.onDetachedFromWindow() }
-  override fun onHostResume() { resumed = true; start() }
-  override fun onHostPause() { resumed = false; stop() }
+  override fun onAttachedToWindow() { super.onAttachedToWindow(); if (orientationListener.canDetectOrientation()) orientationListener.enable(); start() }
+  override fun onDetachedFromWindow() { orientationListener.disable(); stop(); super.onDetachedFromWindow() }
+  override fun onHostResume() { resumed = true; if (orientationListener.canDetectOrientation()) orientationListener.enable(); start() }
+  override fun onHostPause() { resumed = false; orientationListener.disable(); stop() }
   override fun onHostDestroy() { dispose() }
   private fun restart() { stop(); start() }
 
@@ -112,7 +144,9 @@ class PoseCameraView(private val reactContext: ThemedReactContext) : FrameLayout
               plane.buffer.rewind(); padded.copyPixelsFromBuffer(plane.buffer)
               val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
               if(cropped !== padded) padded.recycle()
-              val matrix = Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }
+              val extraDeg = extraRotationDegrees()
+              val totalDeg = (image.imageInfo.rotationDegrees + extraDeg) % 360
+              val matrix = Matrix().apply { postRotate(totalDeg.toFloat()) }
               bitmap = Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height, matrix, true)
               if(bitmap !== cropped) cropped.recycle()
               val input = BitmapImageBuilder(bitmap!!).build()
@@ -127,6 +161,7 @@ class PoseCameraView(private val reactContext: ThemedReactContext) : FrameLayout
                 }
                 val data = Arguments.createMap().apply {
                   putDouble("tMs", now.toDouble()); putInt("width", bitmap!!.width); putInt("height", bitmap!!.height)
+                  putInt("rotation", extraDeg)
                   putArray("landmarks", points)
                 }
                 post { if(token == generation && requested && !disposed) emit("topPose", data) }
@@ -151,7 +186,7 @@ class PoseCameraView(private val reactContext: ThemedReactContext) : FrameLayout
   }
   fun dispose() {
     if(disposed) return
-    disposed = true; stop(); reactContext.removeLifecycleEventListener(this); worker.shutdown()
+    disposed = true; orientationListener.disable(); stop(); reactContext.removeLifecycleEventListener(this); worker.shutdown()
   }
   private fun fail(code: String, message: String) { emit("topCameraError", Arguments.createMap().apply { putString("code", code); putString("message", message) }) }
   private fun emit(name: String, payload: WritableMap) {

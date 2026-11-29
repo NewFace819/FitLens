@@ -1,4 +1,4 @@
-import { CameraSession, supportsSquat, type PoseFrame } from './camera-session';
+import { CameraSession, supportsSquat, unrotateLandmark, type PoseFrame } from './camera-session';
 function frame(tMs: number, angle: number): PoseFrame {
   const radians = ((180 - angle) * Math.PI) / 180;
   const landmarks = Array.from({ length: 33 }, () => ({
@@ -74,4 +74,18 @@ test('rejects invalid dimensions, timestamps and off-frame joints', () => {
 test('unsupported exercises do not pretend to be squat counters', () => {
   expect(supportsSquat('goblet-squat')).toBe(true);
   expect(supportsSquat('bench-press')).toBe(false);
+});
+test('unrotateLandmark maps gravity-upright MediaPipe coordinates back to display preview', () => {
+  // Forward CW rotations of (dx, dy) = (0.2, 0.3) -> unrotateLandmark must recover (0.2, 0.3).
+  const cases: [number, number, number][] = [
+    [0, 0.2, 0.3],
+    [90, 0.7, 0.2],   // (1 - dy, dx)
+    [180, 0.8, 0.7],  // (1 - dx, 1 - dy)
+    [270, 0.3, 0.8],  // (dy, 1 - dx)
+  ];
+  for (const [deg, mx, my] of cases) {
+    const out = unrotateLandmark(mx, my, deg);
+    expect(out.x).toBeCloseTo(0.2, 5);
+    expect(out.y).toBeCloseTo(0.3, 5);
+  }
 });
