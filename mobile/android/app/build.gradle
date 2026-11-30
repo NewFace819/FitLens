@@ -93,6 +93,13 @@ android {
             keyPassword 'android'
         }
     }
+    externalNativeBuild {
+        cmake {
+            if (System.getProperty("os.name").toLowerCase().contains("windows")) {
+                buildStagingDirectory file("${System.getenv('SystemDrive') ?: 'C:'}/.fl-cxx")
+            }
+        }
+    }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug

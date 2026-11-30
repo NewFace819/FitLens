@@ -17,6 +17,7 @@ export type HistoryEntry = {
   stoppedExerciseId?: string;
   sets: SetRecord[];
   completedAt?: string;
+  photoUri?: string;
 };
 
 export type HistoryFilter = {
@@ -94,6 +95,7 @@ export function parseHistory(
         Number.isFinite(Date.parse(entry.completedAt))
           ? { completedAt: new Date(entry.completedAt).toISOString() }
           : {}),
+        ...(isNonBlankString(entry.photoUri) ? { photoUri: entry.photoUri.trim() } : {}),
       },
     ];
   });
