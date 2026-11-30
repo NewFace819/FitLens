@@ -116,7 +116,8 @@ test('records a set, pauses/resumes and navigates only after durable Finish', as
     jest.advanceTimersByTime(60000);
   });
   await click('Resume');
-  await click('Finish workout');
+  await click('End workout');
+  await click('End & save');
   expect(getHistory()).toHaveLength(1);
   expect(getHistory()[0].sets).toEqual([
     { exerciseId: getStore().getWorkout('tpl-upper')!.items[0].exerciseId, kg: 0, reps: 10 },
@@ -140,7 +141,8 @@ test('failed Finish stays recoverable and Retry does not duplicate history', asy
     if (key === KEYS.history) throw Error('Device full');
     await save(key, value);
   };
-  await click('Finish workout');
+  await click('End workout');
+  await click('End & save');
   expect(mockNav.replace).not.toHaveBeenCalled();
   expect(getActiveTraining()?.finishedAt).not.toBeNull();
   expect(getHistory()).toHaveLength(0);
@@ -166,6 +168,7 @@ test('rapid edits and immediate pain stop preserve latest values while disk is d
   await enter('Set 1 weight in kg', '12');
   await enter('Set 1 repetitions', '9');
   await click('Complete set');
+  await click('End workout');
   await click('Stop — I feel pain');
   expect(mockNav.replace).not.toHaveBeenCalled();
   expect(getHistory()).toHaveLength(0);
@@ -216,7 +219,8 @@ test('launching a different workout requires an explicit choice', async () => {
   expect(getHistory()).toHaveLength(0);
   expect(button('Resume current workout')).toBeUndefined();
 
-  await click('Finish workout');
+  await click('End workout');
+  await click('End & save');
   await click('A fresh-air walk');
   expect(button('Complete set')).toBeDefined();
   expect(button('Resume current workout')).toBeUndefined();
@@ -229,7 +233,8 @@ test('timed walking records actual seconds and can reuse a previous duration', a
   await enter('Set 1 duration', '5:05');
   await click('Complete set');
   expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ durationSec: 305, done: true });
-  await click('Finish workout');
+  await click('End workout');
+  await click('End & save');
   await hydrate(persistence);
   expect(getHistory()[0].sets).toEqual([{ exerciseId: 'easy-walking-warm-up', durationSec: 305 }]);
   expect(mockNav.replace).toHaveBeenCalledWith('CheckIn', { history: getHistory()[0].id, fromWorkout: true });
@@ -282,7 +287,8 @@ test('a set opens Camera, the returned count fills it, and the reps survive Fini
   expect(repsInput.props.value).toBe('12');
 
   await click('Complete set');
-  await click('Finish workout');
+  await click('End workout');
+  await click('End & save');
   await hydrate(persistence); // a restart reads history back from the device
   expect(getHistory()).toHaveLength(1);
   expect(getHistory()[0].sets).toEqual([{ exerciseId: exercise.exerciseId, kg: 20, reps: 12 }]);
@@ -362,7 +368,7 @@ test('the exercise timer keeps running across sets and restarts on Next exercise
   expect(text()).toContain('This exercise 1:50');
   expect(text()).toContain('Total 1:50');
   expect(button('Skip rest')).toBeUndefined();
-  await click('Next exercise (skip unfinished sets)');
+  await click('Done exercise');
   await act(async () => { jest.advanceTimersByTime(15000); });
   expect(text()).toContain('This exercise 0:15');
   expect(text()).toContain('Total 2:05');
@@ -393,7 +399,45 @@ test.each(['biceps-curl','lateral-raise','push-up','glute-bridge'])('camera rep 
   await returnFromCamera(8);
   await enter('Set 1 weight in kg','0');
   await click('Complete set');
-  await click('Finish workout');
+  await click('Done workout');
   await hydrate(persistence);
   expect(getHistory()[0].sets).toEqual([{exerciseId,kg:0,reps:8}]);
+});
+
+test('shows Done exercise and End workout dialog before the last exercise, and Done workout on the last exercise', async () => {
+  const upper = getStore().getWorkout('tpl-upper')!;
+  await click(upper.title);
+  expect(button('Done exercise')).toBeDefined();
+  expect(button('End workout')).toBeDefined();
+  expect(button('Done workout')).toBeUndefined();
+  expect(button('Stop — I feel pain')).toBeUndefined();
+
+  await click('End workout');
+  const dialogText = JSON.stringify(app.toJSON());
+  expect(dialogText).toContain('Ready to finish up?');
+  expect(dialogText).toContain('We’ll save the sets you’ve completed so far.');
+  expect(button('End & save')).toBeDefined();
+  expect(button('Stop — I feel pain')).toBeDefined();
+  await click('Keep going');
+  expect(button('End & save')).toBeUndefined();
+  expect(getHistory()).toHaveLength(0);
+
+  await enter('Set 1 weight in kg', '0');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+
+  for (let i = 0; i < upper.items.length - 1; i++) {
+    await click('Done exercise');
+  }
+  expect(button('Done workout')).toBeDefined();
+  expect(button('Done exercise')).toBeUndefined();
+  expect(button('End workout')).toBeUndefined();
+  expect(button('Stop — I feel pain')).toBeUndefined();
+
+  await click('Done workout');
+  expect(getHistory()).toHaveLength(1);
+  expect(mockNav.replace).toHaveBeenCalledWith('CheckIn', {
+    history: getHistory()[0].id,
+    fromWorkout: true,
+  });
 });
