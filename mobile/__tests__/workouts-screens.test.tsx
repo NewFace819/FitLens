@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
 import { getStore } from '../src/modules/workouts/store';
+import { getProfile, saveProfilePreferences } from '../src/modules/profile/profile';
 import { submitCheckIn } from '../src/modules/checkin/checkin';
 import { getNextWeekAdjustment } from '../src/modules/checkin/next-week';
 import PlanScreen, { adjustNote, type WeekAdjustment } from '../src/screens/PlanScreen';
@@ -23,7 +24,7 @@ const tick = () => new Promise<void>(r => setTimeout(() => r(), 5));
 
 const onStart = jest.fn();
 const onStartSession = jest.fn();
-let profile: Record<string, unknown> = {};
+let profile: Record<string, unknown> | undefined;
 let getAdjustment: (weekStart: string) => WeekAdjustment = () => ({ loadAdjust: 0 });
 
 function Harness({ today }: { today: string }) {
@@ -37,7 +38,8 @@ function Harness({ today }: { today: string }) {
           store={getStore()}
           today={today}
           onStart={onStartSession}
-          getProfile={() => profile}
+          getProfile={() => profile ?? getProfile()}
+          savePreferences={saveProfilePreferences}
           getAdjustment={week => getAdjustment(week)}
         />
       )}
@@ -55,7 +57,7 @@ const saved = { get: (key: string) => localStorageView.getItem(key) ?? undefined
 
 async function render() {
   onStart.mockClear();
-  profile = {};
+  profile = undefined;
   getAdjustment = () => ({ loadAdjust: 0 });
   onStartSession.mockClear();
   await hydrate(null); // empty storage for every test
@@ -70,7 +72,7 @@ const byId = (tree: ReactTestRenderer.ReactTestRenderer, id: string): ReactTestI
 const has = (tree: ReactTestRenderer.ReactTestRenderer, id: string) => tree.root.findAllByProps({ testID: id }).length > 0;
 const press = async (tree: ReactTestRenderer.ReactTestRenderer, id: string) => {
   await ReactTestRenderer.act(async () => {
-    byId(tree, id).props.onPress();
+    await byId(tree, id).props.onPress();
   });
 };
 const text = (tree: ReactTestRenderer.ReactTestRenderer) =>
@@ -322,6 +324,36 @@ test('Start: a planned session opens the workout screen with the session id; a d
 const nativeRows = (tree: ReactTestRenderer.ReactTestRenderer, id: string) =>
   tree.root.findAll(n => n.props.testID === id && typeof n.type === 'string');
 const checked = (tree: ReactTestRenderer.ReactTestRenderer, id: string) => byId(tree, id).props.selected;
+
+test('confirming a suggested week saves preferences and later suggestions use the latest settings', async () => {
+  const { tree } = await render();
+  getAdjustment = () => ({ loadAdjust: 0, avoidRegions: ['ankles'] });
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week');
+  await press(tree, 'experience-picker');
+  await press(tree, 'experience-intermediate');
+  await press(tree, 'duration-45');
+  await press(tree, 'equip-mat');
+  await press(tree, 'preview-draft');
+  expect(getProfile()).toMatchObject({ experience: 'beginner', minutes: 30, equipment: [] });
+
+  await press(tree, 'apply-draft');
+  expect(getProfile()).toMatchObject({
+    experience: 'intermediate',
+    minutes: 45,
+    equipment: ['mat'],
+    avoidRegions: [],
+    trainingPlanConfigured: true,
+  });
+
+  await saveProfilePreferences({ experience: 'advanced', minutes: 25 });
+  await press(tree, 'build-week');
+  expect(has(tree, 'draft-row')).toBe(true);
+  await press(tree, 'change-draft-answers');
+  expect(checked(tree, 'duration-25')).toBe(true);
+  await press(tree, 'experience-picker');
+  expect(checked(tree, 'experience-advanced')).toBe(true);
+});
 
 test('Build my week starts from the saved profile; profile areas to avoid cannot be unticked', async () => {
   const { tree } = await render();

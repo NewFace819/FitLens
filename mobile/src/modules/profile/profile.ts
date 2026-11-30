@@ -17,6 +17,7 @@ export type Profile = {
   minutes: number;
   equipment: Equipment[];
   avoidRegions: Region[];
+  trainingPlanConfigured?: true;
 };
 
 export const DEFAULT_PROFILE: Profile = {
@@ -37,6 +38,7 @@ export type ProfilePreferencesPatch = {
   minutes?: number;
   equipment?: Equipment[];
   avoidRegions?: Region[];
+  trainingPlanConfigured?: true;
 };
 
 export const GOAL_OPTIONS: readonly { value: Goal; title: string; subtitle: string }[] = [
@@ -59,6 +61,8 @@ export const DURATION_OPTIONS = [15, 30, 45, 60] as const;
 export const EQUIPMENT_OPTIONS: readonly { value: Equipment; label: string; description: string }[] = [
   { value: 'dumbbells', label: 'Dumbbells', description: 'Adjustable or fixed weight pairs' },
   { value: 'bands', label: 'Resistance Bands', description: 'Loop bands or elastic tubing' },
+  { value: 'mat', label: 'Exercise Mat', description: 'A mat for floor exercises' },
+  { value: 'bench', label: 'Workout Bench', description: 'A stable bench for exercise' },
 ] as const;
 
 export const REGION_OPTIONS: readonly { value: Region; label: string }[] = [
@@ -82,6 +86,7 @@ function parse(data: unknown): Profile {
     minutes: Number.isFinite(p.minutes) ? p.minutes! : DEFAULT_PROFILE.minutes,
     equipment: Array.isArray(p.equipment) ? p.equipment.filter((e) => isOneOf(EQUIPMENT, e)) : [],
     avoidRegions: Array.isArray(p.avoidRegions) ? p.avoidRegions.filter((r) => isOneOf(REGIONS, r)) : [],
+    ...(p.trainingPlanConfigured === true ? {} : { trainingPlanConfigured: undefined }),
   };
 }
 
@@ -171,6 +176,7 @@ export async function saveProfilePreferences(patch: ProfilePreferencesPatch): Pr
     ...(patch.minutes !== undefined ? { minutes: patch.minutes } : {}),
     ...(patch.equipment !== undefined ? { equipment: [...patch.equipment] } : {}),
     ...(patch.avoidRegions !== undefined ? { avoidRegions: [...patch.avoidRegions] } : {}),
+    ...(patch.trainingPlanConfigured === true ? { trainingPlanConfigured: true } : {}),
   };
   return writeConfirmed(KEYS.profile, updated);
 }

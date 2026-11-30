@@ -14,7 +14,7 @@ export const REGION_LABELS: Record<Region, string> = {
   hips: 'Hips',
 };
 
-export const EQUIPMENT = ['dumbbells', 'bands'] as const;
+export const EQUIPMENT = ['dumbbells', 'bands', 'mat', 'bench'] as const;
 export type Equipment = (typeof EQUIPMENT)[number];
 
 export const GOALS = ['habit', 'strength', 'muscle', 'endurance'] as const;

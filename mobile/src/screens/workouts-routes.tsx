@@ -5,7 +5,7 @@
 import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getNextWeekAdjustment } from '../modules/checkin/next-week';
-import { getProfile } from '../modules/profile/profile';
+import { getProfile, saveProfilePreferences } from '../modules/profile/profile';
 import { getStore } from '../modules/workouts/store';
 import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
 import { TopBar } from '../ui/components';
@@ -76,6 +76,7 @@ export function PlanRoute() {
         store={getStore()}
         onStart={(session) => nav.navigate('Workout', { session })}
         getProfile={getProfile}
+        savePreferences={saveProfilePreferences}
         getAdjustment={getNextWeekAdjustment}
         exerciseCautionRegions={currentCautionRegions()}
       />
