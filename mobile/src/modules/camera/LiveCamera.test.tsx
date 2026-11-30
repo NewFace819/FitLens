@@ -119,3 +119,21 @@ test('a permission prompt foreground round-trip does not pause the initial auto-
   });
   expect(tree!.root.findByType(NativePoseCamera).props.active).toBe(true);
 });
+
+test('Done releases capture immediately, freezes controls and only finishes once', async () => {
+  jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
+  await mount();
+  const done = tree!.root.findByProps({ label: 'Done · 0 reps' }).props.onPress;
+  const finish = tree!.root.findByType(LiveCamera).props.onFinish;
+  Renderer.act(() => {
+    done();
+    done();
+  });
+  expect(tree!.root.findByType(NativePoseCamera).props.active).toBe(false);
+  expect(
+    tree!.root.findByProps({ label: 'Done · 0 reps' }).props.disabled,
+  ).toBe(true);
+  expect(tree!.root.findByProps({ label: 'Resume' }).props.disabled).toBe(true);
+  expect(tree!.root.findByProps({ label: 'Reset' }).props.disabled).toBe(true);
+  expect(finish).toHaveBeenCalledTimes(1);
+});

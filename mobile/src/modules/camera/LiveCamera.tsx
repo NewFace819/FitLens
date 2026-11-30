@@ -49,6 +49,8 @@ export function LiveCamera({
     sessionRef.current = initial;
   }
   const session = sessionRef.current;
+  const finishLock = useRef(false);
+  const [finished, setFinished] = useState(false);
   const [permission, setPermission] = useState<
       'checking' | 'granted' | 'denied' | 'blocked'
     >('checking'),
@@ -75,6 +77,7 @@ export function LiveCamera({
     foreground &&
     !error &&
     mode !== 'paused' &&
+    !finished &&
     valid;
   useEffect(() => {
     let mounted = true;
@@ -373,7 +376,7 @@ export function LiveCamera({
               <View style={{ flex: 1 }}>
                 <Button
                   label={mode === 'paused' ? 'Resume' : 'Pause'}
-                  disabled={!!error}
+                  disabled={!!error || finished}
                   onPress={mode === 'paused' ? resume : pause}
                 />
               </View>
@@ -381,6 +384,7 @@ export function LiveCamera({
                 <Button
                   quiet
                   label="Reset"
+                  disabled={finished}
                   onPress={() =>
                     Alert.alert(
                       'Reset count?',
@@ -402,9 +406,15 @@ export function LiveCamera({
             </View>
             <Button
               label={`Done · ${pose.reps} reps`}
+              disabled={finished}
               onPress={() => {
-                session.pause();
-                onFinish(pose.reps);
+                if (finishLock.current) return;
+                finishLock.current = true;
+                const result = session.pause();
+                setPose(result);
+                setMode('paused');
+                setFinished(true);
+                onFinish(result.reps);
               }}
             />
           </View>

@@ -4,6 +4,7 @@ import { CommonActions } from '@react-navigation/native';
 import CameraScreen from './camera';
 import { LiveCamera } from '../modules/camera/LiveCamera';
 import { getHistory } from '../modules/history/history';
+import { ConfirmDialog } from '../ui/parts';
 import { hydrate, type Persistence } from '../shared/storage';
 const mockDispatch = jest.fn();
 const mockBack = jest.fn();
@@ -27,10 +28,15 @@ jest.mock('../navigation', () => ({
 }));
 jest.mock('../modules/camera/LiveCamera', () => ({ LiveCamera: () => null }));
 let tree: Renderer.ReactTestRenderer;
+let disk: Map<string, string>;
+let persistence: Persistence;
 beforeEach(async () => {
   jest.clearAllMocks();
-  const disk = new Map<string, string>();
-  const persistence: Persistence = {
+  mockReplace.mockReset();
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date('2026-11-30T10:00:00Z'));
+  disk = new Map<string, string>();
+  persistence = {
     loadAll: async () => [...disk],
     save: async (k, v) => {
       disk.set(k, v);
@@ -48,7 +54,11 @@ beforeEach(async () => {
     tree = Renderer.create(<CameraScreen />);
   });
 });
-afterEach(() => Renderer.act(() => tree.unmount()));
+afterEach(() => {
+  Renderer.act(() => tree.unmount());
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
 test('Done returns the count to the existing Workout route without replacing its session params', () => {
   const camera = tree.root.findByType(LiveCamera);
   expect(camera.props.exerciseId).toBe('goblet-squat');
@@ -128,4 +138,121 @@ test('a Workout camera cannot change to a different exercise and fill the wrong 
   expect(
     tree.root.findAllByProps({ label: 'Choose camera exercise' }),
   ).toHaveLength(0);
+});
+
+function finishPractice(reps = 12) {
+  mockRoutes = [
+    { name: 'Home', key: 'home' },
+    { name: 'Camera', key: 'camera' },
+  ];
+  jest.advanceTimersByTime(60000);
+  Renderer.act(() => tree.root.findByType(LiveCamera).props.onFinish(reps));
+}
+const confirmPractice = () =>
+  tree.root.findByProps({ testID: 'camera-practice-checkin' }).props.onPress();
+
+test('practice result uses the Done timestamp, not time spent on the confirmation sheet', async () => {
+  finishPractice();
+  jest.advanceTimersByTime(24 * 60 * 60 * 1000);
+  await Renderer.act(async () => {
+    await confirmPractice();
+  });
+  expect(getHistory()[0]).toMatchObject({
+    durationSec: 60,
+    date: '2026-11-30',
+    completedAt: '2026-11-30T10:01:00.000Z',
+  });
+});
+test('same-tick double confirmation saves only once and cannot leave while storage is pending', async () => {
+  finishPractice();
+  let release!: () => void;
+  const save = jest.spyOn(persistence, 'save').mockImplementationOnce(
+    (key, value) =>
+      new Promise<void>(resolve => {
+        release = () => {
+          disk.set(key, value);
+          resolve();
+        };
+      }),
+  );
+  let first!: Promise<void>, second!: Promise<void>;
+  await Renderer.act(async () => {
+    first = confirmPractice();
+    jest.advanceTimersByTime(20);
+    second = confirmPractice();
+    await Promise.resolve();
+  });
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(getHistory()).toHaveLength(0);
+  Renderer.act(() =>
+    tree.root.findByProps({ testID: 'camera-practice-done' }).props.onPress(),
+  );
+  expect(mockBack).not.toHaveBeenCalled();
+  await Renderer.act(async () => {
+    release();
+    await Promise.all([first, second]);
+  });
+  expect(getHistory()).toHaveLength(1);
+  expect(mockReplace).toHaveBeenCalledTimes(1);
+});
+test('a failed save keeps the same frozen result and can retry without changing ID or duration', async () => {
+  finishPractice();
+  const save = jest
+    .spyOn(persistence, 'save')
+    .mockRejectedValueOnce(new Error('disk full'));
+  await Renderer.act(async () => {
+    await confirmPractice();
+  });
+  expect(getHistory()).toHaveLength(0);
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(tree.root.findByType(ConfirmDialog).props.visible).toBe(true);
+  expect(tree.root.findByType(ConfirmDialog).props.note).toContain('try again');
+  const initial = JSON.parse(save.mock.calls[0][1]).data[0];
+  jest.advanceTimersByTime(600000);
+  await Renderer.act(async () => {
+    await confirmPractice();
+  });
+  expect(getHistory()).toHaveLength(1);
+  expect(getHistory()[0]).toMatchObject({
+    id: initial.id,
+    durationSec: 60,
+    completedAt: initial.completedAt,
+  });
+});
+test('retry after a post-save navigation failure does not create another history entry', async () => {
+  finishPractice();
+  mockReplace.mockImplementationOnce(() => {
+    throw new Error('navigation interrupted');
+  });
+  await Renderer.act(async () => {
+    await confirmPractice();
+  });
+  const initial = getHistory()[0];
+  expect(tree.root.findByType(ConfirmDialog).props.visible).toBe(true);
+  jest.advanceTimersByTime(600000);
+  await Renderer.act(async () => {
+    await confirmPractice();
+  });
+  expect(getHistory()).toEqual([initial]);
+});
+test('zero-rep practice keeps its frozen duration', async () => {
+  finishPractice(0);
+  jest.advanceTimersByTime(600000);
+  await Renderer.act(async () => {
+    await confirmPractice();
+  });
+  expect(getHistory()[0].sets).toEqual([
+    { exerciseId: 'goblet-squat', durationSec: 60 },
+  ]);
+});
+
+test('out-of-range practice reps are rejected rather than silently saved as 999', async () => {
+  finishPractice(1000);
+  await Renderer.act(async () => {
+    await confirmPractice();
+  });
+  expect(getHistory()).toHaveLength(0);
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(tree.root.findByType(ConfirmDialog).props.note).toContain('try again');
 });
