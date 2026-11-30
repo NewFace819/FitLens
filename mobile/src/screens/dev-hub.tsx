@@ -23,7 +23,6 @@ import { StepsScreen } from '../modules/home/StepsView';
 import { Icon } from '../modules/home/Icon';
 import { Button, styles as s, colors } from '../modules/home/primitives';
 import { getHistory } from '../modules/history/history';
-import { getRecentPainAreas } from '../modules/checkin/next-week';
 import { getProfile } from '../modules/profile/profile';
 import { getRhythm } from '../modules/rhythm/rhythm';
 import {
@@ -65,7 +64,6 @@ export default function HomeScreen() {
     [pendingCameraEx, setPendingCameraEx] = useState<{ id: string; name: string; summary: string } | null>(null);
   const cautionRegions = {
     profile: getProfile().avoidRegions,
-    recentPain: getRecentPainAreas().regions,
   };
   useEffect(
     () => onStorageError(message => Alert.alert('Storage', message)),

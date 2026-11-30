@@ -7,6 +7,7 @@ import {getCheckInContext} from '../src/modules/checkin/checkin';
 import {actOnSession} from '../src/modules/training/session-model';
 import {beginWorkout, completeWorkout} from '../src/modules/training/training-service';
 import {REGION_LABELS} from '../src/shared/constants';
+import {getProfile, saveProfilePreferences} from '../src/modules/profile/profile';
 
 const mockReplace = jest.fn();
 let mockFromWorkout = false;
@@ -133,4 +134,26 @@ test('a pain stop makes the mascot concerned even when the check-in is skipped',
   expect(getMascotMood()).toBe('concerned');
   mockHistoryId = 'hs-checkin';
   await act(async () => { app = Renderer.create(<CheckInScreen />); });
+});
+
+test('reporting pain in check-in syncs to profile.avoidRegions and shows Profile notice', async () => {
+  expect(getProfile().avoidRegions).toEqual([]);
+  const bodyPrompt = app.root.findAll(node =>
+    typeof node.props.onPress === 'function' &&
+    node.findAllByProps({ children: 'Anything feeling uncomfortable?' }).length > 0,
+  )[0];
+  const chip = (label: string) => app.root.findAllByProps({ label })[0];
+  await act(async () => { bodyPrompt.props.onPress(); });
+  await act(async () => { chip(REGION_LABELS.knees).props.onPress(); });
+  await act(async () => { chip('Pain').props.onPress(); });
+  await act(async () => { await saveButton().props.onPress(); });
+
+  expect(getProfile().avoidRegions).toEqual(['knees']);
+  expect(JSON.stringify(app.toJSON())).toContain(
+    'Added knees to Areas to Avoid — you can turn this off in Profile when you feel better.',
+  );
+
+  // User turns it off in Profile when they feel better.
+  await saveProfilePreferences({ avoidRegions: [] });
+  expect(getProfile().avoidRegions).toEqual([]);
 });

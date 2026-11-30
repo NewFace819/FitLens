@@ -6,7 +6,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { getCheckInContext, notePainStop, submitCheckInDurable } from '../modules/checkin/checkin';
+import { getCheckInContext, notePainStop, painRegionsForReview, submitCheckInDurable } from '../modules/checkin/checkin';
+import { regionList } from '../modules/checkin/next-week';
 import { deleteCheckInPhoto, pickCheckInPhoto, takeCheckInPhoto } from '../modules/checkin/photo';
 import {
   DEFAULT_RPE, FEEDBACK_LABELS, NOTE_MAX, SENSATIONS, SENSATION_LABELS,
@@ -365,6 +366,13 @@ function CheckInForm({ ctx, fromWorkout }: {
           {saved?.photoUri ? ' Your photo is saved on this device.' : ''}
           {saved?.note ? ' Your note is included.' : ''}
         </Text>
+        {saved && painRegionsForReview(saved, stoppedByPain).length > 0 ? (
+          <View style={styles.avoidNotice}>
+            <Text style={[type.caption, { color: colors.ink }]}>
+              {`Added ${regionList(painRegionsForReview(saved, stoppedByPain))} to Areas to Avoid — you can turn this off in Profile when you feel better.`}
+            </Text>
+          </View>
+        ) : null}
         <Button title={fromWorkout ? 'View recap' : 'Back to Today'} trailing="↗" onPress={leaveCheckIn} />
         <Button title="Keep editing" variant="text" onPress={() => setSheet(null)} style={{ marginTop: space.sm }} />
       </Sheet>
@@ -459,6 +467,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
   chipRow: { gap: space.sm, paddingTop: space.sm },
   safety: { backgroundColor: colors.blushSoft, borderRadius: radius.md, padding: space.lg, marginTop: space.lg, gap: space.xs },
+  avoidNotice: { backgroundColor: colors.accentSoft, borderRadius: radius.md, padding: space.md, marginBottom: space.lg },
   collapse: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
   photoCard: { gap: space.sm },
   photoPreview: { width: '100%', height: 220, borderRadius: radius.md, backgroundColor: colors.surface },

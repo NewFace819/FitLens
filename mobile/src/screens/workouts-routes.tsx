@@ -5,7 +5,6 @@
 import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLoadAdjustForWeek } from '../modules/checkin/checkin';
-import { getRecentPainAreas } from '../modules/checkin/next-week';
 import { getProfile } from '../modules/profile/profile';
 import { getStore } from '../modules/workouts/store';
 import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
@@ -21,7 +20,6 @@ const style = { flex: 1, backgroundColor: colors.background };
 function currentCautionRegions() {
   return {
     profile: getProfile().avoidRegions,
-    recentPain: getRecentPainAreas().regions,
   };
 }
 
@@ -49,10 +47,7 @@ export function WorkoutDetailRoute() {
   const nav = useAppNavigation();
   const workoutId = useAppRoute<'WorkoutDetail'>().params?.workout;
   const exists = !!workoutId && !!getStore().getWorkout(workoutId);
-  const cautionRegions = {
-    profile: getProfile().avoidRegions,
-    recentPain: getRecentPainAreas().regions,
-  };
+  const cautionRegions = currentCautionRegions();
   useEffect(() => {
     if (!exists) goBackOrHome(nav);
   }, [exists, nav]);

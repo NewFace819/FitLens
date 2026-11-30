@@ -3,12 +3,14 @@
  * Reads the finished session through Đức Huy / Hải, saves only through
  * appendReview() (Tu never writes history) and sets the mascot through Đỗ Huy.
  */
+import { REGIONS, type Region } from '../../shared/constants';
 import { addDays, toDateKey } from '../../shared/dates';
 import { appendReview, appendReviewDurable, getHistory, getReview, type HistoryEntry } from '../history/history';
 import { setMascotMood } from '../mascot/mascot';
+import { getProfile, saveProfilePreferences } from '../profile/profile';
 import { getExercise } from '../workouts/exercises';
 import { getWorkout } from '../workouts/schedule';
-import { getNextWeekAdjustment } from './next-week';
+import { getNextWeekAdjustment, painAreas } from './next-week';
 import { buildReview, moodAfterReview, type Review, type ReviewDraft } from './review-model';
 
 const exerciseOption = (id: string) => ({ id, name: getExercise(id)?.name ?? id });
@@ -49,9 +51,28 @@ function moodFromCheckIn(draft: ReviewDraft, stoppedByPain: boolean) {
   if (isLatestSession(draft.historyId)) setMascotMood(moodAfterReview(draft, stoppedByPain));
 }
 
+/** Pain regions reported in this review that should be synced to Profile Areas to Avoid. */
+export function painRegionsForReview(review: Review, stoppedByPain: boolean): Region[] {
+  const entry = getHistory().find((h) => h.id === review.historyId) ?? {
+    id: review.historyId,
+    stoppedByPain,
+  };
+  return painAreas([entry], [review], (id) => getExercise(id)?.regions ?? []).regions;
+}
+
+async function syncPainToProfileAvoid(review: Review, stoppedByPain: boolean): Promise<void> {
+  const reported = painRegionsForReview(review, stoppedByPain);
+  if (!reported.length) return;
+  const current = getProfile().avoidRegions;
+  const merged = REGIONS.filter((r) => current.includes(r) || reported.includes(r));
+  if (merged.length === current.length && merged.every((r, i) => r === current[i])) return;
+  await saveProfilePreferences({ avoidRegions: merged });
+}
+
 export function submitCheckIn(draft: ReviewDraft, stoppedByPain: boolean, now: Date = new Date()): Review {
   const saved = appendReview(buildReview(draft, now));
   moodFromCheckIn(draft, stoppedByPain);
+  syncPainToProfileAvoid(saved, stoppedByPain).catch(() => {});
   return saved;
 }
 
@@ -59,6 +80,7 @@ export function submitCheckIn(draft: ReviewDraft, stoppedByPain: boolean, now: D
 export async function submitCheckInDurable(draft: ReviewDraft, stoppedByPain: boolean, now: Date = new Date()): Promise<Review> {
   const saved = await appendReviewDurable(buildReview(draft, now));
   moodFromCheckIn(draft, stoppedByPain);
+  await syncPainToProfileAvoid(saved, stoppedByPain);
   return saved;
 }
 
