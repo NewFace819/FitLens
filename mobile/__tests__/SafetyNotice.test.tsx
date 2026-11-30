@@ -77,6 +77,7 @@ test('workout: shown before starting, and again when the workout stops for pain'
   // Saving the history fails, so the screen stays on the stopped workout and shows the pain message.
   const save = persistence.save;
   persistence.save = async (k, v) => { if (k === KEYS.history) throw Error('full'); await save(k, v); };
+  await act(async () => { await button('End workout').props.onPress(); });
   await act(async () => { await button('Stop — I feel pain').props.onPress(); });
   expect(text()).toContain('Do not continue through pain.');
   expect(notices()).toHaveLength(1);
