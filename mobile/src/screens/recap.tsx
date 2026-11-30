@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { getCheckInContext } from '../modules/checkin/checkin';
-import { effortLevel } from '../modules/checkin/review-model';
+import { shareCheckInToFacebook } from '../modules/checkin/photo';
+import { DEFAULT_RPE, effortLevel } from '../modules/checkin/review-model';
 import { getHistory, type SetRecord } from '../modules/history/history';
 import {
   formatDuration,
@@ -13,9 +14,9 @@ import {
 } from '../modules/history/history-summary';
 import { getRhythm } from '../modules/rhythm/rhythm';
 import { useAppNavigation, useAppRoute } from '../navigation';
-import { dayLabel } from '../shared/dates';
+import { dayLabel, shortDate } from '../shared/dates';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
-import { colors, radius, space, type } from '../ui/theme';
+import { colors, effortColors, radius, space, type } from '../ui/theme';
 import { useStore } from '../ui/use-store';
 import StatTile from './history-stat';
 
@@ -48,6 +49,8 @@ function RecapPhoto({ uri }: { uri: string }) {
 export default function RecapScreen() {
   const nav = useAppNavigation();
   const historyId = useAppRoute<'Recap'>().params?.history;
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState('');
   useStore();
   const recap = historyId ? getCheckInContext(historyId) : null;
   if (!recap) {
@@ -66,6 +69,31 @@ export default function RecapScreen() {
   const session = totals([entry]);
   const month = monthTotals(getHistory(), entry.date);
   const streak = getRhythm().streakWeeks;
+  const rpe = existing?.rpe ?? DEFAULT_RPE;
+  const level = effortLevel(rpe);
+  const shareToFacebook = async () => {
+    if (sharing) return;
+    setSharing(true);
+    setShareError('');
+    try {
+      await shareCheckInToFacebook({
+        title: recap.title,
+        dateLabel: shortDate(entry.date),
+        durationMin: Math.max(1, Math.round(entry.durationSec / 60)),
+        setCount: recap.setCount,
+        exerciseCount: recap.exercises.length,
+        rpe,
+        effortName: level.name,
+        effortColor: effortColors[rpe - 1],
+        headline: entry.stoppedByPain ? 'Taking care of my body.' : 'A little stronger.',
+        photoUri: existing?.photoUri ?? null,
+      });
+    } catch {
+      setShareError('Couldn’t open Facebook share. Please try again.');
+    } finally {
+      setSharing(false);
+    }
+  };
   const setsByExercise = new Map<string, SetRecord[]>();
   for (const set of entry.sets) {
     const sets = setsByExercise.get(set.exerciseId);
@@ -89,6 +117,15 @@ export default function RecapScreen() {
       </View>
 
       {existing?.photoUri ? <RecapPhoto uri={existing.photoUri} /> : null}
+
+      <Button
+        title={sharing ? 'Preparing card…' : 'Share to Facebook'}
+        trailing="↗"
+        disabled={sharing}
+        style={styles.facebookBtn}
+        onPress={shareToFacebook}
+      />
+      {shareError ? <Text style={[type.caption, styles.shareError]}>{shareError}</Text> : null}
 
       <View style={styles.tiles}>
         <StatTile
@@ -147,6 +184,8 @@ const styles = StyleSheet.create({
   pain: { color: colors.danger },
   photoWrap: { marginTop: space.lg },
   photo: { width: '100%', height: 240, borderRadius: radius.lg, backgroundColor: colors.surface },
+  facebookBtn: { backgroundColor: '#1877F2', marginTop: space.md },
+  shareError: { color: colors.danger, marginTop: space.xs },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.lg },
   section: { marginTop: space.xl },
   exercise: { gap: space.xs, marginTop: space.md },

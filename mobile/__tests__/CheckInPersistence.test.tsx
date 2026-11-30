@@ -157,3 +157,33 @@ test('reporting pain in check-in syncs to profile.avoidRegions and shows Profile
   await saveProfilePreferences({ avoidRegions: [] });
   expect(getProfile().avoidRegions).toEqual([]);
 });
+
+test('Share to Facebook renders card payload through FitLensCheckInPhoto native module', async () => {
+  const { NativeModules } = require('react-native');
+  const shareMock = jest.fn(async () => 'facebook');
+  NativeModules.FitLensCheckInPhoto = {
+    takePhoto: jest.fn(),
+    pickPhoto: jest.fn(),
+    deletePhoto: jest.fn(),
+    shareCheckInCard: shareMock,
+  };
+  try {
+    await act(async () => { await saveButton().props.onPress(); });
+    const shareBtn = app.root.findAll(
+      (node) => node.props.title === 'Share to Facebook' && typeof node.props.onPress === 'function',
+    )[0];
+    expect(shareBtn).toBeDefined();
+    await act(async () => { await shareBtn.props.onPress(); });
+    expect(shareMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        setCount: 1,
+        exerciseCount: 1,
+        durationMin: 1,
+        headline: 'A little stronger.',
+        photoUri: null,
+      }),
+    );
+  } finally {
+    delete NativeModules.FitLensCheckInPhoto;
+  }
+});

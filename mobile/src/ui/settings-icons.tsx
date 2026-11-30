@@ -23,28 +23,28 @@ export const SQUIRCLE_PATH =
 
 const TILE_GRADIENTS: Record<SettingsIconKind, { start: string; end: string; id: string }> = {
   plan: {
-    start: '#5E7DF5',
-    end: '#4561DC',
+    start: '#4B7A62',
+    end: '#365B48',
     id: 'fl-grad-plan',
   },
   equipment: {
-    start: '#30D1C2',
-    end: '#0EA598',
+    start: '#6F9B82',
+    end: '#4E7A63',
     id: 'fl-grad-equipment',
   },
   health: {
-    start: '#FF6363',
-    end: '#E83E3E',
+    start: '#D99478',
+    end: '#B86A50',
     id: 'fl-grad-health',
   },
   reminders: {
-    start: '#FBBF24',
-    end: '#E59B0C',
+    start: '#DDB45A',
+    end: '#BE8F36',
     id: 'fl-grad-reminders',
   },
   privacy: {
-    start: '#7073F8',
-    end: '#554FE3',
+    start: '#687E71',
+    end: '#475D51',
     id: 'fl-grad-privacy',
   },
 };

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
-import { Alert, AppState, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
 import { getLastSets } from '../modules/history/history';
 import {
@@ -233,6 +233,7 @@ export default function WorkoutScreen() {
 
   const [discarded, setDiscarded] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [endDialogOpen, setEndDialogOpen] = useState(false);
   useEffect(() => {
     if (discarded && !busy && pending === 0 && !session) {
       setDiscarded(false);
@@ -271,6 +272,9 @@ export default function WorkoutScreen() {
     exercise !== undefined && lastSetEdits(exercise, lastSets).length > 0;
   const terminal = !!session?.finishedAt;
   const locked = busy || terminal || session?.training.phase === 'paused';
+  const isLastExercise =
+    view !== null &&
+    view.training.exerciseIndex === view.training.exercises.length - 1;
   const matchesSelection = params?.session
     ? session?.sessionId === params.session
     : params?.exercise
@@ -429,19 +433,6 @@ export default function WorkoutScreen() {
               })
             }
           />
-          <Button
-            title={
-              exercise.sets.some(s => !s.done)
-                ? 'Next exercise (skip unfinished sets)'
-                : 'Next exercise'
-            }
-            disabled={
-              locked ||
-              view.training.exerciseIndex === view.training.exercises.length - 1
-            }
-            variant="secondary"
-            onPress={() => act({ type: 'nextExercise' })}
-          />
           {dirty && !terminal ? (
             <Button
               title="Retry saving workout"
@@ -451,23 +442,37 @@ export default function WorkoutScreen() {
               }}
             />
           ) : null}
-          <Button
-            title={terminal ? 'Retry saving result' : 'Finish workout'}
-            disabled={busy || pending > 0}
-            onPress={() => {
-              finish();
-            }}
-          />
-          {!terminal ? (
+          {terminal ? (
             <Button
-              title="Stop — I feel pain"
-              variant="danger"
-              disabled={busy}
+              title="Retry saving result"
+              disabled={busy || pending > 0}
               onPress={() => {
-                finish(true);
+                finish();
               }}
             />
-          ) : null}
+          ) : isLastExercise ? (
+            <Button
+              title="Done workout"
+              disabled={busy || pending > 0}
+              onPress={() => {
+                finish();
+              }}
+            />
+          ) : (
+            <>
+              <Button
+                title="Done exercise"
+                disabled={locked}
+                onPress={() => act({ type: 'nextExercise' })}
+              />
+              <Button
+                title="End workout"
+                disabled={busy}
+                style={styles.endButton}
+                onPress={() => setEndDialogOpen(true)}
+              />
+            </>
+          )}
           {session.training.phase === 'stopped' ? (
             <View style={styles.stack}>
               <Text style={type.body}>
@@ -530,6 +535,58 @@ export default function WorkoutScreen() {
           <Button title="Workout history" variant="text" onPress={() => nav.navigate('History')} />
         </View>
       )}
+      {endDialogOpen ? (
+        <Modal
+          visible={endDialogOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setEndDialogOpen(false)}
+        >
+          <View style={styles.dialogBackdrop}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close dialog"
+              style={StyleSheet.absoluteFill}
+              onPress={() => setEndDialogOpen(false)}
+            />
+            <View style={styles.dialogCard}>
+              <View style={styles.dialogPill}>
+                <Text style={styles.dialogPillText}>END WORKOUT</Text>
+              </View>
+              <Text style={styles.dialogTitle} accessibilityRole="header">
+                Ready to finish up?
+              </Text>
+              <Text style={styles.dialogMessage}>
+                We’ll save the sets you’ve completed so far.
+              </Text>
+              <View style={styles.dialogActions}>
+                <Button
+                  title="End & save"
+                  disabled={busy || pending > 0}
+                  onPress={() => {
+                    setEndDialogOpen(false);
+                    finish();
+                  }}
+                />
+                <Button
+                  title="Stop — I feel pain"
+                  variant="danger"
+                  disabled={busy}
+                  onPress={() => {
+                    setEndDialogOpen(false);
+                    finish(true);
+                  }}
+                />
+                <Button
+                  title="Keep going"
+                  variant="secondary"
+                  onPress={() => setEndDialogOpen(false)}
+                />
+              </View>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
       <ConfirmDialog
         visible={confirmDiscardOpen}
         eyebrow="DISCARD WORKOUT"
@@ -551,4 +608,47 @@ const styles = StyleSheet.create({
   timerBar: { flexDirection: 'row', gap: space.md },
   timerCell: { flex: 1 },
   error: { color: colors.danger, marginVertical: space.sm },
+  endButton: { backgroundColor: colors.ink },
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  dialogCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 22,
+    gap: 12,
+    elevation: 6,
+  },
+  dialogPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.accentSoft,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+  },
+  dialogPillText: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+    color: colors.accent,
+  },
+  dialogTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: colors.ink,
+  },
+  dialogMessage: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.ink,
+  },
+  dialogActions: {
+    gap: 10,
+    marginTop: 4,
+  },
 });

@@ -5,10 +5,24 @@
  */
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
 
+export type CheckInSharePayload = {
+  title: string;
+  dateLabel: string;
+  durationMin: number;
+  setCount: number;
+  exerciseCount: number;
+  rpe: number;
+  effortName: string;
+  effortColor: string;
+  headline: string;
+  photoUri: string | null;
+};
+
 type NativePhotoModule = {
   takePhoto(): Promise<string | null>;
   pickPhoto(): Promise<string | null>;
   deletePhoto(uri: string): Promise<boolean>;
+  shareCheckInCard?(payload: CheckInSharePayload): Promise<'facebook' | 'chooser'>;
 };
 
 const nativeModule = (): NativePhotoModule | null =>
@@ -47,4 +61,18 @@ export async function deleteCheckInPhoto(uri: string | null | undefined): Promis
   } catch {
     // Ignore cleanup errors; missing files are harmless.
   }
+}
+
+/**
+ * Render a FitLens-branded Check-in card PNG (with FitLens logo + optional photo)
+ * and open Facebook (or Android Share Sheet fallback) to share it.
+ */
+export async function shareCheckInToFacebook(
+  payload: CheckInSharePayload,
+): Promise<'facebook' | 'chooser'> {
+  const mod = nativeModule();
+  if (!mod?.shareCheckInCard) {
+    throw new Error('Sharing is only available in the Android app.');
+  }
+  return mod.shareCheckInCard(payload);
 }
