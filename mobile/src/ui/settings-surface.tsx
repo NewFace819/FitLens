@@ -2,21 +2,22 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { buildContinuousRectPath } from './settings-icons';
+import { colors } from './theme';
 
-// Settings Design System Palette (neutral reference-sampled + approved FitLens Blue)
+// Settings Design System Palette aligned with FitLens warm organic theme tokens.
 export const SETTINGS_COLORS = {
-  bg: '#F2F1F6',
-  card: '#FFFFFF',
-  textPrimary: '#1C1C1E',
-  textSecondary: '#636366',
-  separator: '#E5E5EA',
-  accentBlue: '#4F68D5',
-  accentBlueLight: '#EEF2FF',
-  border: 'rgba(0, 0, 0, 0.05)',
-  pressed: '#E5E5EA',
-  backdropSoft: '#F2F1F6',
-  errorBg: '#FEE2E2',
-  errorText: '#DC2626',
+  bg: colors.background,
+  card: colors.card,
+  textPrimary: colors.ink,
+  textSecondary: colors.muted,
+  separator: colors.line,
+  accentBlue: colors.accent,
+  accentBlueLight: colors.accentSoft,
+  border: '#DCE3D4',
+  pressed: colors.accentSoft,
+  backdropSoft: colors.background,
+  errorBg: colors.blushSoft,
+  errorText: colors.danger,
 };
 
 // -------------------------------------------------------------------
@@ -68,7 +69,7 @@ export function ContinuousSurface({
             d={path}
             fill={backgroundColor}
             stroke={borderColor}
-            strokeWidth={StyleSheet.hairlineWidth}
+            strokeWidth={1}
           />
         </Svg>
       ) : null}
