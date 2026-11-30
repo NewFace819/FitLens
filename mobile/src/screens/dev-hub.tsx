@@ -1,5 +1,5 @@
 /** Home route replaces the temporary dev hub without changing App.tsx or shared routes. */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppNavigation } from '../navigation';
 import {
   getActivities,
-  saveActivity,
+  saveActivityDurable,
   type Activity,
 } from '../modules/activity/activity';
 import { ActivityScreen as ActivityForm } from '../modules/activity/ActivityForm';
@@ -58,6 +58,8 @@ function inProgressCard(active: ActiveTraining) {
 export default function HomeScreen() {
   useStore();
   const nav = useAppNavigation();
+  const activitySaveLock = useRef(false);
+  const [activitySaving, setActivitySaving] = useState(false);
   const [date, setDate] = useState(toDateKey(new Date())),
     [overlay, setOverlay] = useState<'activity' | 'steps' | 'camera' | null>(null),
     [logDate, setLogDate] = useState(date),
@@ -108,13 +110,24 @@ export default function HomeScreen() {
     })),
   ];
   async function save(value: Activity) {
-    if (!saveActivity(value)) {
-      Alert.alert('Could not save', 'Check activity details and try again.');
+    if (activitySaveLock.current) return false;
+    activitySaveLock.current = true;
+    setActivitySaving(true);
+    try {
+      await saveActivityDurable(value);
+      noteActivityMood(value.date);
+      setOverlay(null);
+      return true;
+    } catch {
+      Alert.alert(
+        'Could not save',
+        'Couldn’t save this activity on your device. Your entries are still here. Please try again.',
+      );
       return false;
+    } finally {
+      activitySaveLock.current = false;
+      setActivitySaving(false);
     }
-    noteActivityMood(value.date);
-    setOverlay(null);
-    return true;
   }
   return (
     <SafeAreaView
@@ -299,7 +312,9 @@ export default function HomeScreen() {
       <Modal
         visible={overlay !== null}
         animationType="slide"
-        onRequestClose={() => setOverlay(null)}
+        onRequestClose={() => {
+          if (!activitySaveLock.current) setOverlay(null);
+        }}
       >
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }}>
           <View
@@ -313,7 +328,14 @@ export default function HomeScreen() {
             }}
           />
           <View style={{ alignItems: 'flex-end', paddingHorizontal: 12 }}>
-            <Button quiet label="Close ×" onPress={() => setOverlay(null)} />
+            <Button
+              quiet
+              label="Close ×"
+              disabled={activitySaving}
+              onPress={() => {
+                if (!activitySaveLock.current) setOverlay(null);
+              }}
+            />
           </View>
           <KeyboardAvoidingView
             style={{ flex: 1 }}

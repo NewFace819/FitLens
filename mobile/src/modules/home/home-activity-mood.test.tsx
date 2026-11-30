@@ -11,7 +11,16 @@ jest.mock('../../navigation', () => ({
   useAppNavigation: () => ({ navigate: jest.fn() }),
 }));
 beforeEach(async () => {
-  await hydrate(null);
+  const disk = new Map<string, string>();
+  await hydrate({
+    loadAll: async () => [...disk],
+    save: async (key, value) => {
+      disk.set(key, value);
+    },
+    remove: async keys => {
+      keys.forEach(key => disk.delete(key));
+    },
+  });
   ensureSeeded();
 });
 
