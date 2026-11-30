@@ -89,7 +89,7 @@ interface ProfileScreenProps {
 // -------------------------------------------------------------------
 export function UpAndDownChevron({
   size = 12,
-  color = '#8E8E93',
+  color = SETTINGS_COLORS.textSecondary,
   style,
 }: {
   size?: number;
@@ -123,7 +123,7 @@ export function UpAndDownChevron({
 // -------------------------------------------------------------------
 export function VectorClose({
   size = 16,
-  color = '#3C3C43',
+  color = SETTINGS_COLORS.textPrimary,
   strokeWidth = 1.9,
   pathOverride,
   style,
@@ -153,7 +153,7 @@ export function VectorClose({
 // -------------------------------------------------------------------
 export function VectorCheckmark({
   size = 16,
-  color = '#007AFF',
+  color = SETTINGS_COLORS.accentBlue,
   strokeWidth = 1.9,
   pathOverride,
   style,
@@ -246,8 +246,8 @@ export function AccountAvatar({ name, size = 52 }: AccountAvatarProps) {
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id="fl-avatar-grad" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor="#6C87EC" stopOpacity={1} />
-            <Stop offset="100%" stopColor="#4862D0" stopOpacity={1} />
+            <Stop offset="0%" stopColor="#4B7A62" stopOpacity={1} />
+            <Stop offset="100%" stopColor="#365B48" stopOpacity={1} />
           </LinearGradient>
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={size / 2} fill="url(#fl-avatar-grad)" />
@@ -1363,8 +1363,8 @@ function EditorActionFace({
           cx={21}
           cy={21}
           r={20.55}
-          fill={isSave ? SETTINGS_COLORS.accentBlue : '#F1F1F6'}
-          stroke={isSave ? '#4258BB' : '#BFC0C9'}
+          fill={isSave ? SETTINGS_COLORS.accentBlue : SETTINGS_COLORS.accentBlueLight}
+          stroke={isSave ? '#2B493A' : SETTINGS_COLORS.separator}
           strokeWidth={0.65}
         />
         <Circle cx={21} cy={21} r={19.85} fill="none" stroke={`url(#${rimId})`} strokeWidth={0.75} />
@@ -1381,7 +1381,7 @@ function EditorActionFace({
       ) : (
         <VectorClose
           size={20}
-          color="#626571"
+          color={SETTINGS_COLORS.textPrimary}
           strokeWidth={1.45}
           pathOverride="M 3.2 3.2 L 12.8 12.8 M 12.8 3.2 L 3.2 12.8"
         />
@@ -1886,7 +1886,7 @@ const styles = StyleSheet.create({
   chevron: {
     fontSize: 20,
     fontWeight: '400',
-    color: '#C7C7CC',
+    color: SETTINGS_COLORS.textSecondary,
     lineHeight: 22,
     marginLeft: 8,
   },
@@ -1947,14 +1947,14 @@ const styles = StyleSheet.create({
   rowDetail: {
     fontSize: 16,
     fontWeight: '400',
-    color: '#6E6E73',
+    color: SETTINGS_COLORS.textSecondary,
     letterSpacing: 0,
     marginRight: 4,
   },
   rowDetailStacked: {
     fontSize: 14,
     fontWeight: '400',
-    color: '#6E6E73',
+    color: SETTINGS_COLORS.textSecondary,
     letterSpacing: 0,
     marginTop: 2,
   },
@@ -2031,10 +2031,10 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#4F68D5',
+    backgroundColor: SETTINGS_COLORS.accentBlue,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#142566',
+    shadowColor: SETTINGS_COLORS.textPrimary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.18,
     shadowRadius: 3.0,
@@ -2120,11 +2120,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 14,
     paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: SETTINGS_COLORS.card,
     minHeight: 56,
   },
   selectableRowActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: SETTINGS_COLORS.card,
   },
   selectableRowText: {
     flex: 1,
@@ -2149,7 +2149,7 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#C7C7CC',
+    borderColor: SETTINGS_COLORS.separator,
     alignItems: 'center',
     justifyContent: 'center',
   },
