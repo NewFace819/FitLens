@@ -7,13 +7,13 @@ import { colors } from './theme';
 // Settings Design System Palette aligned with FitLens warm organic theme tokens.
 export const SETTINGS_COLORS = {
   bg: colors.background,
-  card: colors.surface,
+  card: colors.card,
   textPrimary: colors.ink,
   textSecondary: colors.muted,
   separator: colors.line,
   accentBlue: colors.accent,
   accentBlueLight: colors.accentSoft,
-  border: '#DFE3D6',
+  border: '#DCE3D4',
   pressed: colors.accentSoft,
   backdropSoft: colors.background,
   errorBg: colors.blushSoft,
@@ -69,7 +69,7 @@ export function ContinuousSurface({
             d={path}
             fill={backgroundColor}
             stroke={borderColor}
-            strokeWidth={StyleSheet.hairlineWidth}
+            strokeWidth={1}
           />
         </Svg>
       ) : null}

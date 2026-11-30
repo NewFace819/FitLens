@@ -583,10 +583,18 @@ export default function ProfileScreen({
         contentContainerStyle={[styles.scrollContent, isCompact && styles.scrollCompact]}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Large Navigation Title */}
-        <Text style={[styles.screenTitle, isCompact && styles.screenTitleCompact]} accessibilityRole="header">
-          Settings
-        </Text>
+        {/* FitLens Eyebrow + Bold Title */}
+        <View style={styles.screenHeader}>
+          <Text style={styles.screenEyebrow}>FITLENS / SETTINGS</Text>
+          <View style={styles.screenTitleRow}>
+            <Text style={[styles.screenTitle, isCompact && styles.screenTitleCompact]} accessibilityRole="header">
+              Settings
+            </Text>
+            <Text style={[styles.screenTitle, styles.screenTitleDot, isCompact && styles.screenTitleCompact]} aria-hidden={true}>
+              .
+            </Text>
+          </View>
+        </View>
 
         {/* FitLens Account Card with Continuous Corners */}
         <Pressable
@@ -595,7 +603,7 @@ export default function ProfileScreen({
           onPress={openNameEditor}
           style={({ pressed }) => [styles.accountCardWrap, pressed && styles.cardPressed]}
         >
-          <ContinuousSurface radius={18} style={styles.accountCardInner}>
+          <ContinuousSurface radius={22} style={styles.accountCardInner}>
             <AccountAvatar name={profile.name} size={52} />
             <View style={styles.accountTextContainer}>
               <Text style={styles.accountName} numberOfLines={1}>
@@ -612,7 +620,7 @@ export default function ProfileScreen({
         {/* Group 1: TRAINING */}
         <View style={styles.groupSection}>
           <Text style={styles.groupHeader}>TRAINING</Text>
-          <ContinuousSurface radius={18}>
+          <ContinuousSurface radius={22}>
             <SettingsRow
               kind="plan"
               label="Training Plan"
@@ -633,7 +641,7 @@ export default function ProfileScreen({
         {/* Group 2: CONNECTIONS */}
         <View style={styles.groupSection}>
           <Text style={styles.groupHeader}>CONNECTIONS</Text>
-          <ContinuousSurface radius={18}>
+          <ContinuousSurface radius={22}>
             <SettingsRow
               kind="health"
               label="Health Connect"
@@ -655,7 +663,7 @@ export default function ProfileScreen({
         {/* Group 3: INFORMATION */}
         <View style={styles.groupSection}>
           <Text style={styles.groupHeader}>INFORMATION</Text>
-          <ContinuousSurface radius={18}>
+          <ContinuousSurface radius={22}>
             <SettingsRow
               kind="privacy"
               label="Privacy & Data"
@@ -1822,19 +1830,33 @@ const styles = StyleSheet.create({
   scrollCompact: {
     paddingBottom: 36,
   },
-  screenTitle: {
-    fontSize: 34,
-    fontWeight: '700',
-    color: SETTINGS_COLORS.textPrimary,
-    letterSpacing: 0,
-    paddingHorizontal: 16,
+  screenHeader: {
+    paddingHorizontal: 20,
     paddingTop: 14,
     marginBottom: 16,
   },
+  screenEyebrow: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 2,
+    color: SETTINGS_COLORS.textSecondary,
+    marginBottom: 4,
+  },
+  screenTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  screenTitle: {
+    fontSize: 34,
+    fontWeight: '900',
+    color: SETTINGS_COLORS.textPrimary,
+    letterSpacing: -0.3,
+  },
+  screenTitleDot: {
+    color: SETTINGS_COLORS.accentBlue,
+  },
   screenTitleCompact: {
     fontSize: 28,
-    paddingTop: 10,
-    marginBottom: 12,
   },
   backButton: {
     width: 44,
@@ -1846,14 +1868,14 @@ const styles = StyleSheet.create({
     marginLeft: -4,
   },
   accountCardWrap: {
-    marginHorizontal: 16,
-    marginBottom: 20,
-    borderRadius: 18,
+    marginHorizontal: 20,
+    marginBottom: 22,
+    borderRadius: 22,
   },
   accountCardInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
+    padding: 18,
   },
   accountAvatarWrap: {
     alignItems: 'center',
@@ -1862,7 +1884,7 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     color: '#FFFFFF',
-    fontWeight: '600',
+    fontWeight: '800',
     textAlign: 'center',
   },
   accountTextContainer: {
@@ -1872,57 +1894,57 @@ const styles = StyleSheet.create({
   },
   accountName: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '900',
     color: SETTINGS_COLORS.textPrimary,
     letterSpacing: 0,
   },
   accountSubtitle: {
-    fontSize: 15,
-    fontWeight: '400',
+    fontSize: 13,
+    fontWeight: '700',
     color: SETTINGS_COLORS.textSecondary,
     letterSpacing: 0,
     marginTop: 2,
   },
   chevron: {
     fontSize: 20,
-    fontWeight: '400',
+    fontWeight: '700',
     color: SETTINGS_COLORS.textSecondary,
     lineHeight: 22,
     marginLeft: 8,
   },
   groupSection: {
     marginBottom: 20,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
   },
   groupHeader: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '900',
     color: SETTINGS_COLORS.textSecondary,
-    letterSpacing: 0.4,
-    paddingHorizontal: 16,
-    marginBottom: 6,
+    letterSpacing: 1.5,
+    paddingHorizontal: 6,
+    marginBottom: 8,
   },
   rowWrapper: {
     position: 'relative',
     overflow: 'hidden',
   },
   rowFirst: {
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
   },
   rowLast: {
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
+    borderBottomLeftRadius: 22,
+    borderBottomRightRadius: 22,
   },
   rowSingle: {
-    borderRadius: 18,
+    borderRadius: 22,
   },
   rowPressable: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 13,
     paddingHorizontal: 16,
-    minHeight: 48,
+    minHeight: 54,
   },
   rowTextColumn: {
     flex: 1,
@@ -1939,21 +1961,21 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     flex: 1,
-    fontSize: 17,
-    fontWeight: '400',
+    fontSize: 16,
+    fontWeight: '700',
     color: SETTINGS_COLORS.textPrimary,
     letterSpacing: 0,
   },
   rowDetail: {
-    fontSize: 16,
-    fontWeight: '400',
+    fontSize: 14,
+    fontWeight: '700',
     color: SETTINGS_COLORS.textSecondary,
     letterSpacing: 0,
     marginRight: 4,
   },
   rowDetailStacked: {
-    fontSize: 14,
-    fontWeight: '400',
+    fontSize: 13,
+    fontWeight: '700',
     color: SETTINGS_COLORS.textSecondary,
     letterSpacing: 0,
     marginTop: 2,
@@ -2132,7 +2154,7 @@ const styles = StyleSheet.create({
   },
   selectableRowTitle: {
     fontSize: 16,
-    fontWeight: '400',
+    fontWeight: '700',
     color: SETTINGS_COLORS.textPrimary,
   },
   selectableRowTitleActive: {
