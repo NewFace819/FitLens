@@ -23,7 +23,7 @@ import ProfileScreen from './src/screens/profile';
 import RecapScreen from './src/screens/recap';
 import WorkoutScreen from './src/screens/workout';
 import CheckInScreen from './src/screens/check-in';
-import DevHub from './src/screens/dev-hub';
+import HomeScreen from './src/screens/home';
 import RemindersScreen from './src/screens/reminders';
 import RhythmScreen from './src/screens/rhythm';
 import { PlanRoute, WorkoutDetailRoute, WorkoutsRoute } from './src/screens/workouts-routes';
@@ -69,7 +69,7 @@ export default function App() {
               screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
             >
               <Stack.Screen name="Welcome" component={IntroductionFlow} />
-              <Stack.Screen name="Home" component={DevHub} />
+              <Stack.Screen name="Home" component={HomeScreen} />
               <Stack.Screen name="Rhythm" component={RhythmScreen} />
               <Stack.Screen name="Reminders" component={RemindersScreen} />
               <Stack.Screen name="CheckIn" component={CheckInScreen} />

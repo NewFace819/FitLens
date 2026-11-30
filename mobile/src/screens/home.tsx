@@ -301,13 +301,6 @@ export default function HomeScreen() {
             />
           </View>
         </View>
-        {__DEV__ && (
-          <Button
-            quiet
-            label="Welcome introduction"
-            onPress={() => nav.navigate('Welcome')}
-          />
-        )}
       </ScrollView>
       <Modal
         visible={overlay !== null}

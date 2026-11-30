@@ -1,4 +1,6 @@
 // Sample fixtures copied from prototype/steps-sun-data.js.
+export const SAMPLE_STEPS_DAY = 23;
+
 export const days = {
   19: {
     name: 'Monday',

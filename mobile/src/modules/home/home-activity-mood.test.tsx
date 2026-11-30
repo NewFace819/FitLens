@@ -1,6 +1,6 @@
 import React from 'react';
 import Renderer from 'react-test-renderer';
-import Home from '../../screens/dev-hub';
+import Home from '../../screens/home';
 import { hydrate } from '../../shared/storage';
 import { ensureSeeded } from '../../shared/seed';
 import { toDateKey } from '../../shared/dates';

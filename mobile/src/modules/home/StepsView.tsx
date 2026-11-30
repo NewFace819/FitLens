@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { days } from './stepsData';
+import { days, SAMPLE_STEPS_DAY } from './stepsData';
 
 export function StepsScreen() {
-  const [selected, setSelected] = useState<keyof typeof days>(23);
+  const [selected, setSelected] = useState<keyof typeof days>(SAMPLE_STEPS_DAY);
   const [info, setInfo] = useState(false);
   const day = days[selected];
   const baseline = day.history.reduce((a, b) => a + b, 0) / 4;
@@ -22,9 +22,10 @@ export function StepsScreen() {
         </Pressable>
       </View>
       <View style={s.hero}>
+        <Text style={s.sampleLabel}>Sample data</Text>
         <View style={s.row}>
           <Text style={s.caption}>
-            {selected === 23 ? 'TODAY’S' : day.name.toUpperCase() + '’S'} STEPS
+            {day.name.toUpperCase()} STEPS
           </Text>
           <Text style={s.body}>
             {Math.round(Math.abs(difference / baseline) * 100)}%{' '}
@@ -49,9 +50,8 @@ export function StepsScreen() {
       </View>
       {info && (
         <Text style={s.body}>
-          In this preview, your typical is the average step count by 19:00
-          across four recent matching weekdays. This is a comparison, not a
-          daily target. All values are sample data.
+          The baseline averages the step counts by 19:00 for four matching
+          weekdays in the sample data.
         </Text>
       )}
       <View style={s.row}>
@@ -103,7 +103,6 @@ export function StepsScreen() {
           </View>
         </View>
       ))}
-      <Text style={s.body}>Your reference is your own recent {day.name}s.</Text>
     </View>
   );
 }
@@ -116,6 +115,7 @@ const s = StyleSheet.create({
     gap: 6,
   },
   hero: { padding: 20, borderRadius: 28, backgroundColor: '#e4ecd9', gap: 20 },
+  sampleLabel: { fontSize: 13, fontWeight: '700', color: '#344d3d' },
   caption: { fontSize: 10, color: '#71806f', letterSpacing: 1 },
   body: { fontSize: 12, lineHeight: 19, color: '#68795f' },
   sun: {
