@@ -1,6 +1,6 @@
 # FitLens — Project State
 
-> Cập nhật phần Hải: 2026-11-30 (H3/#20). Cập nhật phần Đỗ Huy: 2026-11-28 (camera trên branch `feature/camera-squat-native`, chưa merge). File sống: sửa mỗi khi một module đổi trạng thái. Nếu mâu thuẫn với code, tin code rồi sửa file này.
+> Cập nhật phần Hải: 2026-11-30 (H3/#20, #40, #21 qua PR #82). Cập nhật phần Đỗ Huy: 2026-11-28 (camera trên branch `feature/camera-squat-native`, chưa merge). File sống: sửa mỗi khi một module đổi trạng thái. Nếu mâu thuẫn với code, tin code rồi sửa file này.
 
 ## 1. Mốc (milestones)
 
@@ -17,7 +17,7 @@
 | Prototype UI (HTML/CSS/JS) | `prototype/` | Có, đã đồng bộ bản mới (PR #5, 14/11) | Đã có `plan.html`, `profile.html`, `streak.html`, `yearly-recap.html`. DO1 đã gỡ 12 file và liên kết trên branch camera; chờ PR merge (#35) |
 | PoC sinh lịch tập bằng Gemini | `poc/plan_generator/` | Có | Chạy được từ CLI, chưa là API |
 | Backend FastAPI | `backend/` | Chưa có code | Chỉ có README |
-| Mobile React Native (Android) | `mobile/` | RN 0.88.1 + TypeScript, chỉ Android | Xem mục 3. `tsc` và `jest` chạy qua (5 suite, 23 test, 19/11). CI build APK release mỗi lần push lên `main`; đã chạy thử trên điện thoại thật (30/11, #20) |
+| Mobile React Native (Android) | `mobile/` | RN 0.88.1 + TypeScript, chỉ Android | Xem mục 3. `tsc` và `jest` chạy qua (49 suite, 465 test, 30/11). CI build APK release mỗi lần push lên `main`; đã chạy thử trên điện thoại thật (30/11, #20) |
 | Pose estimation (MediaPipe) | `poc/rep_counter/`, `mobile/src/modules/camera/rep-counter.ts` | PoC Python + bộ đếm TypeScript | PoC đếm squat từ video bằng MediaPipe Pose (đúng 9/9 trên video quay đủ người, xem README của PoC). Bộ đếm và công thức góc gối đã port sang TS thuần, có test khớp PoC. **Branch camera:** CameraX + MediaPipe native đã nhận frame trên emulator, dùng lại bộ đếm PR #15; ARM64 APK build được. Chưa kiểm chứng điện thoại thật (#37) |
 | Database (Supabase) | — | Chưa có | Chỉ là thiết kế |
 
@@ -28,7 +28,7 @@
 | Shared (storage, dates, ids, routes, seed) | chung | Có | — |
 | Rhythm, Reminders, Check-in | Tu | Có (PR #4). Thông báo thật (`react-native-notify-kit`) | `feature/tu-week1` |
 | Welcome (màn chào, routing lần đầu) | Thông | Có (PR #6) | — |
-| Workouts, Plan (lịch tuần) | Hải | Có (từ `feature/mobile-workout-plan`): chạy trên model của `../prototype` qua cache chung | — |
+| Workouts, Plan (lịch tuần) | Hải | Có: chạy trên model của `../prototype` qua cache chung. PR #82 (30/11): Plan đọc `getNextWeekAdjustment()` (lý do + vùng đau tuần đó), tuần trống có gợi ý Build my week. APK release không còn dữ liệu mẫu (#40). Chờ kiểm tra trên điện thoại để đóng #21, #40 | — |
 | Route + màn tạm cho Onboarding, Profile, Insights, Workout, Recap, History, Camera | chủ từng màn | Có: `src/screens/<tên>.tsx` là placeholder, chủ màn thay file của mình | — |
 | History, Recap, buổi tập đang diễn ra | Đức Huy | Có (PR #8, 24/11): màn tập lưu bền, resume, set tính giờ, Check-in → Recap → History. Sprint MVP: #18 sửa lỗi, #47 nối camera, #48 History/Recap mới, #49 icon + splash (đang review, 28/11) | `codex/training-regression-fixes`, `feature/npdwuy-camera-sets`, `feature/npdwuy-history-recap`, `feature/npdwuy-app-icon` |
 | Home, Mascot, Activity, Camera | Đỗ Huy | Home/Activity/Mascot đã có (PR #10); Camera trên main vẫn chỉ UI | `feature/camera-squat-native`: native CameraX + MediaPipe, DO1 cleanup; đã đồng bộ main 3d9da8d. PR #61 sửa Home đang review |
@@ -54,9 +54,9 @@ Nhãn: **Có lưu** = ghi localStorage/sessionStorage và đọc lại; **Mẫu*
 
 ## 5. Khoảng trống so với định hướng (F1–F7)
 
-1. Vòng tự điều chỉnh: RPE sau buổi → tăng/giảm độ khó tuần sau **chưa nối hoàn chỉnh** (mobile đã có logic điều chỉnh tải trong `checkin/`, chưa nối với Plan).
+1. Vòng tự điều chỉnh: RPE sau buổi → tăng/giảm độ khó tuần sau **đã nối** (PR #82, 30/11): check-in → `getNextWeekAdjustment()` → Build my week. Còn kiểm tra trên điện thoại (#21).
 2. Camera: DO2 đã chọn native CameraX + MediaPipe; DO3 chạy preview/inference trên emulator ở branch camera. Cần test độ chính xác trên điện thoại và video demo trước khi chốt go/no-go tối 2/12 (#37).
-3. LLM: mới có PoC sinh lịch; chưa có Safety Router phía backend.
+3. LLM: mới có PoC sinh lịch (CLI); chưa có backend, chưa có Safety Router. Sprint MVP (#46) không có issue nào cho backend Gemini: lịch tuần trong app do `generateDraft` chạy trên máy.
 4. Avatar: mới có biểu cảm, chưa "mạnh lên" theo luyện tập.
 5. Chưa có backend, DB, đồng bộ, đăng nhập (JWT).
 6. Thông báo nhắc lịch chưa gửi thật.
