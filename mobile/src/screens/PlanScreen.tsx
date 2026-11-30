@@ -1,7 +1,9 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { AppStore, Draft, Equipment, ExerciseInfo, GOALS, Goal, HOME_EQUIPMENT, REGIONS, Region, Session } from '../modules/workouts/types';
+import { AppStore, Draft, ExerciseInfo, GOALS, Goal, REGIONS, Region, Session } from '../modules/workouts/types';
+import { DEFAULT_PROFILE, DURATION_OPTIONS, EQUIPMENT_OPTIONS, EXPERIENCE_OPTIONS, SESSIONS_PER_WEEK_OPTIONS, type ProfilePreferencesPatch } from '../modules/profile/profile';
+import { EQUIPMENT, EXPERIENCES, isOneOf, type Equipment, type Experience } from '../shared/constants';
 import { SAFETY_NOTICE } from '../shared/safety';
 import { Button, Chip, ConfirmDialog, Heading, Sheet } from '../ui/parts';
 import ExerciseGuideButton from '../ui/exercise-guide';
@@ -43,8 +45,8 @@ type PlanProps = {
   today?: string;
   /** Opens the workout screen for a planned session (route 'Workout', param `session`). Hidden when absent. */
   onStart?: (sessionId: string) => void;
-  /** The saved profile (Thông's getProfile). "Build my week" starts from it; changes there are for this week only. */
   getProfile?: () => SavedProfile;
+  savePreferences?: (patch: ProfilePreferencesPatch) => Promise<boolean>;
   /** How a week changes after the check-ins of the week before (Tu's getNextWeekAdjustment). */
   getAdjustment?: (weekStart: string) => WeekAdjustment;
   /** Pain / avoided regions used to warn when picking a single exercise. */
@@ -52,7 +54,15 @@ type PlanProps = {
 };
 
 /** The profile fields Plan reads. Loosely typed: values are checked here and again in the draft model. */
-type SavedProfile = { goal?: string; daysPerWeek?: number; minutes?: number; equipment?: readonly string[]; avoidRegions?: readonly string[] };
+type SavedProfile = {
+  goal?: string;
+  experience?: string;
+  daysPerWeek?: number;
+  minutes?: number;
+  equipment?: readonly string[];
+  avoidRegions?: readonly string[];
+  trainingPlanConfigured?: true;
+};
 
 /** The parts of Tu's NextWeekAdjustment Plan reads. */
 export type WeekAdjustment = {
@@ -82,7 +92,7 @@ export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): 
   return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
 }
 
-export default function PlanScreen({ store, today, onStart, getProfile, getAdjustment, exerciseCautionRegions }: PlanProps) {
+export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
@@ -101,6 +111,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, getAdjus
   const [editError, setEditError] = useState('');
   const [build, setBuild] = useState(false);
   const [goal, setGoal] = useState<Goal>('habit');
+  const [experience, setExperience] = useState<Experience>(DEFAULT_PROFILE.experience);
+  const [experienceOpen, setExperienceOpen] = useState(false);
   const [days, setDays] = useState<2 | 3 | 4 | 5>(3);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [avoid, setAvoid] = useState<Region[]>([]);
@@ -110,6 +122,10 @@ export default function PlanScreen({ store, today, onStart, getProfile, getAdjus
   const [painAvoid, setPainAvoid] = useState<Region[]>([]);
   const [adjustMessage, setAdjustMessage] = useState<string | undefined>();
   const [minutes, setMinutes] = useState(30);
+  const [savedMinutes, setSavedMinutes] = useState<number>(DEFAULT_PROFILE.minutes);
+  const [applyError, setApplyError] = useState('');
+  const [isApplying, setIsApplying] = useState(false);
+  const applying = useRef(false);
   // undefined = still answering questions, null = no safe plan, Draft = preview
   const [draft, setDraft] = useState<Draft | null | undefined>(undefined);
 
@@ -223,18 +239,39 @@ export default function PlanScreen({ store, today, onStart, getProfile, getAdjus
 
   const startFromProfile = () => {
     const p = getProfile?.() ?? {};
-    setGoal(GOALS.includes(p.goal as Goal) ? (p.goal as Goal) : 'habit');
+    const savedGoal = GOALS.includes(p.goal as Goal) ? (p.goal as Goal) : DEFAULT_PROFILE.goal;
     const d = Number(p.daysPerWeek);
-    setDays((d >= 2 && d <= 5 ? d : d > 5 ? 5 : d === 1 ? 2 : 3) as 2 | 3 | 4 | 5);
-    setEquipment(Array.isArray(p.equipment) ? (p.equipment as Equipment[]) : []);
+    const savedDays = (Number.isInteger(d) && d >= 2 && d <= 5 ? d : d > 5 ? 5 : d === 1 ? 2 : 3) as 2 | 3 | 4 | 5;
+    const savedEquipment = (Array.isArray(p.equipment) ? p.equipment : [])
+      .filter((value): value is Equipment => isOneOf(EQUIPMENT, value));
     const asRegions = (list: unknown) =>
       (Array.isArray(list) ? list : []).filter((r): r is Region => REGIONS.includes(r as Region));
-    const pain = asRegions(getAdjustment?.(week).avoidRegions).filter(r => !asRegions(p.avoidRegions).includes(r));
-    const locked = [...asRegions(p.avoidRegions), ...pain];
+    const savedAvoid = asRegions(p.avoidRegions);
+    const adjustment = getAdjustment?.(week);
+    const pain = asRegions(adjustment?.avoidRegions).filter(r => !savedAvoid.includes(r));
+    const locked = [...savedAvoid, ...pain];
     setPainAvoid(pain);
+    setAdjustMessage(adjustment?.message);
+    const duration = typeof p.minutes === 'number' && Number.isFinite(p.minutes) && p.minutes > 0
+      ? p.minutes
+      : DEFAULT_PROFILE.minutes;
+    setGoal(savedGoal);
+    setExperience(isOneOf(EXPERIENCES, p.experience) ? p.experience : DEFAULT_PROFILE.experience);
+    setExperienceOpen(false);
+    setDays(savedDays);
+    setEquipment(savedEquipment);
     setLockedAvoid(locked);
     setAvoid(locked);
-    setMinutes(typeof p.minutes === 'number' && p.minutes > 0 ? p.minutes : 30);
+    setMinutes(duration);
+    setSavedMinutes(duration);
+    setApplyError('');
+    setDraft(p.trainingPlanConfigured === true
+      ? store.generateDraft(
+        { goal: savedGoal, daysPerWeek: savedDays, minutes: duration, equipment: savedEquipment, avoidRegions: locked },
+        week,
+        adjustment?.loadAdjust ?? 0,
+      )
+      : undefined);
   };
   const toggleAvoid = (r: Region) => {
     if (!lockedAvoid.includes(r)) {
@@ -252,20 +289,40 @@ export default function PlanScreen({ store, today, onStart, getProfile, getAdjus
       ),
     );
   };
-  const apply = () => {
-    if (!draft) {
+  const apply = async () => {
+    if (!draft || applying.current) {
       return;
     }
-    const r = store.applyDraft(draft);
-    setBuild(false);
-    setMessage(
-      !r.ok
-        ? 'Couldn’t apply this plan.'
-        : r.added
-          ? `Added ${r.added} ${r.added === 1 ? 'session' : 'sessions'} to your week.`
-          : 'Those sessions are already in your plan.',
-    );
-    bump();
+    applying.current = true;
+    setIsApplying(true);
+    setApplyError('');
+    try {
+      const result = store.applyDraft(draft);
+      if (!result.ok) {
+        setApplyError('Couldn’t apply this plan. Please try again.');
+        return;
+      }
+      bump();
+      if (savePreferences && !(await savePreferences({
+        goal,
+        experience,
+        daysPerWeek: days,
+        minutes,
+        equipment,
+        avoidRegions: avoid.filter(region => !painAvoid.includes(region)),
+        trainingPlanConfigured: true,
+      }))) {
+        setApplyError('Your plan was applied, but your preferences couldn’t be saved. Please try again.');
+        return;
+      }
+      setBuild(false);
+      setMessage(result.added
+        ? `Added ${result.added} ${result.added === 1 ? 'session' : 'sessions'} to your week.`
+        : 'Those sessions are already in your plan.');
+    } finally {
+      applying.current = false;
+      setIsApplying(false);
+    }
   };
 
   const workouts = store.listWorkouts();
@@ -306,7 +363,6 @@ export default function PlanScreen({ store, today, onStart, getProfile, getAdjus
             label="Build my week"
             onPress={() => {
               startFromProfile();
-              setDraft(undefined);
               setBuild(true);
             }}
             testID="build-week"
@@ -609,7 +665,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, getAdjus
         </ScrollView>
       </Sheet>
 
-      <Sheet visible={build} title="Build my week" onClose={() => setBuild(false)}>
+      <Sheet visible={build} title="Build my week" onClose={() => { if (!applying.current) setBuild(false); }}>
         <ScrollView>
           {draft === undefined ? (
             <View style={styles.stack}>
@@ -619,15 +675,51 @@ export default function PlanScreen({ store, today, onStart, getProfile, getAdjus
                   <Chip key={g} testID={`goal-${g}`} label={LABEL[g]} selected={goal === g} onPress={() => setGoal(g)} />
                 ))}
               </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: experienceOpen }}
+                accessibilityLabel={`Experience level, ${EXPERIENCE_OPTIONS.find(option => option.value === experience)?.title}`}
+                onPress={() => setExperienceOpen(open => !open)}
+                style={styles.experienceRow}
+                testID="experience-picker"
+              >
+                <Text style={styles.group}>Experience level</Text>
+                <Text style={styles.group}>{EXPERIENCE_OPTIONS.find(option => option.value === experience)?.title} ›</Text>
+              </Pressable>
+              {experienceOpen && (
+                <View style={styles.chips}>
+                  {EXPERIENCE_OPTIONS.map(option => (
+                    <Chip
+                      key={option.value}
+                      label={option.title}
+                      selected={experience === option.value}
+                      onPress={() => { setExperience(option.value); setExperienceOpen(false); }}
+                      testID={`experience-${option.value}`}
+                    />
+                  ))}
+                </View>
+              )}
               <Text style={styles.group}>Days per week</Text>
               <View style={styles.chips}>
-                {([2, 3, 4, 5] as const).map(n => (
+                {SESSIONS_PER_WEEK_OPTIONS.map(n => (
                   <Chip key={n} testID={`days-${n}`} label={String(n)} selected={days === n} onPress={() => setDays(n)} />
+                ))}
+              </View>
+              <Text style={styles.group}>Minutes per workout</Text>
+              <View style={styles.chips}>
+                {[...new Set([...DURATION_OPTIONS, savedMinutes])].sort((a, b) => a - b).map(duration => (
+                  <Chip
+                    key={duration}
+                    label={`${duration} min`}
+                    selected={minutes === duration}
+                    onPress={() => setMinutes(duration)}
+                    testID={`duration-${duration}`}
+                  />
                 ))}
               </View>
               <Text style={styles.group}>Equipment you have</Text>
               <View style={styles.chips}>
-                {HOME_EQUIPMENT.map(e => (
+                {EQUIPMENT_OPTIONS.map(({ value: e }) => (
                   <Chip
                     key={e}
                     testID={`equip-${e}`}
@@ -686,8 +778,15 @@ export default function PlanScreen({ store, today, onStart, getProfile, getAdjus
                   </View>
                 ))
               )}
-              {draft !== null && <Button label="Use this plan" onPress={apply} testID="apply-draft" />}
-              <Button kind="secondary" label="Change answers" onPress={() => setDraft(undefined)} />
+              {applyError ? <Text accessibilityRole="alert" style={styles.error}>{applyError}</Text> : null}
+              {draft !== null && <Button label="Use this plan" onPress={apply} disabled={isApplying} testID="apply-draft" />}
+              <Button
+                kind="secondary"
+                label="Change answers"
+                onPress={() => { setApplyError(''); setDraft(undefined); }}
+                disabled={isApplying}
+                testID="change-draft-answers"
+              />
             </View>
           )}
         </ScrollView>
@@ -765,6 +864,7 @@ const styles = StyleSheet.create({
   stack: { gap: 10 },
   error: { fontSize: 13, fontWeight: '700', color: colors.danger },
   group: { fontSize: 13, fontWeight: '800', color: colors.ink },
+  experienceRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tabs: { marginBottom: 10 },
   input: {
