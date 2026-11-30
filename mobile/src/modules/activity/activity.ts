@@ -4,8 +4,13 @@ import {
   isOneOf,
   type ActivityType,
 } from '../../shared/constants';
-import { addDays, isDateKey, toDateKey, type DateKey } from '../../shared/dates';
-import { KEYS, read, write } from '../../shared/storage';
+import {
+  addDays,
+  isDateKey,
+  toDateKey,
+  type DateKey,
+} from '../../shared/dates';
+import { KEYS, read, write, updateDurable } from '../../shared/storage';
 export const activityTypes: Record<ActivityType, string> = {
   walk: 'Walking',
   run: 'Running',
@@ -119,6 +124,15 @@ export function saveActivity(value: Activity): Activity | null {
     );
     return null;
   }
+}
+/** UI save acknowledgement: only publish/close after device storage succeeds. */
+export async function saveActivityDurable(value: Activity): Promise<Activity> {
+  const clean = validateActivity(value);
+  await updateDurable(KEYS.activities, data => [
+    clean,
+    ...parse(data).filter(entry => entry.id !== clean.id),
+  ]);
+  return clean;
 }
 export function removeActivity(id: string): boolean {
   return write(

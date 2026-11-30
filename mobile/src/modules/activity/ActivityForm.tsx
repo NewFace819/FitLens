@@ -30,13 +30,14 @@ export function ActivityScreen({
     [effort, setEffort] = useState<Entry['effort']>(null),
     [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const entryId = useRef<string | null>(null);
   async function submit() {
     if (lock.current || !enabled) return;
     lock.current = true;
     setBusy(true);
     try {
       const e = validateActivity({
-        id: newId('ac'),
+        id: entryId.current ?? (entryId.current = newId('ac')),
         type,
         name,
         date: day,
