@@ -1,6 +1,6 @@
 # FitLens — Project State
 
-> Cập nhật phần Đỗ Huy: 2026-11-28 (camera trên branch `feature/camera-squat-native`, chưa merge). File sống: sửa mỗi khi một module đổi trạng thái. Nếu mâu thuẫn với code, tin code rồi sửa file này.
+> Cập nhật phần Hải: 2026-11-30 (H3/#20). Cập nhật phần Đỗ Huy: 2026-11-28 (camera trên branch `feature/camera-squat-native`, chưa merge). File sống: sửa mỗi khi một module đổi trạng thái. Nếu mâu thuẫn với code, tin code rồi sửa file này.
 
 ## 1. Mốc (milestones)
 
@@ -17,7 +17,7 @@
 | Prototype UI (HTML/CSS/JS) | `prototype/` | Có, đã đồng bộ bản mới (PR #5, 14/11) | Đã có `plan.html`, `profile.html`, `streak.html`, `yearly-recap.html`. DO1 đã gỡ 12 file và liên kết trên branch camera; chờ PR merge (#35) |
 | PoC sinh lịch tập bằng Gemini | `poc/plan_generator/` | Có | Chạy được từ CLI, chưa là API |
 | Backend FastAPI | `backend/` | Chưa có code | Chỉ có README |
-| Mobile React Native (Android) | `mobile/` | RN 0.88.1 + TypeScript, chỉ Android | Xem mục 3. `tsc` và `jest` chạy qua (5 suite, 23 test, 19/11). Chưa build Android vì máy chưa có Android SDK và JDK 17 |
+| Mobile React Native (Android) | `mobile/` | RN 0.88.1 + TypeScript, chỉ Android | Xem mục 3. `tsc` và `jest` chạy qua (5 suite, 23 test, 19/11). CI build APK release mỗi lần push lên `main`; đã chạy thử trên điện thoại thật (30/11, #20) |
 | Pose estimation (MediaPipe) | `poc/rep_counter/`, `mobile/src/modules/camera/rep-counter.ts` | PoC Python + bộ đếm TypeScript | PoC đếm squat từ video bằng MediaPipe Pose (đúng 9/9 trên video quay đủ người, xem README của PoC). Bộ đếm và công thức góc gối đã port sang TS thuần, có test khớp PoC. **Branch camera:** CameraX + MediaPipe native đã nhận frame trên emulator, dùng lại bộ đếm PR #15; ARM64 APK build được. Chưa kiểm chứng điện thoại thật (#37) |
 | Database (Supabase) | — | Chưa có | Chỉ là thiết kế |
 
@@ -87,7 +87,7 @@ Quy tắc: mỗi người chỉ sửa thư mục/màn của mình; gọi sang ng
 | :-- | :-- | :-- | :-- | :-- |
 | H1 | Hải | Đưa Workouts/Plan + `DATA_CONTRACT.md` vào `main` | PR merge | — |
 | H2 | Hải | Đăng ký sẵn mọi route + màn tạm | Xong (cùng PR với H1) | — |
-| H3 | Hải | Cài Android SDK + JDK 17, build APK đầu tiên, ghi hướng dẫn vào `mobile/README.md` | App chạy trên emulator/điện thoại | — |
+| H3 | Hải | Cài Android SDK + JDK 17, build APK đầu tiên, ghi hướng dẫn vào `mobile/README.md` | **Xong (30/11)**: APK do CI build (#14), hướng dẫn trong `mobile/README.md` (#17). Hải đã cài APK release lên điện thoại thật và chạy hết các màn (bản cũ hơn `main` hiện tại); lỗi gặp phải đã báo thẳng cho chủ từng màn (#20) | — |
 | H4 | Hải | Nút "Start" trên Plan mở `Workout` với `{session}` | Từ Plan vào được màn tập | — |
 | T1 | Thông | Onboarding (thay `screens/onboarding.tsx`): mục tiêu, kinh nghiệm, buổi/tuần, phút, thiết bị, vùng tránh; Welcome dẫn sang lần đầu | Lưu `fitlens.profile` | — |
 | T2 | Thông | Profile xem/sửa; thay placeholder `modules/profile`, `getProfile()` đúng contract | Plan dùng profile thật | — |

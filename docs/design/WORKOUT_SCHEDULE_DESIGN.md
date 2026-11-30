@@ -99,7 +99,8 @@ Nối tiếp ý tưởng đã có trong `prototype/setup-plan-model.js` (`patter
 4. Cắt cho vừa `minutes`.
 5. Trả draft `draft: true`. Người dùng xem rồi mới áp dụng.
 
-**Điều chỉnh theo check-in tuần trước (`loadAdjust`, đã làm 20/11):** Plan gọi `getLoadAdjustForWeek(weekStart)` của Tu và truyền vào `generateDraft`.
+**Điều chỉnh theo check-in tuần trước (`loadAdjust`, đã làm 20/11; #21 ngày 30/11):** Plan gọi `getNextWeekAdjustment(weekStart)` của Tu, truyền `loadAdjust` vào `generateDraft`, hiện một dòng "lý do + thay đổi" (`message` của Tu rồi tới câu của Plan, ví dụ "Last week felt very hard (average effort 10/10). This week’s workouts are a bit shorter.").
+- `avoidRegions` của tuần đó (vùng báo đau) được tick sẵn và khóa trong "Build my week", chỉ cho tuần đó; không ghi vào hồ sơ.
 - Giá trị bị kẹp vào khoảng −0.3…+0.1; giá trị lạ coi như 0.
 - Đổi **thời lượng mỗi buổi** theo tỉ lệ đó: `minutes × (1 + loadAdjust)` (tối thiểu 10 phút). Tuần nhẹ hơn chọn workout ngắn hơn; tuần `+0.1` ưu tiên workout dài hơn.
 - Tuần có báo đau (−0.3) bớt thêm **1 buổi** (không dưới 2 buổi/tuần).

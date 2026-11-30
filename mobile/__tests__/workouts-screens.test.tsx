@@ -8,9 +8,11 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import ReactTestRenderer, { ReactTestInstance } from 'react-test-renderer';
 import { getStore } from '../src/modules/workouts/store';
-import PlanScreen from '../src/screens/PlanScreen';
+import { submitCheckIn } from '../src/modules/checkin/checkin';
+import { getNextWeekAdjustment } from '../src/modules/checkin/next-week';
+import PlanScreen, { adjustNote, type WeekAdjustment } from '../src/screens/PlanScreen';
 import WorkoutsScreen from '../src/screens/WorkoutsScreen';
-import { hydrate, localStorageView } from '../src/shared/storage';
+import { hydrate, KEYS, localStorageView, write } from '../src/shared/storage';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
 const clock = DateTimePickerAndroid as unknown as { nextTime: string | null; open: jest.Mock };
@@ -22,7 +24,7 @@ const tick = () => new Promise<void>(r => setTimeout(() => r(), 5));
 const onStart = jest.fn();
 const onStartSession = jest.fn();
 let profile: Record<string, unknown> = {};
-let loadAdjust = 0;
+let getAdjustment: (weekStart: string) => WeekAdjustment = () => ({ loadAdjust: 0 });
 
 function Harness({ today }: { today: string }) {
   const [tab, setTab] = useState<'workouts' | 'plan'>('workouts');
@@ -36,7 +38,7 @@ function Harness({ today }: { today: string }) {
           today={today}
           onStart={onStartSession}
           getProfile={() => profile}
-          getLoadAdjust={() => loadAdjust}
+          getAdjustment={week => getAdjustment(week)}
         />
       )}
       {(['workouts', 'plan'] as const).map(t => (
@@ -54,7 +56,7 @@ const saved = { get: (key: string) => localStorageView.getItem(key) ?? undefined
 async function render() {
   onStart.mockClear();
   profile = {};
-  loadAdjust = 0;
+  getAdjustment = () => ({ loadAdjust: 0 });
   onStartSession.mockClear();
   await hydrate(null); // empty storage for every test
   let tree!: ReactTestRenderer.ReactTestRenderer;
@@ -344,7 +346,7 @@ test('Build my week starts from the saved profile; profile areas to avoid cannot
 
 test('a pain week from check-in gives a lighter draft and says why', async () => {
   const { tree } = await render();
-  loadAdjust = -0.3;
+  getAdjustment = () => ({ loadAdjust: -0.3 });
   await press(tree, 'tab-plan');
   await press(tree, 'build-week'); // empty profile → defaults, 3 days
   await press(tree, 'preview-draft');
@@ -511,4 +513,90 @@ test('WorkoutDetail warns on recent pain or avoided regions without blocking Sta
   await press(tree, 'remove-0');
   expect(has(tree, 'pain-warning-banner')).toBe(false);
   await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+// ---- #40 empty week, #21 check-in → next week ----
+
+test('Plan: a new user sees an empty-week hint pointing to Build my week; it goes once a session is planned', async () => {
+  const { tree } = await render();
+  await press(tree, 'tab-plan');
+  expect(nativeRows(tree, 'plan-empty')).toHaveLength(1);
+  await press(tree, 'build-week');
+  await press(tree, 'preview-draft');
+  await press(tree, 'apply-draft');
+  expect(nativeRows(tree, 'plan-empty')).toHaveLength(0);
+});
+
+/** A finished workout last week (the week before TODAY's) with a check-in at this effort. */
+function lastWeekCheckIn(rpe: number) {
+  write(KEYS.history, [
+    { id: 'hs-last', sessionId: null, workoutId: 'tpl-upper', date: '2026-11-04', durationSec: 1800, stoppedByPain: false, sets: [] },
+  ]);
+  submitCheckIn({ historyId: 'hs-last', rpe, discomfort: [], scores: {}, note: '' }, false, new Date(2026, 10, 4, 19, 0));
+}
+
+/** Build my week, then return the minutes of the draft Plan actually generated. */
+async function draftMinutes(tree: ReactTestRenderer.ReactTestRenderer) {
+  const spy = jest.spyOn(getStore(), 'generateDraft');
+  try {
+    await press(tree, 'build-week');
+    await press(tree, 'preview-draft');
+    expect(spy).toHaveBeenCalledTimes(1);
+    return spy.mock.results[0].value!.adjust.minutes;
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+test('check-in RPE 10 last week → a lighter week, with the reason from the check-in', async () => {
+  const { tree } = await render();
+  profile = { goal: 'habit', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] };
+  getAdjustment = getNextWeekAdjustment;
+  lastWeekCheckIn(10);
+  await press(tree, 'tab-plan');
+  expect(await draftMinutes(tree)).toBeLessThan(45);
+  const note = byId(tree, 'draft-adjust-note').props.children as string;
+  expect(note).toContain('Last week felt very hard (average effort 10/10).');
+  expect(note).toContain('a bit shorter');
+});
+
+test('check-in RPE 2 last week → a slightly harder week', async () => {
+  const { tree } = await render();
+  profile = { goal: 'habit', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] };
+  getAdjustment = getNextWeekAdjustment;
+  lastWeekCheckIn(2);
+  await press(tree, 'tab-plan');
+  expect(await draftMinutes(tree)).toBeGreaterThan(45);
+  expect(byId(tree, 'draft-adjust-note').props.children).toContain('a bit longer');
+});
+
+test('check-in RPE 6 last week → no change and no note', async () => {
+  const { tree } = await render();
+  profile = { goal: 'habit', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] };
+  getAdjustment = getNextWeekAdjustment;
+  lastWeekCheckIn(6);
+  await press(tree, 'tab-plan');
+  expect(await draftMinutes(tree)).toBe(45);
+  expect(has(tree, 'draft-adjust-note')).toBe(false);
+});
+
+test('areas with pain last week are ticked and locked for this week only, with a note', async () => {
+  const { tree } = await render();
+  getAdjustment = () => ({ loadAdjust: -0.3, reason: 'pain', message: 'You reported pain in your knees last week.', avoidRegions: ['knees'] });
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week');
+  expect(checked(tree, 'avoid-knees')).toBe(true);
+  expect(has(tree, 'avoid-pain-note')).toBe(true);
+  expect(has(tree, 'avoid-locked-note')).toBe(false); // nothing comes from the profile
+  await press(tree, 'avoid-knees'); // locked
+  expect(checked(tree, 'avoid-knees')).toBe(true);
+  await press(tree, 'preview-draft');
+  expect(byId(tree, 'draft-adjust-note').props.children).toBe(
+    'You reported pain in your knees last week. This week has one session fewer and shorter workouts.',
+  );
+});
+
+test('adjustNote falls back to a general reason when none comes with the adjustment', () => {
+  expect(adjustNote('hard')).toBe('Last week felt hard. This week’s workouts are a bit shorter.');
+  expect(adjustNote('easy', '  ')).toBe('Last week felt easy. This week’s workouts are a bit longer.');
 });

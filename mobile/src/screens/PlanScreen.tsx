@@ -45,8 +45,8 @@ type PlanProps = {
   onStart?: (sessionId: string) => void;
   /** The saved profile (Thông's getProfile). "Build my week" starts from it; changes there are for this week only. */
   getProfile?: () => SavedProfile;
-  /** Last week's check-in result for a week (Tu's getLoadAdjustForWeek): -0.3 … +0.1. */
-  getLoadAdjust?: (weekStart: string) => number;
+  /** How a week changes after the check-ins of the week before (Tu's getNextWeekAdjustment). */
+  getAdjustment?: (weekStart: string) => WeekAdjustment;
   /** Pain / avoided regions used to warn when picking a single exercise. */
   exerciseCautionRegions?: ExerciseCautionRegions;
 };
@@ -54,13 +54,35 @@ type PlanProps = {
 /** The profile fields Plan reads. Loosely typed: values are checked here and again in the draft model. */
 type SavedProfile = { goal?: string; daysPerWeek?: number; minutes?: number; equipment?: readonly string[]; avoidRegions?: readonly string[] };
 
-const ADJUST_NOTE: Record<'pain' | 'hard' | 'easy', string> = {
-  pain: 'Lighter week: you reported pain last week, so there is one session fewer and shorter workouts.',
-  hard: 'A bit lighter: last week felt hard, so the workouts are shorter.',
-  easy: 'A bit more: last week felt easy, so the workouts are longer.',
+/** The parts of Tu's NextWeekAdjustment Plan reads. */
+export type WeekAdjustment = {
+  /** -0.3 … +0.1, passed to generateDraft. */
+  loadAdjust: number;
+  /** Why, in a short general sentence, e.g. "Last week felt very hard (average effort 9.5/10)." */
+  message?: string;
+  /** Areas with pain reported last week: avoided for this one week only (never written to the profile). */
+  avoidRegions?: readonly string[];
 };
 
-export default function PlanScreen({ store, today, onStart, getProfile, getLoadAdjust, exerciseCautionRegions }: PlanProps) {
+/** What the draft changed, shown after Tu's reason. */
+const ADJUST_EFFECT: Record<'pain' | 'hard' | 'easy', string> = {
+  pain: 'This week has one session fewer and shorter workouts.',
+  hard: 'This week’s workouts are a bit shorter.',
+  easy: 'This week’s workouts are a bit longer.',
+};
+/** Used when no reason sentence comes with the adjustment. */
+const ADJUST_FALLBACK: Record<'pain' | 'hard' | 'easy', string> = {
+  pain: 'You reported pain last week.',
+  hard: 'Last week felt hard.',
+  easy: 'Last week felt easy.',
+};
+
+/** One line under "Your suggested week": why the week changed, then what changed. */
+export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): string {
+  return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
+}
+
+export default function PlanScreen({ store, today, onStart, getProfile, getAdjustment, exerciseCautionRegions }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
@@ -84,6 +106,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
   const [avoid, setAvoid] = useState<Region[]>([]);
   // Areas from the profile cannot be unticked here; only the profile changes them (safety rule, contract §9).
   const [lockedAvoid, setLockedAvoid] = useState<Region[]>([]);
+  // Areas with pain last week: ticked and locked for this week only.
+  const [painAvoid, setPainAvoid] = useState<Region[]>([]);
+  const [adjustMessage, setAdjustMessage] = useState<string | undefined>();
   const [minutes, setMinutes] = useState(30);
   // undefined = still answering questions, null = no safe plan, Draft = preview
   const [draft, setDraft] = useState<Draft | null | undefined>(undefined);
@@ -202,7 +227,11 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
     const d = Number(p.daysPerWeek);
     setDays((d >= 2 && d <= 5 ? d : d > 5 ? 5 : d === 1 ? 2 : 3) as 2 | 3 | 4 | 5);
     setEquipment(Array.isArray(p.equipment) ? (p.equipment as Equipment[]) : []);
-    const locked = (Array.isArray(p.avoidRegions) ? p.avoidRegions : []).filter((r): r is Region => REGIONS.includes(r as Region));
+    const asRegions = (list: unknown) =>
+      (Array.isArray(list) ? list : []).filter((r): r is Region => REGIONS.includes(r as Region));
+    const pain = asRegions(getAdjustment?.(week).avoidRegions).filter(r => !asRegions(p.avoidRegions).includes(r));
+    const locked = [...asRegions(p.avoidRegions), ...pain];
+    setPainAvoid(pain);
     setLockedAvoid(locked);
     setAvoid(locked);
     setMinutes(typeof p.minutes === 'number' && p.minutes > 0 ? p.minutes : 30);
@@ -212,14 +241,17 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
       setAvoid(toggle(avoid, r));
     }
   };
-  const preview = () =>
+  const preview = () => {
+    const adjustment = getAdjustment?.(week);
+    setAdjustMessage(adjustment?.message);
     setDraft(
       store.generateDraft(
         { goal, daysPerWeek: days, minutes, equipment, avoidRegions: [...new Set([...lockedAvoid, ...avoid])] },
         week,
-        getLoadAdjust?.(week) ?? 0,
+        adjustment?.loadAdjust ?? 0,
       ),
     );
+  };
   const apply = () => {
     if (!draft) {
       return;
@@ -293,6 +325,14 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
       <Text style={styles.status} accessibilityLiveRegion="polite" testID="plan-status">
         {message}
       </Text>
+      {sessions.length === 0 && (
+        <View style={styles.emptyWeek} testID="plan-empty">
+          <Text style={styles.emptyWeekTitle}>Nothing planned for this week yet</Text>
+          <Text style={styles.emptyWeekText}>
+            Tap Build my week for a suggested week based on your profile, or use + to add a workout on a day.
+          </Text>
+        </View>
+      )}
 
       {dates.map((date, i) => {
         const mine = sessions.filter(s => s.date === date);
@@ -609,9 +649,15 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
                   />
                 ))}
               </View>
-              {lockedAvoid.length > 0 && (
+              {lockedAvoid.length > painAvoid.length && (
                 <Text style={styles.sessionMeta} testID="avoid-locked-note">
                   Areas from your profile stay ticked. Change them in your profile.
+                </Text>
+              )}
+              {painAvoid.length > 0 && (
+                <Text style={styles.sessionMeta} testID="avoid-pain-note">
+                  You reported pain in {painAvoid.map(r => LABEL[r].toLowerCase()).join(', ')} last week, so this week goes easy on{' '}
+                  {painAvoid.length === 1 ? 'it' : 'them'}.
                 </Text>
               )}
               <Button label="Preview" onPress={preview} testID="preview-draft" />
@@ -621,7 +667,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
               <Text style={styles.group}>Your suggested week</Text>
               {draft?.adjust?.reason && (
                 <Text style={styles.sessionMeta} testID="draft-adjust-note">
-                  {ADJUST_NOTE[draft.adjust.reason]}
+                  {adjustNote(draft.adjust.reason, adjustMessage)}
                 </Text>
               )}
               {draft === null ? (
@@ -690,6 +736,9 @@ const styles = StyleSheet.create({
   },
   addText: { fontSize: 18, fontWeight: '900', color: colors.ink },
   empty: { fontSize: 13, fontWeight: '700', color: '#8a9d92' },
+  emptyWeek: { backgroundColor: colors.accentSoft, borderRadius: 16, padding: 14, gap: 4 },
+  emptyWeekTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  emptyWeekText: { fontSize: 13, fontWeight: '600', color: colors.muted, lineHeight: 18 },
   session: {
     flexDirection: 'row',
     justifyContent: 'space-between',

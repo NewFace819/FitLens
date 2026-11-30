@@ -4,8 +4,7 @@
  */
 import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getLoadAdjustForWeek } from '../modules/checkin/checkin';
-import { getRecentPainAreas } from '../modules/checkin/next-week';
+import { getNextWeekAdjustment, getRecentPainAreas } from '../modules/checkin/next-week';
 import { getProfile } from '../modules/profile/profile';
 import { getStore } from '../modules/workouts/store';
 import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
@@ -81,7 +80,7 @@ export function PlanRoute() {
         store={getStore()}
         onStart={(session) => nav.navigate('Workout', { session })}
         getProfile={getProfile}
-        getLoadAdjust={getLoadAdjustForWeek}
+        getAdjustment={getNextWeekAdjustment}
         exerciseCautionRegions={currentCautionRegions()}
       />
     </SafeAreaView>
