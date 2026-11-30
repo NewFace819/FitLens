@@ -155,3 +155,33 @@ test('a pain-stopped recap says so, and a missing recap offers the history list'
   await press('See all workouts');
   expect(mockNavigate).toHaveBeenCalledWith('History');
 });
+
+test('recap lets the user share a past workout card to Facebook', async () => {
+  const { NativeModules } = require('react-native');
+  const shareMock = jest.fn(async () => 'facebook');
+  NativeModules.FitLensCheckInPhoto = {
+    takePhoto: jest.fn(),
+    pickPhoto: jest.fn(),
+    deletePhoto: jest.fn(),
+    shareCheckInCard: shareMock,
+  };
+  try {
+    await seed();
+    mockRecapId = 'hs-fri';
+    await render(<RecapScreen />);
+    await press('Share to Facebook');
+    expect(shareMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Legs at home',
+        durationMin: 40,
+        setCount: 2,
+        exerciseCount: 1,
+        rpe: 7,
+        headline: 'A little stronger.',
+        photoUri: null,
+      }),
+    );
+  } finally {
+    delete NativeModules.FitLensCheckInPhoto;
+  }
+});

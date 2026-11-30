@@ -7,7 +7,12 @@ import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getCheckInContext, notePainStop, submitCheckInDurable } from '../modules/checkin/checkin';
-import { deleteCheckInPhoto, pickCheckInPhoto, takeCheckInPhoto } from '../modules/checkin/photo';
+import {
+  deleteCheckInPhoto,
+  pickCheckInPhoto,
+  shareCheckInToFacebook,
+  takeCheckInPhoto,
+} from '../modules/checkin/photo';
 import {
   DEFAULT_RPE, FEEDBACK_LABELS, NOTE_MAX, SENSATIONS, SENSATION_LABELS,
   effortLevel, hasPainSignal, moodAfterReview, scoreToFeedback,
@@ -64,6 +69,8 @@ function CheckInForm({ ctx, fromWorkout }: {
   const [photoUri, setPhotoUri] = useState<string | null>(existing?.photoUri ?? null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState('');
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState('');
   const [sheet, setSheet] = useState<SheetName>(null);
   const [saved, setSaved] = useState<Review | null>(null);
   const [error, setError] = useState('');
@@ -98,6 +105,30 @@ function CheckInForm({ ctx, fromWorkout }: {
     if (photoUri && photoUri !== existing?.photoUri) deleteCheckInPhoto(photoUri);
     setPhotoUri(null);
     setPhotoError('');
+  };
+
+  const shareToFacebook = async () => {
+    if (sharing || saving) return;
+    setSharing(true);
+    setShareError('');
+    try {
+      await shareCheckInToFacebook({
+        title: ctx.title,
+        dateLabel: shortDate(entry.date),
+        durationMin: Math.max(1, Math.round(entry.durationSec / 60)),
+        setCount: ctx.setCount,
+        exerciseCount: ctx.exercises.length,
+        rpe,
+        effortName: level.name,
+        effortColor: effortColors[rpe - 1],
+        headline: stoppedByPain ? 'Taking care of my body.' : 'A little stronger.',
+        photoUri,
+      });
+    } catch {
+      setShareError('Couldn’t open Facebook share. Please try again.');
+    } finally {
+      setSharing(false);
+    }
   };
 
   const toggleRegion = (region: Region) =>
@@ -306,6 +337,14 @@ function CheckInForm({ ctx, fromWorkout }: {
               <Button title="Remove" variant="text" disabled={photoBusy} onPress={removePhoto} />
             </View>
           </View>
+          <Button
+            title={sharing ? 'Preparing card…' : 'Share to Facebook'}
+            trailing="↗"
+            disabled={sharing || photoBusy}
+            style={styles.facebookBtn}
+            onPress={shareToFacebook}
+          />
+          {shareError ? <Text style={[type.caption, { color: colors.danger }]}>{shareError}</Text> : null}
         </View>
       ) : (
         <View style={styles.photoActions}>
@@ -366,6 +405,14 @@ function CheckInForm({ ctx, fromWorkout }: {
           {saved?.note ? ' Your note is included.' : ''}
         </Text>
         <Button title={fromWorkout ? 'View recap' : 'Back to Today'} trailing="↗" onPress={leaveCheckIn} />
+        <Button
+          title={sharing ? 'Preparing card…' : 'Share to Facebook'}
+          trailing="↗"
+          disabled={sharing}
+          style={[styles.facebookBtn, { marginTop: space.sm }]}
+          onPress={shareToFacebook}
+        />
+        {shareError ? <Text style={[type.caption, { color: colors.danger, marginTop: space.xs }]}>{shareError}</Text> : null}
         <Button title="Keep editing" variant="text" onPress={() => setSheet(null)} style={{ marginTop: space.sm }} />
       </Sheet>
       </View>
@@ -463,5 +510,6 @@ const styles = StyleSheet.create({
   photoCard: { gap: space.sm },
   photoPreview: { width: '100%', height: 220, borderRadius: radius.md, backgroundColor: colors.surface },
   photoActions: { flexDirection: 'row', gap: space.sm },
+  facebookBtn: { backgroundColor: '#1877F2' },
   note: { minHeight: 110, backgroundColor: colors.surface, borderRadius: radius.md, padding: space.lg, fontSize: 15, color: colors.ink, textAlignVertical: 'top' },
 });

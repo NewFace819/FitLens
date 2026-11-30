@@ -1,7 +1,9 @@
 package com.fitlens.checkin
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -15,6 +17,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableMap
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
@@ -150,6 +153,69 @@ class CheckInPhotoModule(private val reactContext: ReactApplicationContext) :
       promise.resolve(file.exists() && file.delete())
     } catch (_: Throwable) {
       promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun shareCheckInCard(payload: ReadableMap, promise: Promise) {
+    val activity = reactContext.currentActivity
+    if (activity == null) {
+      promise.reject("E_NO_ACTIVITY", "No active screen available.")
+      return
+    }
+    try {
+      val data = CheckInShareData(
+        title = payload.getString("title")?.takeIf { it.isNotBlank() } ?: "Workout Check-in",
+        dateLabel = payload.getString("dateLabel") ?: "",
+        durationMin = if (payload.hasKey("durationMin")) payload.getInt("durationMin") else 0,
+        setCount = if (payload.hasKey("setCount")) payload.getInt("setCount") else 0,
+        exerciseCount = if (payload.hasKey("exerciseCount")) payload.getInt("exerciseCount") else 0,
+        rpe = if (payload.hasKey("rpe")) payload.getInt("rpe") else 5,
+        effortName = payload.getString("effortName")?.takeIf { it.isNotBlank() } ?: "Moderate",
+        effortColor = payload.getString("effortColor")?.takeIf { it.isNotBlank() } ?: "#365B48",
+        headline = payload.getString("headline")?.takeIf { it.isNotBlank() } ?: "A little stronger.",
+        photoUri = if (payload.hasKey("photoUri") && !payload.isNull("photoUri")) payload.getString("photoUri") else null,
+      )
+
+      val shareDir = File(reactContext.cacheDir, "checkin-share")
+      if (!shareDir.exists()) shareDir.mkdirs()
+      val outFile = File(shareDir, "fitlens-checkin.png")
+      CheckInShareCardRenderer.renderToFile(reactContext, data, outFile)
+
+      val authority = "${reactContext.packageName}.checkin.fileprovider"
+      val contentUri = FileProvider.getUriForFile(reactContext, authority, outFile)
+
+      val baseIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, contentUri)
+        clipData = ClipData.newRawUri("FitLens Check-in", contentUri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+
+      val pm = reactContext.packageManager
+      val fbPackage = listOf("com.facebook.katana", "com.facebook.lite").firstOrNull { pkg ->
+        val probe = Intent(baseIntent).setPackage(pkg)
+        pm.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY) != null
+      }
+
+      if (fbPackage != null) {
+        val fbIntent = Intent(baseIntent).setPackage(fbPackage)
+        val targets = pm.queryIntentActivities(fbIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        for (info in targets) {
+          reactContext.grantUriPermission(
+            info.activityInfo.packageName,
+            contentUri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+          )
+        }
+        activity.startActivity(Intent.createChooser(fbIntent, "Share to Facebook"))
+        promise.resolve("facebook")
+      } else {
+        activity.startActivity(Intent.createChooser(baseIntent, "Share check-in"))
+        promise.resolve("chooser")
+      }
+    } catch (e: Throwable) {
+      promise.reject("E_SHARE_CARD", e.message ?: "Could not share check-in card.", e)
     }
   }
 
