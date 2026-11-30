@@ -1,9 +1,9 @@
 import React from 'react';
 import { Text } from 'react-native';
 import Renderer from 'react-test-renderer';
-import Home from '../../screens/dev-hub';
-import { hydrate, KEYS, write } from '../../shared/storage';
-import { ensureSeeded } from '../../shared/seed';
+import Home from '../../screens/home';
+import { clearAll, hydrate, KEYS, write } from '../../shared/storage';
+import { ensureSeeded, prepareStartData } from '../../shared/seed';
 import { toDateKey } from '../../shared/dates';
 import { getWeekSchedule } from '../workouts/schedule';
 import { weekStartOf } from '../../shared/dates';
@@ -17,6 +17,22 @@ beforeEach(async () => {
   await hydrate(null);
   ensureSeeded();
   mockNavigate.mockClear();
+});
+test('a fresh release Home labels Steps as sample data on the card and in its details', () => {
+  clearAll();
+  prepareStartData(false);
+  let tree: Renderer.ReactTestRenderer;
+  Renderer.act(() => {
+    tree = Renderer.create(<Home />);
+  });
+  const visibleText = () => tree!.root.findAllByType(Text).map(node => node.props.children);
+  expect(visibleText()).toContain('No workout scheduled.');
+  expect(visibleText()).toContain('SAMPLE DATA');
+  Renderer.act(() => {
+    tree!.root.findByProps({ accessibilityLabel: 'Steps, sample data, 3,150 steps' }).props.onPress();
+  });
+  expect(visibleText()).toContain('Sample data');
+  Renderer.act(() => tree!.unmount());
 });
 test('Home renders shared planned session and opens Workout with its session id', () => {
   const day = toDateKey(new Date());

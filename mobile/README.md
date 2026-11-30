@@ -63,7 +63,7 @@ npm run android    # in a second terminal, with emulator/phone connected
 
 Other scripts: `npm test` (jest: domain + contract tests), `npm run lint`, `npx tsc --noEmit`.
 
-Sample data loads on first start (contract §8). The temporary `Home` screen has "Reset sample data".
+Debug builds can load sample data on first start (contract §8). The release build starts without that data. The Steps card and its detail screen are labeled as a sample.
 
 ## Code layout
 
@@ -72,7 +72,7 @@ App.tsx                  # NavigationContainer + stack; hydrates storage, seeds 
 src/
 ├── navigation.ts        # typed navigation helpers (React Navigation native stack)
 ├── screens/             # Thin screens: call module functions only
-│   ├── dev-hub.tsx      # Home + dock (Đỗ Huy; merged in PR #10)
+│   ├── home.tsx         # Home + dock
 │   ├── rhythm.tsx       # Tu
 │   ├── reminders.tsx    # Tu
 │   ├── check-in.tsx     # Tu  (route 'CheckIn', param { history })

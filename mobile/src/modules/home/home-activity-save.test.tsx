@@ -1,7 +1,7 @@
 import React from 'react';
 import Renderer from 'react-test-renderer';
 import { Alert, Modal, TextInput } from 'react-native';
-import Home from '../../screens/dev-hub';
+import Home from '../../screens/home';
 import { ActivityScreen } from '../activity/ActivityForm';
 import { getActivities } from '../activity/activity';
 import { getMascotMood } from '../mascot/mascot';

@@ -2,7 +2,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import WelcomeScreen from './welcome';
-import DevHub from './dev-hub';
+import HomeScreen from './home';
 import { clearAll, hydrate, type Persistence } from '../shared/storage';
 import { hasSeenWelcome } from '../modules/welcome/welcome';
 import { getOnboardingStep } from '../modules/onboarding/onboarding';
@@ -148,24 +148,12 @@ test('Get Started button uses darker opaque blue when pressed', () => {
   expect(flatPressed.opacity).toBeUndefined();
 });
 
-test('DevHub includes Welcome introduction preview row in __DEV__ and hides in release', () => {
-  let devRenderer: ReactTestRenderer.ReactTestRenderer;
+test('Home omits the Welcome introduction preview', () => {
+  let renderer: ReactTestRenderer.ReactTestRenderer;
   ReactTestRenderer.act(() => {
-    devRenderer = ReactTestRenderer.create(<DevHub />);
+    renderer = ReactTestRenderer.create(<HomeScreen />);
   });
-  const devTexts = devRenderer!.root.findAllByType(Text).map((t) => t.props.children);
-  expect(devTexts).toContain('Welcome introduction');
-
-  const originalDev = (globalThis as unknown as { __DEV__: boolean }).__DEV__;
-  try {
-    (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
-    let prodRenderer: ReactTestRenderer.ReactTestRenderer;
-    ReactTestRenderer.act(() => {
-      prodRenderer = ReactTestRenderer.create(<DevHub />);
-    });
-    const prodTexts = prodRenderer!.root.findAllByType(Text).map((t) => t.props.children);
-    expect(prodTexts).not.toContain('Welcome introduction');
-  } finally {
-    (globalThis as unknown as { __DEV__: boolean }).__DEV__ = originalDev;
-  }
+  const texts = renderer!.root.findAllByType(Text).map(t => t.props.children);
+  expect(texts).not.toContain('Welcome introduction');
+  ReactTestRenderer.act(() => renderer!.unmount());
 });

@@ -1,7 +1,7 @@
 # Home, mascot, activity and camera integration
 
-Home migration started on main 77423aa; camera work is rebased onto main 95df1d8. App.tsx and shared/routes.ts are unchanged from main.
-The existing Home route imports screens/dev-hub.tsx, now the real Home screen.
+Home migration started on main 77423aa, and camera work was rebased onto main 95df1d8.
+The Home route in App.tsx imports screens/home.tsx.
 
 - Home reads getWeekSchedule/getNextSession/getWorkout, getHistory and getRhythm.
   Start workout opens the registered Workout route with {session}; future sessions

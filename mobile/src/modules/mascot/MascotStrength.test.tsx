@@ -2,7 +2,7 @@
 import React from 'react';
 import { Text } from 'react-native';
 import Renderer from 'react-test-renderer';
-import Home from '../../screens/dev-hub';
+import Home from '../../screens/home';
 import { hydrate, KEYS, write } from '../../shared/storage';
 import { toDateKey } from '../../shared/dates';
 import type { HistoryEntry } from '../history/history';

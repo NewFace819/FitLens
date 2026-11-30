@@ -12,10 +12,12 @@ import Svg, {
 /** Native counterpart of the prototype sun: a warm orb behind the usual-day mist. */
 export function StepSun({
   size = 126,
-  steps = 3150,
+  steps,
+  caption = 'STEPS',
 }: {
   size?: number;
-  steps?: number;
+  steps: number;
+  caption?: string;
 }) {
   return (
     <View
@@ -62,8 +64,8 @@ export function StepSun({
           fill="none"
         />
       </Svg>
-      <Text style={{ fontSize: 11, color: '#84682d', marginTop: 24 }}>
-        STEPS
+      <Text style={{ fontSize: 11, fontWeight: '700', color: '#62491f', marginTop: 24 }}>
+        {caption}
       </Text>
       <Text
         style={{

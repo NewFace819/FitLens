@@ -4,6 +4,7 @@ import Svg, { Rect, SvgXml } from 'react-native-svg';
 import { timeIcon } from './prototypeAssets';
 import { styles as s, colors, Button } from './primitives';
 import { StepSun } from './StepSun';
+import { days, SAMPLE_STEPS_DAY } from './stepsData';
 import { Icon } from './Icon';
 import { Mascot } from '../mascot/MascotView';
 import { Activity as Entry } from '../activity/activity';
@@ -31,6 +32,7 @@ export function ActivitySection({
   date?: string;
 }) {
   const recorded = workouts.filter(w => w.date === date);
+  const sampleSteps = days[SAMPLE_STEPS_DAY].steps;
   const metricCards = [
     [
       'Workout Time',
@@ -43,6 +45,7 @@ export function ActivitySection({
     <View style={{ flexDirection: 'row', gap: 12, height: 188 }}>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={`Steps, sample data, ${sampleSteps.toLocaleString('en')} steps`}
         onPress={onSteps}
         style={{
           flex: 1,
@@ -53,9 +56,9 @@ export function ActivitySection({
         }}
       >
         <Text style={s.body}>
-          Steps <Text style={{ fontSize: 10 }}>Sample</Text> ›
+          Steps ›
         </Text>
-        <StepSun size={126} steps={3150} />
+        <StepSun size={126} steps={sampleSteps} caption="SAMPLE DATA" />
       </Pressable>
       <View style={{ flex: 1, gap: 12 }}>
         {metricCards.map(([label, value, unit], i) => (
