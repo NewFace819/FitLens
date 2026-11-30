@@ -8,7 +8,8 @@ import {
   CAMERA_EXERCISES,
   getCameraExercise,
 } from '../modules/camera/exercise-profiles';
-import { saveHistory } from '../modules/history/history';
+import { saveHistory, type HistoryEntry } from '../modules/history/history';
+import { newId } from '../shared/ids';
 import { toDateKey } from '../shared/dates';
 import { Button } from '../modules/home/primitives';
 import { ConfirmDialog } from '../ui/parts';
@@ -17,7 +18,13 @@ export default function CameraScreen() {
   const nav = useAppNavigation();
   const { params } = useAppRoute<'Camera'>();
   const [choosing, setChoosing] = useState(false);
-  const [finishedReps, setFinishedReps] = useState<number | null>(null);
+  const [finishedPractice, setFinishedPractice] = useState<{
+    entry: HistoryEntry;
+    reps: number;
+    name: string;
+  } | null>(null);
+  const pendingPractice = useRef<typeof finishedPractice>(null);
+  const saveLock = useRef(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const startedAtRef = useRef(Date.now());
@@ -27,35 +34,20 @@ export default function CameraScreen() {
   const profile = getCameraExercise(activeExerciseId) ?? CAMERA_EXERCISES[0];
 
   const handlePracticeCheckIn = async () => {
-    if (saving || finishedReps === null) return;
+    const result = pendingPractice.current;
+    if (saveLock.current || !result) return;
+    saveLock.current = true;
     setSaving(true);
     setSaveError('');
     try {
-      const now = new Date();
-      const durationSec = Math.max(
-        1,
-        Math.round((now.getTime() - startedAtRef.current) / 1000),
-      );
-      const reps = Math.max(0, Math.floor(finishedReps));
-      const entry = await saveHistory({
-        id: `hs-cam-${now.getTime()}`,
-        sessionId: null,
-        workoutId: `camera:${profile.catalogId}`,
-        workoutTitle: `${profile.name} (Camera)`,
-        date: toDateKey(now),
-        durationSec,
-        stoppedByPain: false,
-        sets:
-          reps > 0
-            ? [{ exerciseId: profile.catalogId, kg: 0, reps: Math.min(999, reps) }]
-            : [{ exerciseId: profile.catalogId, durationSec }],
-        completedAt: now.toISOString(),
-      });
-      setFinishedReps(null);
+      const entry = await saveHistory(result.entry);
       nav.replace('CheckIn', { history: entry.id, fromWorkout: true });
+      pendingPractice.current = null;
+      setFinishedPractice(null);
     } catch {
       setSaveError('Couldn’t save your practice session. Please try again.');
     } finally {
+      saveLock.current = false;
       setSaving(false);
     }
   };
@@ -82,7 +74,8 @@ export default function CameraScreen() {
                     key={ex.id}
                     label={ex.name}
                     onPress={() => {
-                      startedAtRef.current = Date.now();
+                      if (ex.catalogId !== activeExerciseId)
+                        startedAtRef.current = Date.now();
                       nav.setParams({ exerciseId: ex.catalogId });
                       setChoosing(false);
                     }}
@@ -108,19 +101,48 @@ export default function CameraScreen() {
               goBackOrHome(nav);
               return;
             }
+            if (pendingPractice.current) return;
+            const now = new Date();
+            const durationSec = Math.max(
+              1,
+              Math.round((now.getTime() - startedAtRef.current) / 1000),
+            );
+            const result = {
+              reps,
+              name: profile.name,
+              entry: {
+                id: newId('hs'),
+                sessionId: null,
+                workoutId: `camera:${profile.catalogId}`,
+                workoutTitle: `${profile.name} (Camera)`,
+                date: toDateKey(now),
+                durationSec,
+                stoppedByPain: false,
+                sets:
+                  reps > 0
+                    ? [{ exerciseId: profile.catalogId, kg: 0, reps }]
+                    : [{ exerciseId: profile.catalogId, durationSec }],
+                completedAt: now.toISOString(),
+              } satisfies HistoryEntry,
+            };
+            pendingPractice.current = result;
             setSaveError('');
-            setFinishedReps(reps);
+            setFinishedPractice(result);
           }}
         />
       </ScrollView>
       <ConfirmDialog
-        visible={finishedReps !== null}
+        visible={finishedPractice !== null}
         eyebrow="PRACTICE COMPLETE"
         title="Great practice!"
         message={
-          finishedReps && finishedReps > 0
-            ? `You completed ${finishedReps} ${finishedReps === 1 ? 'rep' : 'reps'} of ${profile.name}. Want to save and check in?`
-            : `Finished practicing ${profile.name}. Want to save and check in?`
+          finishedPractice && finishedPractice.reps > 0
+            ? `You completed ${finishedPractice.reps} ${
+                finishedPractice.reps === 1 ? 'rep' : 'reps'
+              } of ${finishedPractice.name}. Want to save and check in?`
+            : `Finished practicing ${
+                finishedPractice?.name ?? profile.name
+              }. Want to save and check in?`
         }
         note={saveError || undefined}
         cancelLabel="Done"
@@ -128,8 +150,9 @@ export default function CameraScreen() {
         cancelTestID="camera-practice-done"
         confirmTestID="camera-practice-checkin"
         onCancel={() => {
-          if (saving) return;
-          setFinishedReps(null);
+          if (saveLock.current) return;
+          pendingPractice.current = null;
+          setFinishedPractice(null);
           goBackOrHome(nav);
         }}
         onConfirm={handlePracticeCheckIn}

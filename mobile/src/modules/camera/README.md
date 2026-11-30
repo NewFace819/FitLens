@@ -52,8 +52,8 @@ state. This counts repetitions; it does not evaluate form or diagnose pain.
 
 Camera route and App.tsx are unchanged. Done returns cameraReps to an existing
 previous Workout route via setParams, then goes back. It does not create or save
-workout history; that remains with the workout owner. Opening Camera directly
-from Home also works and returns to Home when done.
+workout history for a Workout set; that remains with the workout owner. Standalone
+practice offers Done (discard) or Check in (durably save a practice entry).
 
 ## Manual acceptance
 
@@ -68,7 +68,8 @@ from Home also works and returns to Home when done.
    at rest: no extra rep. Reset requires confirmation.
 4. Switch cameras / background and return / leave and reopen: capture releases
    and no unseen movement should finish a rep.
-5. Done from Workout should return the count; from Home it simply goes back.
+5. Done from Workout should return the count. Standalone Done stops capture before
+   showing Done / Check in. Done discards; Check in waits for storage before navigation.
 
 An emulator can verify permission flow, preview/inference startup, no-pose/error
 handling and lifecycle. Its virtual room camera is not a person doing squats.
@@ -147,7 +148,21 @@ sizes, clothing, lighting and placement remains unverified. Do not describe the
 synthetic tests as live-camera validation. The existing squat video fixtures
 remain unchanged.
 
-The separate Home picker in pending PR #73 must use supportsCameraExercise()
-instead of supportsSquat(), and its squat-only caption must be updated when it
-is integrated. The Camera screen picker added here already exposes all five
-profiles, independently of that pending Home UI.
+The Home practice picker and the standalone Camera screen expose the supported
+profiles via supportsCameraExercise()/CAMERA_EXERCISES. A Workout-owned camera
+cannot change the exercise associated with its set.
+
+## Practice save QA (2026-11-30, #39)
+
+Done releases camera capture and freezes the controls/result before displaying the
+practice sheet. Standalone saves snapshot ID, exercise, count, completion date and
+duration at Done; waiting on the sheet and retries never extend that duration.
+Duration retains the existing wall-clock screen/exercise-start semantics (including
+setup/pauses); it is not a measured active-exercise stopwatch. Zero-rep practice
+retains its duration-only representation. Invalid/out-of-range rep sets are rejected
+instead of silently capped to 999.
+
+A synchronous save lock prevents double-confirm and dismissal during a pending
+write. Failure keeps the same snapshot for retry, including after a post-save
+navigation error. The history repository remains the sole writer and handles an
+identical ID/result idempotently. Automated coverage is not phone QA evidence.
