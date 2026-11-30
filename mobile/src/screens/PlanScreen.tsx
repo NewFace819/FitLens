@@ -293,6 +293,14 @@ export default function PlanScreen({ store, today, onStart, getProfile, getLoadA
       <Text style={styles.status} accessibilityLiveRegion="polite" testID="plan-status">
         {message}
       </Text>
+      {sessions.length === 0 && (
+        <View style={styles.emptyWeek} testID="plan-empty">
+          <Text style={styles.emptyWeekTitle}>Nothing planned for this week yet</Text>
+          <Text style={styles.emptyWeekText}>
+            Tap Build my week for a suggested week based on your profile, or use + to add a workout on a day.
+          </Text>
+        </View>
+      )}
 
       {dates.map((date, i) => {
         const mine = sessions.filter(s => s.date === date);
@@ -690,6 +698,9 @@ const styles = StyleSheet.create({
   },
   addText: { fontSize: 18, fontWeight: '900', color: colors.ink },
   empty: { fontSize: 13, fontWeight: '700', color: '#8a9d92' },
+  emptyWeek: { backgroundColor: colors.accentSoft, borderRadius: 16, padding: 14, gap: 4 },
+  emptyWeekTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  emptyWeekText: { fontSize: 13, fontWeight: '600', color: colors.muted, lineHeight: 18 },
   session: {
     flexDirection: 'row',
     justifyContent: 'space-between',

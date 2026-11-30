@@ -115,6 +115,28 @@ export function ensureSeeded(now?: Date): void {
   if (read<unknown>(KEYS.seed, null) !== SEED_VERSION) seedAll(now);
 }
 
+/** Sample history ids come from seedHistory (`hs-seed…`) and extendHistoryForInsights (`hs-insights-…`). */
+const SAMPLE_HISTORY_ID = /^hs-(seed|insights-)/;
+
+/** True once the user has logged at least one workout of their own (not sample data). */
+export function hasUserHistory(): boolean {
+  return getHistory().some((entry) => !SAMPLE_HISTORY_ID.test(entry.id));
+}
+
+/**
+ * App start (#40). The release APK starts clean: no sample data, only the default reminder
+ * setting on a fresh install. Debug builds (`sampleData`) still load the sample data, but never
+ * over workouts the user logged themselves, because seedAll overwrites history, schedule,
+ * activities and rhythm whenever SEED_VERSION changes.
+ */
+export function prepareStartData(sampleData: boolean, now?: Date): void {
+  if (sampleData) {
+    if (!hasUserHistory()) ensureSeeded(now);
+    return;
+  }
+  if (read<unknown>(KEYS.reminders, null) === null) seedReminders();
+}
+
 /** "Reset sample data": wipe every fitlens.* key, then seed again. */
 export function resetSampleData(now?: Date): void {
   clearAll();

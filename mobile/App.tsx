@@ -28,7 +28,7 @@ import RemindersScreen from './src/screens/reminders';
 import RhythmScreen from './src/screens/rhythm';
 import { PlanRoute, WorkoutDetailRoute, WorkoutsRoute } from './src/screens/workouts-routes';
 import type { RootStackParamList } from './src/shared/routes';
-import { ensureSeeded } from './src/shared/seed';
+import { prepareStartData } from './src/shared/seed';
 import { hydrate } from './src/shared/storage';
 import { nativePersistence } from './src/shared/storage-native';
 import { colors } from './src/ui/theme';
@@ -47,7 +47,7 @@ export default function App() {
   useEffect(() => {
     hydrate(nativePersistence)
       .then(() => {
-        ensureSeeded();
+        prepareStartData(__DEV__); // sample data in debug builds only; the release APK starts clean (#40)
         const startup = getStartupRoute();
         setInitialRoute(startup.rootRoute);
         setReady(true);
