@@ -14,7 +14,14 @@ import {
   type ImageSourcePropType,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { insightsRounded, insightsText } from './insights-fonts';
+import {
+  playRecapMusic,
+  RECAP_MUSIC_CREDIT,
+  setRecapMusicMuted,
+  stopRecapMusic,
+} from './recap-audio';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -73,6 +80,7 @@ export function YearlyFlipbookModal({
   const { width, height } = useWindowDimensions();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [loadedImages, setLoadedImages] = useState<Record<string, SkImage>>({});
   const sampleRecap = demoIntro;
   const showIntro = visible && (sampleRecap || activityTotal > 0);
@@ -103,6 +111,26 @@ export function YearlyFlipbookModal({
       setPaused(false);
     }
   }, [visible]);
+
+  useEffect(() => {
+    if (visible) {
+      setRecapMusicMuted(false);
+      setMuted(false);
+      playRecapMusic();
+      return () => {
+        stopRecapMusic();
+      };
+    }
+    stopRecapMusic();
+  }, [visible]);
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      setRecapMusicMuted(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (!visible || showIntro || paused || frames.length < MIN_FLIPBOOK_PHOTOS) return;
@@ -327,6 +355,42 @@ export function YearlyFlipbookModal({
         </SafeAreaView>
         </View>
       )}
+      <SafeAreaView pointerEvents="box-none" style={styles.audioOverlay} edges={['top']}>
+        <Pressable
+          testID="recap-audio-toggle"
+          accessibilityRole="button"
+          accessibilityLabel={muted ? 'Unmute recap music' : 'Mute recap music'}
+          accessibilityHint={RECAP_MUSIC_CREDIT}
+          hitSlop={10}
+          onPress={toggleMute}
+          style={({ pressed }) => [styles.audioBtn, pressed && styles.audioBtnPressed]}
+        >
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M11 5 6 9H3v6h3l5 4V5Z"
+              stroke="#FFFFFF"
+              strokeWidth={1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {muted ? (
+              <Path
+                d="m22 9-6 6m0-6 6 6"
+                stroke="#FFFFFF"
+                strokeWidth={1.9}
+                strokeLinecap="round"
+              />
+            ) : (
+              <Path
+                d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"
+                stroke="#FFFFFF"
+                strokeWidth={1.9}
+                strokeLinecap="round"
+              />
+            )}
+          </Svg>
+        </Pressable>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -480,5 +544,27 @@ const styles = StyleSheet.create({
     color: '#111827',
     fontWeight: '700',
     fontSize: 14,
+  },
+  audioOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'flex-start',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
+  audioBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(17, 24, 39, 0.45)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  audioBtnPressed: {
+    opacity: 0.72,
   },
 });
