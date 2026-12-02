@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 8,
   },
-  pickerList: { maxHeight: 360, marginTop: 10 },
+  pickerList: { height: 360, marginTop: 10 },
   pickerRow: {
     flexDirection: 'row',
     alignItems: 'center',

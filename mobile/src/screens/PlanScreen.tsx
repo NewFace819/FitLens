@@ -144,7 +144,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const [editTime, setEditTime] = useState<string | null>(null);
   // "Build your own": exercises in the order they were ticked, plus an optional name.
   const [addTab, setAddTab] = useState<'saved' | 'exercise' | 'build'>('saved');
+  const [savedQuery, setSavedQuery] = useState('');
   const [exerciseQuery, setExerciseQuery] = useState('');
+  const [comboQuery, setComboQuery] = useState('');
   const [pendingExercise, setPendingExercise] = useState<{ ex: ExerciseInfo; date: string; summary: string } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [comboName, setComboName] = useState('');
@@ -247,7 +249,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const closeAdd = () => {
     setAddDate(null);
     setAddTab('saved');
+    setSavedQuery('');
     setExerciseQuery('');
+    setComboQuery('');
     setPicked([]);
     setComboName('');
   };
@@ -603,7 +607,6 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                             Today
                           </Text>
                         )}
-                        <View style={styles.cardAdd}>{addButton}</View>
                       </>
                     )}
                   </View>
@@ -642,6 +645,15 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                 </Pressable>
               );
             })}
+            <Pressable
+              testID={`add-${date}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Add a workout on ${DAYS[i]} ${fmt(date)}`}
+              hitSlop={6}
+              style={styles.addAnother}
+              onPress={() => setAddDate(date)}>
+              <Text style={styles.addAnotherText}>+ Add another workout</Text>
+            </Pressable>
           </View>
         );
       })}
@@ -672,120 +684,172 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
           <Chip testID="add-tab-exercise" label="Quick exercise" selected={addTab === 'exercise'} onPress={() => setAddTab('exercise')} />
           <Chip testID="add-tab-build" label="Build your own" selected={addTab === 'build'} onPress={() => setAddTab('build')} />
         </View>
-        {addTab === 'saved' ? (
-          <ScrollView>
-            {ordered.map(w => (
-              <Pressable
-                key={w.id}
-                testID={`pick-${w.id}`}
-                accessibilityRole="button"
-                style={styles.pick}
-                onPress={() => add(w.id)}>
-                <Text style={styles.sessionTitle}>
-                  {w.title}
-                  {w.source === 'custom' ? ' (yours)' : ''}
-                </Text>
-                <Text style={styles.sessionMeta}>
-                  {w.items.length} exercises · about {store.estimateMinutes(w)} min
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        ) : addTab === 'exercise' ? (
-          <View style={styles.stack}>
-            <TextInput
-              testID="plan-exercise-search"
-              accessibilityLabel="Search exercises"
-              style={styles.input}
-              value={exerciseQuery}
-              onChangeText={setExerciseQuery}
-              placeholder="Search exercises..."
-              placeholderTextColor={colors.muted}
-            />
-            <ScrollView style={styles.exerciseList} keyboardShouldPersistTaps="handled">
-              {store
-                .listExercises()
-                .filter(ex => {
-                  const q = exerciseQuery.trim().toLowerCase();
-                  if (!q) return true;
-                  return (
-                    ex.name.toLowerCase().includes(q) ||
-                    ex.equipment.some(eq => eq.toLowerCase().includes(q))
-                  );
-                })
-                .map(ex => {
-                  const warn = exerciseCaution(ex, exerciseCautionRegions);
-                  const choose = () => {
-                    if (warn && addDate) {
-                      const target = addDate;
-                      setAddDate(null);
-                      setPendingExercise({ ex, date: target, summary: warn.summary });
-                      return;
-                    }
-                    addSingleExercise(ex);
-                  };
-                  return (
-                    <View key={ex.id} style={styles.pickRow}>
-                      <Pressable
-                        testID={`plan-ex-${ex.id}`}
-                        accessibilityRole="button"
-                        style={styles.flex}
-                        onPress={choose}>
-                        <Text style={styles.sessionTitle}>{ex.name}</Text>
-                        <Text style={styles.sessionMeta}>
-                          {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
-                          {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
-                        </Text>
-                        {warn && (
-                          <Text style={styles.caution} testID={`plan-ex-caution-${ex.id}`}>
-                            ⚠ {warn.summary}
-                          </Text>
-                        )}
-                      </Pressable>
-                      <ExerciseGuideButton exerciseId={ex.id} testID={`plan-ex-guide-${ex.id}`} />
-                    </View>
-                  );
-                })}
-            </ScrollView>
-          </View>
-        ) : (
-          <ScrollView contentContainerStyle={styles.stack} keyboardShouldPersistTaps="handled">
-            <Text style={styles.sessionMeta}>
-              Tick exercises in the order you want to do them. They are saved as your own workout.
-            </Text>
-            <View style={styles.chips}>
-              {store.listExercises().map(e => {
-                const at = picked.indexOf(e.id);
-                return (
-                  <Chip
-                    key={e.id}
-                    testID={`combo-${e.id}`}
-                    label={at >= 0 ? `${at + 1}. ${e.name}` : e.name}
-                    selected={at >= 0}
-                    onPress={() => setPicked(toggle(picked, e.id))}
-                  />
-                );
-              })}
+        <View style={styles.addSheetBody}>
+          {addTab === 'saved' ? (
+            <View style={styles.addTabPane}>
+              <TextInput
+                testID="plan-saved-search"
+                accessibilityLabel="Search saved workouts"
+                style={styles.input}
+                value={savedQuery}
+                onChangeText={setSavedQuery}
+                placeholder="Search saved workouts..."
+                placeholderTextColor={colors.muted}
+              />
+              <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
+                {(() => {
+                  const q = savedQuery.trim().toLowerCase();
+                  const list = q
+                    ? ordered.filter(
+                        w =>
+                          w.title.toLowerCase().includes(q) ||
+                          w.items.some(it =>
+                            store.exerciseName(it.exerciseId).toLowerCase().includes(q),
+                          ),
+                      )
+                    : ordered;
+                  if (list.length === 0) {
+                    return <Text style={styles.sessionMeta}>No workouts match your search.</Text>;
+                  }
+                  return list.map(w => (
+                    <Pressable
+                      key={w.id}
+                      testID={`pick-${w.id}`}
+                      accessibilityRole="button"
+                      style={styles.pick}
+                      onPress={() => add(w.id)}>
+                      <Text style={styles.sessionTitle}>
+                        {w.title}
+                        {w.source === 'custom' ? ' (yours)' : ''}
+                      </Text>
+                      <Text style={styles.sessionMeta}>
+                        {w.items.length} exercises · about {store.estimateMinutes(w)} min
+                      </Text>
+                    </Pressable>
+                  ));
+                })()}
+              </ScrollView>
             </View>
-            <Text style={styles.group}>Name (optional)</Text>
-            <TextInput
-              testID="combo-name"
-              accessibilityLabel="Name for this combination"
-              style={styles.input}
-              value={comboName}
-              onChangeText={setComboName}
-              placeholder="My combo"
-              placeholderTextColor={colors.muted}
-              maxLength={40}
-            />
-            <Button
-              testID="combo-add"
-              label={picked.length ? `Add ${picked.length} ${picked.length === 1 ? 'exercise' : 'exercises'}` : 'Pick at least one exercise'}
-              disabled={picked.length === 0}
-              onPress={addCombo}
-            />
-          </ScrollView>
-        )}
+          ) : addTab === 'exercise' ? (
+            <View style={styles.addTabPane}>
+              <TextInput
+                testID="plan-exercise-search"
+                accessibilityLabel="Search exercises"
+                style={styles.input}
+                value={exerciseQuery}
+                onChangeText={setExerciseQuery}
+                placeholder="Search exercises..."
+                placeholderTextColor={colors.muted}
+              />
+              <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
+                {(() => {
+                  const q = exerciseQuery.trim().toLowerCase();
+                  const list = store.listExercises().filter(ex => {
+                    if (!q) return true;
+                    return (
+                      ex.name.toLowerCase().includes(q) ||
+                      ex.equipment.some(eq => eq.toLowerCase().includes(q))
+                    );
+                  });
+                  if (list.length === 0) {
+                    return <Text style={styles.sessionMeta}>No exercises match your search.</Text>;
+                  }
+                  return list.map(ex => {
+                    const warn = exerciseCaution(ex, exerciseCautionRegions);
+                    const choose = () => {
+                      if (warn && addDate) {
+                        const target = addDate;
+                        setAddDate(null);
+                        setPendingExercise({ ex, date: target, summary: warn.summary });
+                        return;
+                      }
+                      addSingleExercise(ex);
+                    };
+                    return (
+                      <View key={ex.id} style={styles.pickRow}>
+                        <Pressable
+                          testID={`plan-ex-${ex.id}`}
+                          accessibilityRole="button"
+                          style={styles.flex}
+                          onPress={choose}>
+                          <Text style={styles.sessionTitle}>{ex.name}</Text>
+                          <Text style={styles.sessionMeta}>
+                            {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
+                            {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
+                          </Text>
+                          {warn && (
+                            <Text style={styles.caution} testID={`plan-ex-caution-${ex.id}`}>
+                              ⚠ {warn.summary}
+                            </Text>
+                          )}
+                        </Pressable>
+                        <ExerciseGuideButton exerciseId={ex.id} testID={`plan-ex-guide-${ex.id}`} />
+                      </View>
+                    );
+                  });
+                })()}
+              </ScrollView>
+            </View>
+          ) : (
+            <View style={styles.addTabPane}>
+              <TextInput
+                testID="plan-combo-search"
+                accessibilityLabel="Search exercises to combine"
+                style={styles.input}
+                value={comboQuery}
+                onChangeText={setComboQuery}
+                placeholder="Search exercises..."
+                placeholderTextColor={colors.muted}
+              />
+              <ScrollView style={styles.flex} contentContainerStyle={styles.stack} keyboardShouldPersistTaps="handled">
+                <Text style={styles.sessionMeta}>
+                  Tick exercises in the order you want to do them. They are saved as your own workout.
+                </Text>
+                <View style={styles.chips}>
+                  {store
+                    .listExercises()
+                    .filter(e => {
+                      const q = comboQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        e.name.toLowerCase().includes(q) ||
+                        e.equipment.some(eq => eq.toLowerCase().includes(q))
+                      );
+                    })
+                    .map(e => {
+                      const at = picked.indexOf(e.id);
+                      return (
+                        <Chip
+                          key={e.id}
+                          testID={`combo-${e.id}`}
+                          label={at >= 0 ? `${at + 1}. ${e.name}` : e.name}
+                          selected={at >= 0}
+                          onPress={() => setPicked(toggle(picked, e.id))}
+                        />
+                      );
+                    })}
+                </View>
+                <Text style={styles.group}>Name (optional)</Text>
+                <TextInput
+                  testID="combo-name"
+                  accessibilityLabel="Name for this combination"
+                  style={styles.input}
+                  value={comboName}
+                  onChangeText={setComboName}
+                  placeholder="My combo"
+                  placeholderTextColor={colors.muted}
+                  maxLength={40}
+                />
+              </ScrollView>
+              <Button
+                testID="combo-add"
+                label={picked.length ? `Add ${picked.length} ${picked.length === 1 ? 'exercise' : 'exercises'}` : 'Pick at least one exercise'}
+                disabled={picked.length === 0}
+                onPress={addCombo}
+              />
+            </View>
+          )}
+        </View>
       </Sheet>
 
       <ConfirmDialog
@@ -1165,7 +1229,19 @@ const styles = StyleSheet.create({
   dateCol: { width: 44, alignSelf: 'stretch' },
   dateDay: { fontSize: 15, fontWeight: '900', color: colors.ink },
   dateSub: { fontSize: 11, fontWeight: '600', color: colors.muted },
-  cardAdd: { marginTop: 'auto', paddingTop: 6 },
+  addAnother: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#b5c7ba',
+    backgroundColor: '#f7f8f2',
+  },
+  addAnotherText: { fontSize: 12, fontWeight: '800', color: colors.accent },
   cardBody: { flex: 1, minWidth: 0, gap: 2 },
   doneTitle: { color: colors.muted },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
@@ -1192,6 +1268,8 @@ const styles = StyleSheet.create({
   arrowText: { fontSize: 22, fontWeight: '900', color: colors.ink },
   actions: { flexDirection: 'row', gap: 8 },
   flex: { flex: 1 },
+  addSheetBody: { height: 420 },
+  addTabPane: { flex: 1, gap: 10 },
   status: { alignSelf: 'flex-start', fontSize: 13, fontWeight: '800', color: colors.accent, backgroundColor: colors.accentSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden' },
   day: { backgroundColor: colors.card, borderWidth: 1, borderColor: '#e0e6d6', borderRadius: 20, padding: 12, gap: 6 },
   dayToday: { borderColor: colors.accent, borderWidth: 2, backgroundColor: '#f3f7ee' },
