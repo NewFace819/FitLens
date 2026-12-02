@@ -7,7 +7,7 @@
  * the device by shared/storage like everything else.
  */
 import { localStorageView } from '../../shared/storage';
-import type { AppStore, Draft, Profile } from './types';
+import type { AppStore, Draft, DraftOptions, Profile } from './types';
 
 // Static require() paths so Metro can bundle them (see metro.config.js watchFolders).
 const { createStore } = require('../../../../prototype/workout-store.js');
@@ -19,8 +19,8 @@ function build(): AppStore {
   const base = createStore({ localStorage: localStorageView, sessionStorage: null });
   return {
     ...base,
-    generateDraft: (profile: Partial<Profile>, weekStart: string, loadAdjust = 0): Draft | null =>
-      DraftModel.generateDraft(profile, weekStart, base.listWorkouts(), loadAdjust),
+    generateDraft: (profile: Partial<Profile>, weekStart: string, loadAdjust = 0, options: DraftOptions = {}): Draft | null =>
+      DraftModel.generateDraft(profile, weekStart, base.listWorkouts(), loadAdjust, options),
     applyDraft: (draft: Draft) => DraftModel.applyDraft(draft, base),
     listExercises: () => Exercises.listExercises(),
     weekDates: (weekStart: string): string[] => Dates.weekDates(weekStart),

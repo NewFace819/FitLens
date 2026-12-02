@@ -34,7 +34,10 @@ export type Draft = {
   profile: Profile;
   adjust: DraftAdjust;
   sessions: { workoutId: string; date: string; time: string | null }[];
+  /** Sessions wanted that didn't fit because those days of the week are already over. */
+  missedDays?: number;
 };
+export type DraftOptions = { fromDate?: string };
 
 export type MutationResult<T> = { ok: true } & T | { ok: false; reason: string };
 
@@ -61,7 +64,8 @@ export type AppStore = {
   exerciseName(id: string): string;
   todayStr(now?: Date): string;
   /** loadAdjust: Tu's getLoadAdjustForWeek(weekStart), -0.3 … +0.1 (0 = no change). */
-  generateDraft(profile: Partial<Profile>, weekStart: string, loadAdjust?: number): Draft | null;
+  /** options.fromDate: never plan a session before this day (today). */
+  generateDraft(profile: Partial<Profile>, weekStart: string, loadAdjust?: number, options?: DraftOptions): Draft | null;
   applyDraft(draft: Draft): { ok: boolean; added?: number; skipped?: number; reason?: string };
 };
 

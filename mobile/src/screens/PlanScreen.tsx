@@ -303,6 +303,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         { goal: savedGoal, experience: savedExperience, daysPerWeek: savedDays, minutes: duration, equipment: savedEquipment, avoidRegions: locked },
         week,
         adjustment?.loadAdjust ?? 0,
+        { fromDate: todayStr },
       )
       : undefined);
   };
@@ -311,16 +312,25 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
       setAvoid(toggle(avoid, r));
     }
   };
-  const preview = () => {
-    const adjustment = getAdjustment?.(week);
+  /** Days already over are never planned (fromDate), so a plan built midweek starts today, not last Monday. */
+  const preview = (target: string = week) => {
+    const adjustment = getAdjustment?.(target);
     setAdjustMessage(adjustment?.message);
     setDraft(
       store.generateDraft(
         { goal, experience, daysPerWeek: days, minutes, equipment, avoidRegions: [...new Set([...lockedAvoid, ...avoid])] },
-        week,
+        target,
         adjustment?.loadAdjust ?? 0,
+        { fromDate: todayStr },
       ),
     );
+  };
+  /** Late in the week only a few days are left: build next week instead, with the same answers. */
+  const planNextWeekInstead = () => {
+    const target = store.addDays(week, 7) as string;
+    setApplyError('');
+    setWeek(target);
+    preview(target);
   };
   const apply = async () => {
     if (!draft || applying.current) {
@@ -950,7 +960,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   {painAvoid.length === 1 ? 'it' : 'them'}.
                 </Text>
               )}
-              <Button label="Preview" onPress={preview} testID="preview-draft" />
+              <Button label="Preview" onPress={() => preview()} testID="preview-draft" />
             </View>
           ) : (
             <View style={styles.stack}>
@@ -965,6 +975,17 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   Using this plan replaces the {plannedInWeek} planned {plannedInWeek === 1 ? 'workout' : 'workouts'} already in this week. Finished workouts stay.
                 </Text>
               )}
+              {draft && (draft.missedDays ?? 0) > 0 && (
+                <View style={styles.stack}>
+                  <Text style={styles.sessionMeta} testID="draft-missed-note">
+                    {draft.sessions.length === 0
+                      ? 'The days of this week are already over.'
+                      : `Only ${draft.sessions.length} ${draft.sessions.length === 1 ? 'day fits' : 'days fit'} before the week ends, so this week has ${draft.sessions.length} of your ${draft.adjust.daysPerWeek} sessions.`}{' '}
+                    You can plan next week instead.
+                  </Text>
+                  <Button kind="secondary" label="Plan next week instead" onPress={planNextWeekInstead} disabled={isApplying} testID="plan-next-week" />
+                </View>
+              )}
               {draft === null ? (
                 <Text style={styles.sessionMeta} testID="draft-empty">
                   We couldn’t find a safe set of workouts for those answers. Try fewer areas to avoid, or add equipment.
@@ -972,8 +993,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               ) : (
                 draft.sessions.map(s => (
                   <View key={s.date} style={styles.pick}>
-                    <Text style={styles.sessionTitle}>
-                      {DAYS[dates.indexOf(s.date)]} · {fmt(s.date)}
+                    <Text style={styles.sessionTitle} testID="draft-day">
+                      {s.date === todayStr ? 'Today' : DAYS[dates.indexOf(s.date)]} · {fmt(s.date)}
                     </Text>
                     <Text style={styles.sessionMeta} testID="draft-row">
                       {titleOf(s.workoutId)}
@@ -982,7 +1003,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                 ))
               )}
               {applyError ? <Text accessibilityRole="alert" style={styles.error}>{applyError}</Text> : null}
-              {draft !== null && <Button label="Use this plan" onPress={apply} disabled={isApplying} testID="apply-draft" />}
+              {draft != null && draft.sessions.length > 0 && <Button label="Use this plan" onPress={apply} disabled={isApplying} testID="apply-draft" />}
               <Button
                 kind="secondary"
                 label="Change answers"
