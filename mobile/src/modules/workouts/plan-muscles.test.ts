@@ -42,3 +42,9 @@ test('the week adds sessions up, ignores skipped ones, and names untouched muscl
 test('an empty week has no warning', () => {
   expect(weekMuscles(getStore(), []).untouched).toEqual([]);
 });
+
+test('plain labels use everyday words and merge muscles that share one', () => {
+  const { plainLabels } = require('./plan-muscles');
+  expect(plainLabels(['quads', 'adductors', 'tibialis'])).toEqual(['Front thighs', 'Inner thighs', 'Shins']);
+  expect(plainLabels(['lats', 'upperBack', 'traps'])).toEqual(['Upper back']);
+});
