@@ -7,7 +7,7 @@ import Renderer, {
 import { getStore } from '../src/modules/workouts/store';
 import TrainingScreen from '../src/screens/workout';
 import { hydrate, KEYS, type Persistence } from '../src/shared/storage';
-import { getHistory } from '../src/modules/history/history';
+import { getHistory, saveHistory } from '../src/modules/history/history';
 import { getActiveTraining } from '../src/modules/training/training-service';
 import type { RootStackParamList } from '../src/shared/routes';
 import { usePreventRemove } from '@react-navigation/native';
@@ -440,4 +440,124 @@ test('shows Done exercise and End workout dialog before the last exercise, and D
     history: getHistory()[0].id,
     fromWorkout: true,
   });
+});
+
+// Typed-but-not-completed sets are never saved, so leaving them behind needs an explicit choice.
+const pressTestId = async (testID: string) => {
+  const target = app.root.findAll(n => n.props.testID === testID && typeof n.props.onPress === 'function')[0];
+  expect(target).toBeDefined();
+  await act(async () => { await target.props.onPress(); });
+};
+const unfinishedDialogOpen = () =>
+  app.root.findAll(n => n.props.testID === 'unfinished-confirm').length > 0 &&
+  JSON.stringify(app.toJSON()).includes('UNFINISHED SETS');
+
+test('Done workout with typed but uncompleted sets asks first and loses nothing on Go back', async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await enter('Set 1 weight in kg', '12');
+  await enter('Set 1 repetitions', '10');
+  await click('Done workout');
+  expect(unfinishedDialogOpen()).toBe(true);
+  expect(JSON.stringify(app.toJSON())).toContain('1 set is not completed');
+  expect(getHistory()).toHaveLength(0);
+
+  await pressTestId('unfinished-cancel');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ kg: 12, reps: 10, done: false });
+
+  await click('Complete set');
+  await click('Done workout');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getHistory()[0].sets).toEqual([{ exerciseId: 'goblet-squat', kg: 12, reps: 10 }]);
+});
+
+test('Finish without them saves only completed sets', async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await enter('Set 1 weight in kg', '12');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  await enter('Set 2 repetitions', '9');
+  await click('Done workout');
+  await pressTestId('unfinished-confirm');
+  expect(getHistory()[0].sets).toEqual([{ exerciseId: 'goblet-squat', kg: 12, reps: 10 }]);
+  expect(mockNav.replace).toHaveBeenCalledWith('CheckIn', { history: getHistory()[0].id, fromWorkout: true });
+});
+
+test('Done exercise and End & save ask about typed sets; pain stop never asks', async () => {
+  const upper = getStore().getWorkout('tpl-upper')!;
+  await click(upper.title);
+  await enter('Set 1 repetitions', '10');
+  await click('Done exercise');
+  expect(unfinishedDialogOpen()).toBe(true);
+  expect(getActiveTraining()?.training.exerciseIndex).toBe(0);
+  await pressTestId('unfinished-confirm');
+  expect(getActiveTraining()?.training.exerciseIndex).toBe(1);
+
+  await click('End workout');
+  await click('End & save');
+  expect(unfinishedDialogOpen()).toBe(true);
+  await pressTestId('unfinished-cancel');
+  expect(getHistory()).toHaveLength(0);
+
+  await click('End workout');
+  await click('Stop — I feel pain');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getHistory()[0].stoppedByPain).toBe(true);
+});
+
+test('empty sets move on without a question', async () => {
+  await click(getStore().getWorkout('tpl-upper')!.title);
+  await click('Done exercise');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getActiveTraining()?.training.exerciseIndex).toBe(1);
+});
+
+// Camera practice (Home → Camera → Check in) saves kg 0, or a duration when no rep was
+// counted, because the camera cannot see the load. "Use last time" must keep using the
+// last real workout for that exercise.
+const cameraPractice = (sets: any[], completedAt: string) => saveHistory({
+  id: `hs-cam-${completedAt}`,
+  sessionId: null,
+  workoutId: 'camera:goblet-squat',
+  workoutTitle: 'Squat (Camera)',
+  date: completedAt.slice(0, 10),
+  durationSec: 60,
+  stoppedByPain: false,
+  sets,
+  completedAt,
+});
+const realGobletWorkout = async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await enter('Set 1 weight in kg', '12');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  await click('Done workout');
+};
+
+test.each([
+  ['counted reps', [{ exerciseId: 'goblet-squat', kg: 0, reps: 15 }]],
+  ['no reps counted', [{ exerciseId: 'goblet-squat', durationSec: 40 }]],
+])('Use last time ignores a later camera practice (%s)', async (_label, sets) => {
+  await realGobletWorkout();
+  expect(getHistory()).toHaveLength(1);
+  jest.setSystemTime(new Date('2026-11-19T05:00:00Z'));
+  await act(async () => { await cameraPractice(sets, '2026-11-19T05:00:00.000Z'); });
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await click('Use last time');
+  expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ kg: 12, reps: 10, done: false });
+});
+
+// A walk targets "5 min". Typing "5" means 5 seconds; the field must show that once the user
+// leaves it, instead of keeping "5" on screen until the Recap says 0:05.
+test('a duration typed as plain seconds shows as m:ss after leaving the field', async () => {
+  await click('A fresh-air walk');
+  const field = () =>
+    app.root.findAll(n => n.props.accessibilityLabel === 'Set 1 duration' && typeof n.props.onChangeText === 'function')[0];
+  await enter('Set 1 duration', '5');
+  await act(async () => { field().props.onEndEditing(); });
+  expect(field().props.value).toBe('0:05');
+  expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ durationSec: 5, done: false });
+  await enter('Set 1 duration', '300');
+  await act(async () => { field().props.onEndEditing(); });
+  expect(field().props.value).toBe('5:00');
 });

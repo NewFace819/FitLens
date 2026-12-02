@@ -87,9 +87,10 @@ export function monthTotals(
   };
 }
 
-/** "48 min", "1 h 05 min", "0 min" for an empty total. Seconds round down. */
+/** "48 min", "1 h 05 min", "< 1 min" for 1–59 s, "0 min" for an empty total. Seconds round down. */
 export function formatDuration(seconds: number): string {
   const minutes = Math.floor(Math.max(0, seconds) / 60);
+  if (minutes === 0 && seconds > 0) return '< 1 min';
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
 }

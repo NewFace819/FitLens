@@ -85,3 +85,11 @@ test('formats durations, kilograms and plurals for display', () => {
   expect(plural(1, 'workout')).toBe('1 workout');
   expect(plural(3, 'workout')).toBe('3 workouts');
 });
+
+test('a workout shorter than a minute is not shown as 0 min', () => {
+  // e.g. a pain stop 40 seconds in, saved with its real duration
+  expect(formatDuration(40)).toBe('< 1 min');
+  expect(formatDuration(1)).toBe('< 1 min');
+  expect(formatDuration(60)).toBe('1 min');
+  expect(formatDuration(0)).toBe('0 min');
+});

@@ -7,6 +7,7 @@ import {
   advanceClock,
   actOnSession,
   applyLastSets,
+  enteredUnfinishedSets,
   lastSetEdits,
   setElapsedMs,
   type ActiveTraining,
@@ -22,7 +23,7 @@ import { isDurationTarget, type TrainingAction } from '../modules/training/train
 import { getExercise } from '../modules/workouts/exercises';
 import { getStore } from '../modules/workouts/store';
 import { getSession, getWeekSchedule } from '../modules/workouts/schedule';
-import { toDateKey, weekStartOf } from '../shared/dates';
+import { dayLabel, toDateKey, weekStartOf } from '../shared/dates';
 import { storageReady } from '../shared/storage';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
 import { ConfirmDialog } from '../ui/parts';
@@ -241,6 +242,31 @@ export default function WorkoutScreen() {
     }
   }, [discarded, busy, pending, session, nav]);
 
+  // Typed-but-not-completed sets are not saved; ask before moving on or finishing.
+  // A pain stop never asks: it must stop at once.
+  const [unfinished, setUnfinished] = useState<{ next: boolean; count: number } | null>(null);
+  // Keep the last question on screen while the dialog fades out, so it never reads "0 sets".
+  const lastUnfinished = useRef({ next: false, count: 1 });
+  if (unfinished) lastUnfinished.current = unfinished;
+  const shownUnfinished = unfinished ?? lastUnfinished.current;
+  const doneExercise = () => {
+    const count = current.current ? enteredUnfinishedSets(current.current, 'current') : 0;
+    if (count) setUnfinished({ next: true, count });
+    else act({ type: 'nextExercise' });
+  };
+  const finishWorkout = () => {
+    const live = current.current;
+    const count = live && !live.finishedAt ? enteredUnfinishedSets(live, 'all') : 0;
+    if (count) setUnfinished({ next: false, count });
+    else finish();
+  };
+  const confirmUnfinished = () => {
+    const choice = unfinished;
+    setUnfinished(null);
+    if (choice?.next) act({ type: 'nextExercise' });
+    else if (choice) finish();
+  };
+
   const discard = () => setConfirmDiscardOpen(true);
   const confirmDiscard = async () => {
     setConfirmDiscardOpen(false);
@@ -454,16 +480,14 @@ export default function WorkoutScreen() {
             <Button
               title="Done workout"
               disabled={busy || pending > 0}
-              onPress={() => {
-                finish();
-              }}
+              onPress={finishWorkout}
             />
           ) : (
             <>
               <Button
                 title="Done exercise"
                 disabled={locked}
-                onPress={() => act({ type: 'nextExercise' })}
+                onPress={doneExercise}
               />
               <Button
                 title="End workout"
@@ -520,7 +544,7 @@ export default function WorkoutScreen() {
             schedules.map(s => (
               <Button
                 key={s.id}
-                title={`${s.date} · ${s.time ?? 'Any time'}`}
+                title={`${getStore().getWorkout(s.workoutId)?.title ?? 'Workout'} · ${dayLabel(s.date)} · ${s.time ?? 'Any time'}`}
                 variant="secondary"
                 disabled={busy || !!initial.error || !storageReady()}
                 onPress={() => {
@@ -565,7 +589,7 @@ export default function WorkoutScreen() {
                   disabled={busy || pending > 0}
                   onPress={() => {
                     setEndDialogOpen(false);
-                    finish();
+                    finishWorkout();
                   }}
                 />
                 <Button
@@ -587,6 +611,18 @@ export default function WorkoutScreen() {
           </View>
         </Modal>
       ) : null}
+      <ConfirmDialog
+        visible={unfinished !== null}
+        eyebrow="UNFINISHED SETS"
+        title={`${shownUnfinished.count} ${shownUnfinished.count === 1 ? 'set is' : 'sets are'} not completed`}
+        message={`You entered numbers but did not tap Complete set, so ${shownUnfinished.count === 1 ? 'it' : 'they'} will not be saved.`}
+        cancelLabel="Go back"
+        confirmLabel={shownUnfinished.next ? 'Skip and continue' : 'Finish without them'}
+        cancelTestID="unfinished-cancel"
+        confirmTestID="unfinished-confirm"
+        onCancel={() => setUnfinished(null)}
+        onConfirm={confirmUnfinished}
+      />
       <ConfirmDialog
         visible={confirmDiscardOpen}
         eyebrow="DISCARD WORKOUT"
