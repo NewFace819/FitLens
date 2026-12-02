@@ -26,9 +26,8 @@ import { buildFlipbookMoments } from '../modules/insights/sample-moments';
 import { toDateKey, toLocalDate } from '../shared/dates';
 import { useStore } from '../ui/use-store';
 import {
-  OCTOBER_SAMPLE_ACTIVITIES,
   OCTOBER_SAMPLE_CARD,
-  OCTOBER_SAMPLE_WORKOUTS,
+  getOctoberSampleRecap,
   SAMPLE_DEC_HISTORY,
   SAMPLE_SEP_HISTORY,
   REFERENCE_07_FIXTURE_SUMMARY,
@@ -116,7 +115,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
   const currentRecap = useMemo(() => {
     if (!selectedMonthKey) return null;
     if (isOctoberSample) {
-      return getMonthlyRecap(selectedMonthKey, OCTOBER_SAMPLE_WORKOUTS, OCTOBER_SAMPLE_ACTIVITIES, new Date(2026, 10, 1));
+      return getOctoberSampleRecap();
     }
     if (selectedMonthKey === fixtureMonth?.monthKey) {
       if (useReferenceFixture) {

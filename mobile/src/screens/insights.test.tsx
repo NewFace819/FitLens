@@ -134,7 +134,14 @@ describe('InsightsScreen', () => {
     ReactTestRenderer.act(() => october.props.onPress());
     const monthly = root.findByType(MonthlyRecapDetail);
     expect(monthly.props.sampleRecap).toBe(true);
-    expect(monthly.props.recap).toMatchObject({ monthKey: '2026-10', workoutCount: 6, activityCount: 5 });
+    expect(monthly.props.recap).toMatchObject({
+      monthKey: '2026-10',
+      workoutCount: 12,
+      activityCount: 14,
+      activeDays: 23,
+      durationSec: 1496 * 60,
+    });
+    expect(monthly.props.recap.distanceBreakdown?.totalKm).toBeCloseTo(213);
     expect(monthly.props.onOpenWorkoutRecap).toBeUndefined();
     expect(root.findByProps({ children: 'Sample recap' })).toBeTruthy();
     expect(monthly.findAllByType(SkiaPhotoPreloader).map(preloader => preloader.props.source)).toEqual(
