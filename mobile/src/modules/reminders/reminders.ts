@@ -67,6 +67,17 @@ export function setReminder(sessionId: string | null, patch: { enabled: boolean;
   return next;
 }
 
+/**
+ * Turns the default session reminder on (15 min before) when the user never set one.
+ * Used when Build my week gives sessions a time. A default the user switched off stays off.
+ * Returns true when it was turned on.
+ */
+export function enableDefaultReminderIfUnset(): boolean {
+  if (load().some((r) => r.sessionId === null)) return false;
+  setReminder(null, { enabled: true, minutesBefore: 15 });
+  return true;
+}
+
 /** Go back to the schedule default for this session. */
 export function clearSessionReminder(sessionId: string): void {
   write(KEYS.reminders, load().filter((r) => r.sessionId !== sessionId));

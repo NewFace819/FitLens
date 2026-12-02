@@ -65,7 +65,8 @@ function adjustFor(p,loadAdjust){
 /* workouts: Workout[] (usually listWorkouts()). Only workouts that carry `goals` are suggested (the plan templates).
    Returns { weekStart, profile, adjust, sessions:[{workoutId,date,time:null}], missedDays } or null when nothing safe is available.
    adjust = { loadAdjust, reason: 'pain'|'hard'|'easy'|null, minutes, daysPerWeek } (what was actually used).
-   options.fromDate (YYYY-MM-DD, usually today): no session is put before it. missedDays = sessions wanted that no longer fit this week. */
+   options.fromDate (YYYY-MM-DD, usually today): no session is put before it. missedDays = sessions wanted that no longer fit this week.
+   options.time (HH:MM): every session gets this time, so reminders can fire. Missing or invalid → null (no set time). */
 function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
  const p=cleanProfile(profile),start=Dates.weekStartOf(weekStart);
  if(!start||!Array.isArray(workouts))return null;
@@ -82,6 +83,7 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
  pool.sort((a,b)=>Number(b.onGoal)-Number(a.onGoal)||(longerFirst?b.minutes-a.minutes:a.minutes-b.minutes)||(a.w.id<b.w.id?-1:1));
  const preferred=pool.some(c=>c.onGoal)?pool.filter(c=>c.onGoal):pool;
  const fromDate=options&&Dates.isValidDate(options.fromDate)?options.fromDate:null;
+ const time=options&&Dates.isValidTime(options.time)?options.time:null;
  const days=pickDays(start,adjust.daysPerWeek,fromDate),sessions=[];let prev=null;const used=new Map();
  days.forEach((offset,i)=>{
   // least used first, then prefer a different muscle group from the previous session, then goal order
@@ -89,7 +91,7 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
    ||Number(prev?overlaps(a.muscles,prev.muscles):0)-Number(prev?overlaps(b.muscles,prev.muscles):0)
    ||preferred.indexOf(a)-preferred.indexOf(b));
   const pick=ranked[0];used.set(pick.w.id,(used.get(pick.w.id)||0)+1);prev=pick;
-  sessions.push({workoutId:pick.w.id,date:Dates.addDays(start,offset),time:null});
+  sessions.push({workoutId:pick.w.id,date:Dates.addDays(start,offset),time});
  });
  return {weekStart:start,profile:p,adjust,sessions,missedDays:adjust.daysPerWeek-sessions.length};
 }
