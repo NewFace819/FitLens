@@ -116,7 +116,7 @@ export default function HomeScreen() {
     else if (action.type === 'resume') nav.navigate('Workout');
     else if (action.type === 'start') nav.navigate('Workout', { session: action.sessionId });
     else if (action.type === 'recap') nav.navigate('Recap', { history: action.historyId });
-    else nav.navigate('Plan');
+    else nav.navigate('Plan', action.build ? { build: true } : undefined);
   }
   const records: Activity[] = [
     ...activities,

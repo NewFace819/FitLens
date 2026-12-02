@@ -26,6 +26,14 @@ function DummyHomeScreen() {
   );
 }
 
+function DummyPlanScreen({ route }: { route: { params?: { build?: boolean } } }) {
+  return (
+    <View>
+      <Text>{route.params?.build ? 'Plan builder open' : 'Plan Screen Content'}</Text>
+    </View>
+  );
+}
+
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 
 function TestAppRoot({ initialRoute = 'Welcome' }: { initialRoute?: keyof RootStackParamList }) {
@@ -34,6 +42,7 @@ function TestAppRoot({ initialRoute = 'Welcome' }: { initialRoute?: keyof RootSt
       <RootStack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
         <RootStack.Screen name="Welcome" component={IntroductionFlow} />
         <RootStack.Screen name="Home" component={DummyHomeScreen} />
+        <RootStack.Screen name="Plan" component={DummyPlanScreen as never} />
       </RootStack.Navigator>
     </NavigationContainer>
   );
@@ -166,8 +175,8 @@ test('Real container: Full progression Welcome -> NameEntry -> Greeting -> Healt
   expect(getOnboardingStep()).toBe('completed');
   expect(isOnboardingCompleted()).toBe(true);
 
-  // Root stack has reset to Home
-  expect(findTexts(activeRenderer!)).toContain('Home Screen Content');
+  // Onboarding ends on the plan questions, with Home underneath.
+  expect(findTexts(activeRenderer!)).toContain('Plan builder open');
 });
 
 test('Real container: Resume restores HealthIntro when step is health', async () => {

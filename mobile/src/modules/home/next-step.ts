@@ -23,7 +23,7 @@ export type NextStepAction =
   | { type: 'resume' }
   | { type: 'start'; sessionId: string }
   | { type: 'recap'; historyId: string }
-  | { type: 'plan' };
+  | { type: 'plan'; build?: boolean };
 
 export type NextStep = { label: string; hint: string; action: NextStepAction };
 
@@ -60,7 +60,7 @@ export function nextStep(input: NextStepInput): NextStep {
   if (next) {
     return { label: 'See your week', hint: `Next: ${next.name} · ${dayName(next.date)}`, action: { type: 'plan' } };
   }
-  return { label: 'Plan your week', hint: 'Takes about a minute', action: { type: 'plan' } };
+  return { label: 'Plan your week', hint: 'Takes about a minute', action: { type: 'plan', build: true } };
 }
 
 /** One line for today's card when nothing is running or planned on the selected day. */

@@ -785,3 +785,16 @@ test('Build my week offers "No equipment", selected while nothing is ticked, and
     spy.mockRestore();
   }
 });
+
+test('Plan opened with build: true shows the Build my week questions straight away, once', async () => {
+  await hydrate(null);
+  const opened = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanScreen store={getStore()} today={TODAY} onStart={onStartSession} openBuilder onBuilderOpened={opened} />,
+    );
+  });
+  expect(has(tree, 'preview-draft')).toBe(true);
+  expect(opened).toHaveBeenCalledTimes(1);
+});

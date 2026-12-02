@@ -36,7 +36,8 @@ test('a fresh release Home labels Steps as sample data on the card and in its de
   // A brand-new user is sent to the plan builder.
   expect(pinned(tree!).props.accessibilityLabel).toBe('Plan your week');
   Renderer.act(() => pinned(tree!).props.onPress());
-  expect(mockNavigate).toHaveBeenCalledWith('Plan');
+  // ...straight into the Build my week questions.
+  expect(mockNavigate).toHaveBeenCalledWith('Plan', { build: true });
   Renderer.act(() => {
     tree!.root.findByProps({ accessibilityLabel: 'Steps, sample data, 3,150 steps' }).props.onPress();
   });
