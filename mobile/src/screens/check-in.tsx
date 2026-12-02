@@ -439,7 +439,7 @@ function CheckInForm({ ctx, fromWorkout }: {
         {saved && painRegionsForReview(saved, stoppedByPain).length > 0 ? (
           <View style={styles.avoidNotice}>
             <Text style={[type.caption, { color: colors.ink }]}>
-              {`Added ${regionList(painRegionsForReview(saved, stoppedByPain))} to Areas to Avoid — you can turn this off in Profile when you feel better.`}
+              {`Added ${regionList(painRegionsForReview(saved, stoppedByPain))} to your areas to avoid — you can turn this off in Profile when you feel better.`}
             </Text>
           </View>
         ) : null}

@@ -146,7 +146,7 @@ test('reporting pain in check-in syncs to profile.avoidRegions and shows Profile
 
   expect(getProfile().avoidRegions).toEqual(['knees']);
   expect(JSON.stringify(app.toJSON())).toContain(
-    'Added knees to Areas to Avoid — you can turn this off in Profile when you feel better.',
+    'Added knees to your areas to avoid — you can turn this off in Profile when you feel better.',
   );
 
   // User turns it off in Profile when they feel better.
