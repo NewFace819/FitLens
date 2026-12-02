@@ -168,3 +168,10 @@ test('fromDate: no session is planned on a day that is already over',()=>{
  // Without fromDate nothing changes.
  assert.equal(Dr.generateDraft(base,WEEK,all()).missedDays,0);
 });
+
+test('time: every session gets the usual training time; invalid or missing means no set time',()=>{
+ const base={goal:'habit',daysPerWeek:3,minutes:30,equipment:[],avoidRegions:[]};
+ assert.deepEqual(Dr.generateDraft(base,WEEK,all(),0,{time:'07:00'}).sessions.map(s=>s.time),['07:00','07:00','07:00']);
+ assert.ok(Dr.generateDraft(base,WEEK,all(),0,{time:'25:00'}).sessions.every(s=>s.time===null));
+ assert.ok(Dr.generateDraft(base,WEEK,all()).sessions.every(s=>s.time===null));
+});

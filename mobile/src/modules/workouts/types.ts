@@ -37,7 +37,7 @@ export type Draft = {
   /** Sessions wanted that didn't fit because those days of the week are already over. */
   missedDays?: number;
 };
-export type DraftOptions = { fromDate?: string };
+export type DraftOptions = { fromDate?: string; /** HH:MM for every session; null = no set time. */ time?: string | null };
 
 export type MutationResult<T> = { ok: true } & T | { ok: false; reason: string };
 

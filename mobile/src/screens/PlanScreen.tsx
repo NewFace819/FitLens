@@ -61,6 +61,8 @@ type PlanProps = {
   openBuilder?: boolean;
   /** Called once the questions were opened, so the request is not repeated. */
   onBuilderOpened?: () => void;
+  /** Called after Build my week adds timed sessions, so their reminders can be switched on. */
+  onTimedPlan?: () => void;
 };
 
 /** The profile fields Plan reads. Loosely typed: values are checked here and again in the draft model. */
@@ -72,7 +74,12 @@ type SavedProfile = {
   equipment?: readonly string[];
   avoidRegions?: readonly string[];
   trainingPlanConfigured?: true;
+  trainingTime?: string | null;
 };
+
+/** Build my week's time when the user never picked one: a time is needed for reminders to fire. */
+const DEFAULT_TRAINING_TIME = '19:00';
+const isTime = (t: unknown): t is string => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 
 /** The parts of Tu's NextWeekAdjustment Plan reads. */
 export type WeekAdjustment = {
@@ -102,7 +109,7 @@ export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): 
   return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
 }
 
-export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, openBuilder, onBuilderOpened }: PlanProps) {
+export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, openBuilder, onBuilderOpened, onTimedPlan }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
@@ -142,6 +149,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const [painAvoid, setPainAvoid] = useState<Region[]>([]);
   const [adjustMessage, setAdjustMessage] = useState<string | undefined>();
   const [minutes, setMinutes] = useState(30);
+  // Usual training time for every session the builder adds (null = no set time, so no reminders).
+  const [trainTime, setTrainTime] = useState<string | null>(DEFAULT_TRAINING_TIME);
   const [savedMinutes, setSavedMinutes] = useState<number>(DEFAULT_PROFILE.minutes);
   const [applyError, setApplyError] = useState('');
   const [isApplying, setIsApplying] = useState(false);
@@ -175,18 +184,19 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setEditError('');
   };
   // Android clock dialog in 24-hour mode, so the result never depends on the phone's 12/24-hour setting.
-  const pickOtherTime = () => {
+  const pickTime = (current: string | null, onPick: (time: string) => void) => {
     const base = new Date();
-    if (editTime) base.setHours(Number(editTime.slice(0, 2)), Number(editTime.slice(3)), 0, 0);
+    if (current) base.setHours(Number(current.slice(0, 2)), Number(current.slice(3)), 0, 0);
     DateTimePickerAndroid.open({
       value: base,
       mode: 'time',
       is24Hour: true,
       onChange: (event, date) => {
-        if (event.type === 'set' && date) setEditTime(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
+        if (event.type === 'set' && date) onPick(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
       },
     });
   };
+  const pickOtherTime = () => pickTime(editTime, setEditTime);
   const closeAdd = () => {
     setAddDate(null);
     setAddTab('saved');
@@ -297,13 +307,15 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setAvoid(locked);
     setMinutes(duration);
     setSavedMinutes(duration);
+    const savedTime = p.trainingTime === null ? null : isTime(p.trainingTime) ? p.trainingTime : DEFAULT_TRAINING_TIME;
+    setTrainTime(savedTime);
     setApplyError('');
     setDraft(p.trainingPlanConfigured === true
       ? store.generateDraft(
         { goal: savedGoal, experience: savedExperience, daysPerWeek: savedDays, minutes: duration, equipment: savedEquipment, avoidRegions: locked },
         week,
         adjustment?.loadAdjust ?? 0,
-        { fromDate: todayStr },
+        { fromDate: todayStr, time: savedTime },
       )
       : undefined);
   };
@@ -321,7 +333,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         { goal, experience, daysPerWeek: days, minutes, equipment, avoidRegions: [...new Set([...lockedAvoid, ...avoid])] },
         target,
         adjustment?.loadAdjust ?? 0,
-        { fromDate: todayStr },
+        { fromDate: todayStr, time: trainTime },
       ),
     );
   };
@@ -349,6 +361,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         return;
       }
       bump();
+      if (draft.sessions.some(s => s.time)) onTimedPlan?.();
       if (savePreferences && !(await savePreferences({
         goal,
         experience,
@@ -357,6 +370,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         equipment,
         avoidRegions: avoid.filter(region => !painAvoid.includes(region)),
         trainingPlanConfigured: true,
+        trainingTime: trainTime,
       }))) {
         setApplyError('Your plan was applied, but your preferences couldn’t be saved. Please try again.');
         return;
@@ -918,6 +932,30 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   />
                 ))}
               </View>
+              <Text style={styles.group}>When do you usually train?</Text>
+              <View style={styles.chips}>
+                {PRESETS.map(t => (
+                  <Chip
+                    key={t.time}
+                    testID={`train-time-${t.time}`}
+                    label={`${t.label} ${t.time}`}
+                    selected={trainTime === t.time}
+                    onPress={() => setTrainTime(t.time)}
+                  />
+                ))}
+                <Chip
+                  testID="train-time-other"
+                  label={trainTime !== null && !PRESETS.some(t => t.time === trainTime) ? `${trainTime} · Change` : 'Other time…'}
+                  selected={trainTime !== null && !PRESETS.some(t => t.time === trainTime)}
+                  onPress={() => pickTime(trainTime, setTrainTime)}
+                />
+                <Chip testID="train-time-none" label="No set time" selected={trainTime === null} onPress={() => setTrainTime(null)} />
+              </View>
+              <Text style={styles.sessionMeta} testID="train-time-note">
+                {trainTime === null
+                  ? 'Without a time, FitLens can’t remind you before a session. You can add one to each session later.'
+                  : 'Every session gets this time, so your reminders know when to nudge you. You can change any session later.'}
+              </Text>
               <Text style={styles.group}>Equipment you have</Text>
               <View style={styles.chips}>
                 {/* Nothing ticked already meant bodyweight only; say so, so nobody ticks "Mat" just to answer. */}
@@ -994,7 +1032,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                 draft.sessions.map(s => (
                   <View key={s.date} style={styles.pick}>
                     <Text style={styles.sessionTitle} testID="draft-day">
-                      {s.date === todayStr ? 'Today' : DAYS[dates.indexOf(s.date)]} · {fmt(s.date)}
+                      {s.date === todayStr ? 'Today' : DAYS[dates.indexOf(s.date)]} · {fmt(s.date)}{s.time ? ` · ${s.time}` : ''}
                     </Text>
                     <Text style={styles.sessionMeta} testID="draft-row">
                       {titleOf(s.workoutId)}

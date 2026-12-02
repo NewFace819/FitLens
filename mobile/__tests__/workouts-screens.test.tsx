@@ -15,6 +15,8 @@ import PlanScreen, { adjustNote, type WeekAdjustment } from '../src/screens/Plan
 import WorkoutsScreen from '../src/screens/WorkoutsScreen';
 import { hydrate, KEYS, localStorageView, write } from '../src/shared/storage';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { notificationPlan } from '../src/modules/reminders/reminder-model';
+import { enableDefaultReminderIfUnset, getReminder, setReminder } from '../src/modules/reminders/reminders';
 
 const clock = DateTimePickerAndroid as unknown as { nextTime: string | null; open: jest.Mock };
 
@@ -840,4 +842,58 @@ test('with fewer days left than sessions, the builder says so and can plan next 
   expect(tree.root.findAll(n => n.props.testID === 'draft-row' && typeof n.type === 'string')).toHaveLength(5);
   await press(tree, 'apply-draft');
   expect(getStore().getWeekSchedule('2026-11-16')).toHaveLength(5);
+});
+
+test('Build my week gives every session the usual training time, so reminders can fire', async () => {
+  const { tree } = await render();
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week');
+  // Never asked before: Evening 19:00 is picked so reminders work out of the box.
+  expect(byId(tree, 'train-time-19:00').props.selected).toBe(true);
+  await press(tree, 'train-time-07:00');
+  await press(tree, 'preview-draft');
+  expect(text(tree)).toContain('07:00');
+  await press(tree, 'apply-draft');
+  const week = getStore().getWeekSchedule('2026-11-09');
+  expect(week.map(s => s.time)).toEqual(['07:00', '07:00', '07:00']);
+  expect(getProfile().trainingTime).toBe('07:00');
+  // With a time (and the default reminder on), each session in the future gets a reminder.
+  const plan = notificationPlan(
+    week.map(s => ({ id: s.id, date: s.date, time: s.time, status: s.status, title: 'x' })),
+    [{ id: 'rm-default', sessionId: null, enabled: true, minutesBefore: 15 }],
+    new Date(2026, 10, 12, 6, 0),
+  );
+  expect(plan).toHaveLength(3);
+});
+
+test('a timed plan switches the default reminder on, unless the user set it before', async () => {
+  await hydrate(null);
+  const onTimedPlan = jest.fn(enableDefaultReminderIfUnset);
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanScreen store={getStore()} today={TODAY} onStart={onStartSession} openBuilder onTimedPlan={onTimedPlan} />,
+    );
+  });
+  await press(tree, 'preview-draft');
+  await press(tree, 'apply-draft');
+  expect(onTimedPlan).toHaveBeenCalledTimes(1);
+  expect(getReminder(null)).toMatchObject({ enabled: true, minutesBefore: 15 });
+  // Switched off by the user: building again keeps it off.
+  setReminder(null, { enabled: false, minutesBefore: 30 });
+  expect(enableDefaultReminderIfUnset()).toBe(false);
+  expect(getReminder(null)).toMatchObject({ enabled: false, minutesBefore: 30 });
+  ReactTestRenderer.act(() => tree.unmount());
+});
+
+test('"No set time" is remembered and explains that reminders need a time', async () => {
+  const { tree } = await render();
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week');
+  await press(tree, 'train-time-none');
+  expect(text(tree)).toContain('Without a time, FitLens can’t remind you');
+  await press(tree, 'preview-draft');
+  await press(tree, 'apply-draft');
+  expect(getStore().getWeekSchedule('2026-11-09').every(s => s.time === null)).toBe(true);
+  expect(getProfile().trainingTime).toBeNull();
 });
