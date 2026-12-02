@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import Svg, { Rect, SvgXml } from 'react-native-svg';
+import { SvgXml } from 'react-native-svg';
 import { timeIcon } from './prototypeAssets';
 import { styles as s, colors, Button } from './primitives';
 import { StepSun } from './StepSun';
@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 import { Mascot } from '../mascot/MascotView';
 import { Activity as Entry } from '../activity/activity';
 import { addDays, weekStartOf, toDateKey } from '../../shared/dates';
+import { quietDayLine } from './next-step';
 const today = () => toDateKey(new Date());
 export type HomeDestination = 'workouts' | 'plan' | 'steps';
 export type HomePlan = {
@@ -89,6 +90,8 @@ export function ActivitySection({
     </View>
   );
 }
+export type HomeStrength = { level: number; name: string; hint: string; progress: number };
+export type HomeWeek = { done: number; goal: number; paused?: boolean };
 export function HomeScreen({
   entries,
   plans = [],
@@ -97,12 +100,16 @@ export function HomeScreen({
   onLog,
   error,
   retry,
+  date: controlledDate,
   onDateChange,
-  onSession,
   onAccount,
   inProgress,
-  onResume,
   onPracticeCamera,
+  strength,
+  week,
+  onRhythm,
+  next,
+  doneToday,
 }: {
   entries: Entry[];
   plans?: HomePlan[];
@@ -111,21 +118,28 @@ export function HomeScreen({
   onLog: (date: string) => void;
   error: boolean;
   retry: () => void;
+  /** Selected day; when given, the screen owns it (so the pinned button can jump back to today). */
+  date?: string;
   onDateChange?: (date: string) => void;
-  onSession?: (id: string) => void;
   onAccount?: () => void;
   inProgress?: HomeInProgress | null;
-  onResume?: () => void;
   onPracticeCamera?: () => void;
+  strength?: HomeStrength;
+  week?: HomeWeek;
+  onRhythm?: () => void;
+  next?: { name: string; date: string } | null;
+  doneToday?: { historyId: string } | null;
 }) {
-  const [date, setDate] = useState(today());
-  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
-  useEffect(() => {
-    onDateChange?.(date);
-  }, [date, onDateChange]);
+  const [ownDate, setOwnDate] = useState(today());
+  const date = controlledDate ?? ownDate;
+  const setDate = (d: string) => {
+    setOwnDate(d);
+    onDateChange?.(d);
+  };
   const shift = addDays;
   const first = weekStartOf(date);
   const todayKey = today();
+  const thisWeek = first === weekStartOf(todayKey);
   const isToday = date === todayKey;
   const isPast = date < todayKey;
   const isFuture = date > todayKey;
@@ -133,11 +147,43 @@ export function HomeScreen({
   const planned = isPast ? undefined : plans.find(p => p.date === date);
   // An unfinished workout wins over today's schedule, so Home never invites a second start.
   const live = isToday && inProgress ? inProgress : null;
-  const dark = Boolean(planned || live);
   const dateLabel = new Date(date + 'T12:00:00').toLocaleDateString('en', {
     month: 'short',
     day: 'numeric',
   });
+  const quiet = quietDayLine({ date, today: todayKey, doneToday, next });
+  const eyebrow = live
+    ? 'In progress'
+    : planned
+      ? `Scheduled${planned.time ? ` · ${planned.time}` : ''}`
+      : isPast && records.length > 0
+        ? `Completed on ${dateLabel}`
+        : null;
+  const title = error
+    ? 'Activity couldn’t be loaded.'
+    : live
+      ? live.title
+      : planned
+        ? planned.name
+        : isPast
+          ? records.length > 0
+            ? `${records.length} ${records.length === 1 ? 'session' : 'sessions'} recorded`
+            : 'No recorded activity.'
+          : quiet.title;
+  const detail = error
+    ? null
+    : live
+      ? live.detail
+      : planned
+        ? [
+            planned.minutes ? planned.minutes + ' min' : null,
+            planned.exercises ? planned.exercises + ' exercises' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : isPast
+          ? null
+          : quiet.detail;
   return (
     <View style={{ gap: 14 }}>
       <View>
@@ -186,15 +232,54 @@ export function HomeScreen({
           </Pressable>
         )}
       </View>
+      {strength && (
+        <View testID="home-strength" style={{ gap: 6 }}>
+          <View style={s.row}>
+            <Text style={{ color: colors.ink, fontSize: 14, fontWeight: '600' }}>
+              Strength · Level {strength.level} {strength.name}
+            </Text>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>{strength.hint}</Text>
+          </View>
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel="Progress to the next strength level"
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(strength.progress * 100) }}
+            style={{ height: 6, borderRadius: 3, backgroundColor: '#dce2d4' }}
+          >
+            <View
+              style={{
+                height: 6,
+                borderRadius: 3,
+                width: `${Math.round(strength.progress * 100)}%`,
+                backgroundColor: '#c9822f',
+              }}
+            />
+          </View>
+        </View>
+      )}
       <View style={s.row}>
-        <Text style={s.heading}>
-          {first === weekStartOf(today())
-            ? 'This week'
-            : new Date(first + 'T12:00:00').toLocaleDateString('en', {
-              month: 'short',
-              day: 'numeric',
-            })}
-        </Text>
+        <Pressable
+          accessibilityRole={onRhythm ? 'button' : undefined}
+          accessibilityLabel={onRhythm ? 'View rhythm' : undefined}
+          disabled={!onRhythm}
+          onPress={onRhythm}
+          style={{ flexShrink: 1, gap: 2 }}
+        >
+          <Text style={s.heading}>
+            {thisWeek
+              ? 'This week'
+              : new Date(first + 'T12:00:00').toLocaleDateString('en', {
+                  month: 'short',
+                  day: 'numeric',
+                })}
+            {onRhythm ? ' ›' : ''}
+          </Text>
+          {week && thisWeek && (
+            <Text testID="home-week-goal" style={{ color: colors.muted, fontSize: 12 }}>
+              {week.done} of {week.goal} sessions{week.paused ? ' · Paused' : ''}
+            </Text>
+          )}
+        </Pressable>
         <View style={{ flexDirection: 'row' }}>
           {[-7, 7].map(delta => (
             <Pressable
@@ -218,12 +303,13 @@ export function HomeScreen({
         {Array.from({ length: 7 }, (_, i) => {
           const d = shift(first, i);
           const selected = d === date;
-          const currentDay = d === today();
+          const currentDay = d === todayKey;
+          const marked = entries.some(e => e.date === d) || plans.some(p => p.date === d);
           return (
             <Pressable
               key={d}
               accessibilityRole="button"
-              accessibilityLabel={currentDay ? `${d}, today` : d}
+              accessibilityLabel={`${d}${currentDay ? ', today' : ''}${marked ? ', has activity' : ''}`}
               accessibilityState={{ selected }}
               onPress={() => setDate(d)}
               style={{
@@ -266,109 +352,34 @@ export function HomeScreen({
                   {Number(d.slice(-2))}
                 </Text>
               </View>
-              <Text style={{ color: colors.muted, fontSize: 10 }}>
-                {entries.some(e => e.date === d) ||
-                  plans.some(p => p.date === d)
-                  ? '●'
-                  : ' '}
-              </Text>
+              <Text style={{ color: colors.muted, fontSize: 10 }}>{marked ? '●' : ' '}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Text style={{ color: colors.muted, fontSize: 11 }}>
-        ● Planned or recorded activity
-      </Text>
-      <View style={[s.row, { minHeight: 40, paddingHorizontal: 20 }]}>
-        <Text style={s.body}>
-          {isToday ? 'Today, ' : ''}
-          {dateLabel}
-        </Text>
-        {!isToday && (
-          <Button
-            quiet
-            label="Back to today"
-            onPress={() => setDate(todayKey)}
-          />
-        )}
-      </View>
       <View
-        onLayout={event => {
-          const { width, height } = event.nativeEvent.layout;
-          setStageSize(previous =>
-            previous.width === width && previous.height === height
-              ? previous
-              : { width, height },
-          );
+        testID="home-day-card"
+        style={{
+          gap: 4,
+          padding: 16,
+          borderRadius: 22,
+          borderWidth: 1,
+          borderColor: '#dce3d4',
+          backgroundColor: '#fbfaf5',
         }}
-        style={[
-          s.card,
-          {
-            backgroundColor: 'transparent',
-            borderRadius: 30,
-            gap: 10,
-          },
-        ]}
       >
-        {dark && (
-          <Svg
-            pointerEvents="none"
-            width={stageSize.width}
-            height={stageSize.height}
-            style={{ position: 'absolute', left: 0, top: 0 }}
-          >
-            <Rect
-              width={stageSize.width}
-              height={stageSize.height}
-              rx={30}
-              fill="#29483b"
-            />
-          </Svg>
-        )}
-        {live ? (
-          <Text style={{ color: '#d1dfbd', fontSize: 13 }}>In progress</Text>
-        ) : planned ? (
-          <Text style={{ color: '#d1dfbd', fontSize: 13 }}>
-            Scheduled{planned.time ? ` · ${planned.time}` : ''}
-          </Text>
-        ) : isPast && records.length > 0 ? (
-          <Text style={{ color: colors.muted, fontSize: 13 }}>
-            Completed on {dateLabel}
-          </Text>
-        ) : null}
-        <Text style={[s.title, dark && { color: '#fff9ec' }]}>
-          {error
-            ? 'Activity couldn’t be loaded.'
-            : live
-              ? live.title
-              : planned
-                ? planned.name
-                : isPast
-                  ? records.length > 0
-                    ? `${records.length} ${
-                        records.length === 1 ? 'session' : 'sessions'
-                      } recorded`
-                    : 'No recorded activity.'
-                  : 'No workout scheduled.'}
+        <Text style={{ color: colors.muted, fontSize: 12 }}>
+          {(isToday ? 'Today, ' : '') + dateLabel + (eyebrow ? ` · ${eyebrow}` : '')}
         </Text>
+        <Text style={s.heading}>{title}</Text>
         {error ? (
           <Button label="Try again" onPress={retry} />
         ) : (
           <>
-            {live && <Text style={{ color: '#d1dfbd' }}>{live.detail}</Text>}
+            {detail ? <Text style={s.body}>{detail}</Text> : null}
             {live && planned && (
-              <Text style={{ color: '#d1dfbd', fontSize: 12 }}>
+              <Text style={{ color: colors.muted, fontSize: 12 }}>
                 Also scheduled today: {planned.name}
-              </Text>
-            )}
-            {!live && planned && (
-              <Text style={{ color: '#d1dfbd' }}>
-                {[
-                  planned.minutes ? planned.minutes + ' min' : null,
-                  planned.exercises ? planned.exercises + ' exercises' : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
               </Text>
             )}
             {isPast &&
@@ -376,69 +387,21 @@ export function HomeScreen({
                 <View
                   key={e.id}
                   style={{
-                    paddingVertical: 10,
+                    paddingVertical: 8,
                     borderBottomWidth: 1,
                     borderBottomColor: colors.rule,
                   }}
                 >
-                  <Text style={s.heading}>{e.name}</Text>
-                  <Text style={s.body}>
-                    {Math.round(e.durationSec / 60)} min
-                  </Text>
+                  <Text style={{ color: colors.ink, fontSize: 15, fontWeight: '600' }}>{e.name}</Text>
+                  <Text style={s.body}>{Math.round(e.durationSec / 60)} min</Text>
                 </View>
               ))}
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: 8,
-                marginTop: 6,
-              }}
-            >
-              {!isPast && (
-                <Button
-                  inverse={dark}
-                  label={
-                    live
-                      ? 'Resume workout'
-                      : planned
-                        ? isToday
-                          ? 'Start workout'
-                          : 'View in Plan'
-                        : isFuture
-                          ? 'Schedule workout'
-                          : 'Choose a workout'
-                  }
-                  onPress={() =>
-                    live && onResume
-                      ? onResume()
-                      : planned && onSession
-                        ? onSession(planned.id)
-                        : go(isFuture ? 'plan' : 'workouts')
-                  }
-                />
-              )}
-              {!isFuture && (
-                <Button
-                  inverse={dark}
-                  label="Log activity"
-                  onPress={() => onLog(date)}
-                />
-              )}
-            </View>
           </>
         )}
       </View>
-      {isToday && onPracticeCamera && (
-        <Button
-          label="Practice with camera"
-          onPress={onPracticeCamera}
-        />
-      )}
       {!isFuture && (
         <>
-          <Text style={[s.heading, { marginTop: 10 }]}>
+          <Text style={s.heading}>
             {isToday ? 'Today’s activity' : `${dateLabel} activity`}
           </Text>
           <ActivitySection
@@ -446,8 +409,57 @@ export function HomeScreen({
             workouts={workouts}
             onSteps={() => go('steps')}
           />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -18 }}>
+            <Button quiet label="Log activity" onPress={() => onLog(date)} />
+            {isToday && onPracticeCamera && (
+              <Button quiet label="Camera practice" onPress={onPracticeCamera} />
+            )}
+          </View>
         </>
       )}
+    </View>
+  );
+}
+
+/** The single primary action, pinned just above the dock (rendered outside the scroll view). */
+export function NextStepBar({ label, hint, onPress }: { label: string; hint: string; onPress: () => void }) {
+  return (
+    <View
+      testID="home-next-step"
+      style={{
+        paddingHorizontal: 20,
+        paddingTop: 10,
+        paddingBottom: 6,
+        gap: 4,
+        borderTopWidth: 1,
+        borderTopColor: '#e6e8de',
+        backgroundColor: colors.paper,
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={hint || undefined}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          minHeight: 52,
+          borderRadius: 26,
+          paddingHorizontal: 20,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.primary,
+          opacity: pressed ? 0.8 : 1,
+        })}
+      >
+        <Text numberOfLines={1} style={{ color: '#fffef9', fontSize: 16, fontWeight: '700' }}>
+          {label}
+        </Text>
+      </Pressable>
+      {hint ? (
+        <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12, textAlign: 'center' }}>
+          {hint}
+        </Text>
+      ) : null}
     </View>
   );
 }
