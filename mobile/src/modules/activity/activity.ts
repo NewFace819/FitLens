@@ -142,7 +142,7 @@ export function removeActivity(id: string): boolean {
 }
 
 /** Synthetic outdoor & endurance sessions across months for rich demo charts & Flipbook. */
-export function seedActivities(today: DateKey): void {
+export function buildSampleActivities(today: DateKey): Activity[] {
   const templates: Array<{
     daysAgo: number;
     type: ActivityType;
@@ -205,27 +205,31 @@ export function seedActivities(today: DateKey): void {
     { daysAgo: 393, type: 'walk', name: 'Town Square Walk', durationSec: 40 * 60, distanceKm: 3.4, elevationM: 14, effort: 'easy', hourUtc: '18:00:00Z', note: 'Evening steps.' },
   ];
 
-  const seeded: Activity[] = [];
-  templates.forEach((tpl, idx) => {
+  return templates.map((tpl, idx) => {
     const date = addDays(today, -tpl.daysAgo);
+    return {
+      id: `ac-seed${idx}`,
+      type: tpl.type,
+      name: tpl.name,
+      date,
+      durationSec: tpl.durationSec,
+      distanceKm: tpl.distanceKm,
+      elevationM: tpl.elevationM,
+      note: tpl.note,
+      effort: tpl.effort,
+      at: `${date}T${tpl.hourUtc}`,
+      source: 'manual',
+    };
+  });
+}
+
+export function seedActivities(today: DateKey): void {
+  const seeded = buildSampleActivities(today).flatMap(entry => {
     try {
-      seeded.push(
-        validateActivity({
-          id: `ac-seed${idx}`,
-          type: tpl.type,
-          name: tpl.name,
-          date,
-          durationSec: tpl.durationSec,
-          distanceKm: tpl.distanceKm,
-          elevationM: tpl.elevationM,
-          note: tpl.note,
-          effort: tpl.effort,
-          at: `${date}T${tpl.hourUtc}`,
-          source: 'manual',
-        }),
-      );
+      return [validateActivity(entry)];
     } catch {
       // Ignore if test runs with a synthetic clock vs device clock mismatch
+      return [];
     }
   });
   write(KEYS.activities, seeded);

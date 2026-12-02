@@ -7,6 +7,9 @@ import { InsightsOverview } from '../modules/insights/InsightsOverview';
 import { MonthlyRecapDetail } from '../modules/insights/MonthlyRecapDetail';
 import { getMonthlyRecap, getRecapCarouselMonths, type MonthSummary } from '../modules/insights/monthly-recap-model';
 import type { HistoryEntry } from '../modules/history/history';
+import { buildSampleActivities } from '../modules/activity/activity';
+import { toLocalDate } from '../shared/dates';
+import { buildInsightsSampleHistory } from '../shared/seed';
 
 export const LONG_MONTH_FIXTURE: MonthSummary = {
   monthKey: '2026-09',
@@ -295,23 +298,16 @@ export const OCTOBER_SAMPLE_CARD = {
   sample: true,
 };
 
-function toOctober(date: string) {
-  return date.replace(/^(\d{4})-09-/, '$1-10-');
+export function getOctoberSampleRecap() {
+  // Match the date the Android test profile was seeded, including comparison months.
+  const seedDate = '2026-11-30';
+  return getMonthlyRecap(
+    OCTOBER_SAMPLE_CARD.monthKey,
+    buildInsightsSampleHistory(seedDate),
+    buildSampleActivities(seedDate),
+    toLocalDate(seedDate, '00:00'),
+  );
 }
-
-// Reuse the designed recap and its previous-year baseline at the October demo dates.
-export const OCTOBER_SAMPLE_WORKOUTS = REFERENCE_07_WORKOUTS.map(entry => ({
-  ...entry,
-  date: toOctober(entry.date),
-  completedAt: entry.completedAt ? toOctober(entry.completedAt) : undefined,
-}));
-
-export const OCTOBER_SAMPLE_ACTIVITIES = REFERENCE_07_ACTIVITIES.map(entry => ({
-  ...entry,
-  date: toOctober(entry.date),
-  at: toOctober(entry.at),
-  completedAt: toOctober(entry.completedAt),
-}));
 
 export function InsightsLongMonthFixtureScreen({
   onSelectMonth,
