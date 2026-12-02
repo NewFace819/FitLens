@@ -212,6 +212,7 @@ export default function HomeScreen({
           inProgress={inProgress}
           onPracticeCamera={() => setOverlay('camera')}
           steps={steps}
+          stepsHistory={stepsHistory}
           onConnectSteps={() => nav.navigate('Profile')}
           strength={{
             level: strength.level,
@@ -281,7 +282,7 @@ export default function HomeScreen({
                   enabled
                 />
               ) : overlay === 'steps' ? (
-                <StepsScreen today={steps} history={stepsHistory} />
+                <StepsScreen today={steps} history={stepsHistory} initialDate={date} />
               ) : overlay === 'camera' ? (
                 <>
                   <Text style={s.title}>Practice with camera</Text>

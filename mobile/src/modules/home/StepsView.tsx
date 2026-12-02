@@ -23,12 +23,15 @@ export function StepsScreen({
   today,
   history,
   todayDate,
+  initialDate,
 }: {
   today?: TodaySteps;
   history?: StepsByDate;
   todayDate?: DateKey;
+  initialDate?: DateKey;
 } = {}) {
   const todayKey = todayDate ?? toDateKey(new Date());
+  const startDate = initialDate && initialDate <= todayKey ? initialDate : todayKey;
   const todayReal =
     today && (today.status === 'steps' || today.status === 'no-data')
       ? today.status === 'steps'
@@ -46,8 +49,8 @@ export function StepsScreen({
   const currentWeekStart = weekStartOf(todayKey);
   const earliestWeekStart = addDays(currentWeekStart, -7 * MAX_WEEKS_BACK);
 
-  const [selectedDate, setSelectedDate] = useState<DateKey>(todayKey);
-  const [weekStart, setWeekStart] = useState<DateKey>(currentWeekStart);
+  const [selectedDate, setSelectedDate] = useState<DateKey>(startDate);
+  const [weekStart, setWeekStart] = useState<DateKey>(weekStartOf(startDate));
   const [sampleDay, setSampleDay] = useState<keyof typeof days>(SAMPLE_STEPS_DAY);
   const [info, setInfo] = useState(false);
 
