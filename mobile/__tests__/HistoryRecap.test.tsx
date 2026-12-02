@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import HistoryScreen from '../src/screens/history';
 import RecapScreen from '../src/screens/recap';
 import { hydrate, type Persistence } from '../src/shared/storage';
-import { appendReviewDurable, saveHistory } from '../src/modules/history/history';
+import { appendReviewDurable, getHistory, getReview, saveHistory } from '../src/modules/history/history';
 import { buildReview } from '../src/modules/checkin/review-model';
 
 const mockNavigate = jest.fn();
@@ -187,4 +187,37 @@ test('recap lets the user share a past workout card to Facebook', async () => {
   } finally {
     delete NativeModules.FitLensCheckInPhoto;
   }
+});
+
+test('history manage sheet can remove a check-in while keeping the workout, or delete the workout', async () => {
+  await seed();
+  await render(<HistoryScreen />);
+  expect(shows('Effort 7/10')).toBe(true);
+
+  const manageBtn = app.root.findByProps({ testID: 'history-manage-hs-fri' });
+  await act(async () => { manageBtn.props.onPress(); });
+  await act(async () => {
+    app.root.findByProps({ testID: 'history-action-remove-checkin' }).props.onPress();
+  });
+  await act(async () => {
+    await app.root.findByProps({ testID: 'history-confirm-destructive' }).props.onPress();
+  });
+
+  expect(getReview('hs-fri')).toBeNull();
+  expect(getHistory().some(h => h.id === 'hs-fri')).toBe(true);
+  expect(shows('Effort 7/10')).toBe(false);
+  expect(shows('Legs at home')).toBe(true);
+
+  await act(async () => {
+    app.root.findByProps({ testID: 'history-manage-hs-fri' }).props.onPress();
+  });
+  await act(async () => {
+    app.root.findByProps({ testID: 'history-action-delete-workout' }).props.onPress();
+  });
+  await act(async () => {
+    await app.root.findByProps({ testID: 'history-confirm-destructive' }).props.onPress();
+  });
+
+  expect(getHistory().some(h => h.id === 'hs-fri')).toBe(false);
+  expect(shows('Legs at home')).toBe(false);
 });

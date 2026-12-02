@@ -118,6 +118,34 @@ export async function appendReviewDurable(review: Review): Promise<Review> {
   return saved;
 }
 
+/** Durably removes the check-in review for a history entry; returns the removed review if any. */
+export async function deleteReviewDurable(historyId: string): Promise<Review | null> {
+  let removed: Review | null = null;
+  await updateDurable(KEYS.reviews, data => {
+    const list = parseReviews(data);
+    removed = list.find(r => r.historyId === historyId) ?? null;
+    if (!removed) return list;
+    return list.filter(r => r.historyId !== historyId);
+  });
+  return removed;
+}
+
+/** Durably removes a workout history entry and its associated check-in review (if any). */
+export async function deleteHistoryDurable(
+  historyId: string,
+): Promise<{ removedEntry: boolean; removedReview: Review | null }> {
+  const removedReview = await deleteReviewDurable(historyId);
+  let removedEntry = false;
+  await updateDurable(KEYS.history, data => {
+    const entries = parseHistory(data, isDateKey);
+    const exists = entries.some(h => h.id === historyId);
+    removedEntry = exists;
+    if (!exists) return entries;
+    return entries.filter(h => h.id !== historyId);
+  });
+  return { removedEntry, removedReview };
+}
+
 export const getReview = (historyId: string): Review | null =>
   allReviews().find(r => r.historyId === historyId) ?? null;
 export function getReviews(

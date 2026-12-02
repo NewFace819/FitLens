@@ -2,9 +2,9 @@
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { getCheckInContext } from '../modules/checkin/checkin';
-import { shareCheckInToFacebook } from '../modules/checkin/photo';
+import { deleteCheckInPhoto, shareCheckInToFacebook } from '../modules/checkin/photo';
 import { DEFAULT_RPE, effortLevel } from '../modules/checkin/review-model';
-import { getHistory, type SetRecord } from '../modules/history/history';
+import { deleteReviewDurable, getHistory, type SetRecord } from '../modules/history/history';
 import {
   formatDuration,
   formatKg,
@@ -16,6 +16,7 @@ import { getRhythm } from '../modules/rhythm/rhythm';
 import { goHome, useAppNavigation, useAppRoute } from '../navigation';
 import { dayLabel, shortDate } from '../shared/dates';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
+import { ConfirmDialog } from '../ui/parts';
 import { colors, effortColors, radius, space, type } from '../ui/theme';
 import { useStore } from '../ui/use-store';
 import StatTile from './history-stat';
@@ -51,6 +52,9 @@ export default function RecapScreen() {
   const historyId = useAppRoute<'Recap'>().params?.history;
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState('');
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
   useStore();
   const recap = historyId ? getCheckInContext(historyId) : null;
   if (!recap) {
@@ -92,6 +96,22 @@ export default function RecapScreen() {
       setShareError('Couldn’t open Facebook share. Please try again.');
     } finally {
       setSharing(false);
+    }
+  };
+  const removeCheckIn = async () => {
+    if (removing) return;
+    setRemoving(true);
+    setRemoveError('');
+    try {
+      const removed = await deleteReviewDurable(entry.id);
+      if (removed?.photoUri) {
+        await deleteCheckInPhoto(removed.photoUri);
+      }
+      setConfirmRemoveOpen(false);
+    } catch {
+      setRemoveError('Couldn’t remove this check-in. Please try again.');
+    } finally {
+      setRemoving(false);
     }
   };
   const setsByExercise = new Map<string, SetRecord[]>();
@@ -172,7 +192,33 @@ export default function RecapScreen() {
         style={{ marginTop: space.sm }}
         onPress={() => nav.navigate('CheckIn', { history: entry.id })}
       />
+      {existing ? (
+        <Button
+          title="Remove check-in"
+          variant="text"
+          onPress={() => {
+            setRemoveError('');
+            setConfirmRemoveOpen(true);
+          }}
+        />
+      ) : null}
       <Button title="All workouts" variant="text" onPress={() => nav.popTo('History')} />
+      <ConfirmDialog
+        visible={confirmRemoveOpen}
+        eyebrow="REMOVE CHECK-IN"
+        title="Remove this check-in?"
+        message="Your effort rating, body notes, and check-in photo will be cleared. Your workout sets stay in history."
+        note={removeError || undefined}
+        cancelLabel="Keep it"
+        confirmLabel={removing ? 'Removing…' : 'Remove'}
+        tone="danger"
+        cancelTestID="recap-remove-cancel"
+        confirmTestID="recap-remove-confirm"
+        onCancel={() => {
+          if (!removing) setConfirmRemoveOpen(false);
+        }}
+        onConfirm={removeCheckIn}
+      />
     </Screen>
   );
 }
