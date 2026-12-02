@@ -898,6 +898,13 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               </View>
               <Text style={styles.group}>Equipment you have</Text>
               <View style={styles.chips}>
+                {/* Nothing ticked already meant bodyweight only; say so, so nobody ticks "Mat" just to answer. */}
+                <Chip
+                  testID="equip-none"
+                  label="No equipment"
+                  selected={equipment.length === 0}
+                  onPress={() => setEquipment([])}
+                />
                 {EQUIPMENT_OPTIONS.map(({ value: e }) => (
                   <Chip
                     key={e}
