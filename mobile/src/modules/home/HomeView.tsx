@@ -79,15 +79,16 @@ export function ActivitySection({
           <Text style={stepsNote}>Steps for past days aren’t shown yet. Today’s steps appear here.</Text>
         </View>
       ) : steps.status === 'steps' || steps.status === 'no-data' ? (
-        <View
+        <Pressable
           testID="steps-today"
-          accessible
-          accessibilityLabel={`Steps today, ${(steps.status === 'steps' ? steps.steps : 0).toLocaleString('en')} steps`}
+          accessibilityRole="button"
+          accessibilityLabel={`Steps today, ${(steps.status === 'steps' ? steps.steps : 0).toLocaleString('en')} steps. Open Steps`}
+          onPress={onSteps}
           style={stepsCard}
         >
-          <Text style={s.body}>Steps</Text>
+          <Text style={s.body}>Steps ›</Text>
           <StepSun size={126} steps={steps.status === 'steps' ? steps.steps : 0} caption="TODAY" />
-        </View>
+        </Pressable>
       ) : steps.status === 'loading' ? (
         <View testID="steps-loading" style={stepsCard}>
           <Text style={s.body}>Steps</Text>
