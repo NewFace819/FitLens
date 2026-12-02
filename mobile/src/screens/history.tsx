@@ -206,14 +206,16 @@ export default function HistoryScreen() {
         right={
           selecting ? (
             <Pressable
-              testID="history-select-done"
+              testID="history-select-all"
               accessibilityRole="button"
-              accessibilityLabel="Cancel selection"
-              onPress={exitSelectMode}
+              accessibilityLabel={allSelected ? 'Clear all selected' : 'Select all workouts'}
+              onPress={toggleSelectAll}
               hitSlop={8}
-              style={({ pressed }) => [styles.donePill, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.selectAllPill, pressed && styles.pressed]}
             >
-              <Text style={styles.donePillText}>Done</Text>
+              <Text style={styles.selectAllText}>
+                {allSelected ? 'Clear' : 'Select all'}
+              </Text>
             </Pressable>
           ) : (
             <Pressable
@@ -245,22 +247,7 @@ export default function HistoryScreen() {
             <StatTile label="Rhythm streak" value={plural(streak, 'week')} />
           </View>
         </View>
-      ) : (
-        <View style={styles.selectBanner}>
-          <Text style={type.caption}>Tap workouts to select them for deletion.</Text>
-          <Pressable
-            testID="history-select-all"
-            accessibilityRole="button"
-            onPress={toggleSelectAll}
-            hitSlop={8}
-            style={({ pressed }) => [styles.selectAllBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.selectAllText}>
-              {allSelected ? 'Clear all' : 'Select all'}
-            </Text>
-          </Pressable>
-        </View>
-      )}
+      ) : null}
 
       {groupByWeek(entries).map(week => (
         <View key={week.weekStart} style={styles.week}>
@@ -357,35 +344,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  donePill: {
+  selectAllPill: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
     backgroundColor: colors.accentSoft,
     borderWidth: 1,
     borderColor: colors.line,
-  },
-  donePillText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.ink,
-  },
-  selectBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  selectAllBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: colors.accentSoft,
   },
   selectAllText: {
     fontSize: 12,
@@ -404,7 +369,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: space.md,
-    paddingHorizontal: space.xs,
+    paddingHorizontal: space.sm,
+    marginHorizontal: -space.sm,
     borderRadius: radius.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
@@ -412,7 +378,6 @@ const styles = StyleSheet.create({
   rowSelected: {
     backgroundColor: '#fdf2ee',
     borderBottomColor: '#efc9bb',
-    paddingHorizontal: space.sm,
   },
   checkbox: {
     width: 24,
