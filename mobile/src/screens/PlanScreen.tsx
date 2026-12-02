@@ -288,7 +288,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
       ? p.minutes
       : DEFAULT_PROFILE.minutes;
     setGoal(savedGoal);
-    setExperience(isOneOf(EXPERIENCES, p.experience) ? p.experience : DEFAULT_PROFILE.experience);
+    const savedExperience = isOneOf(EXPERIENCES, p.experience) ? p.experience : DEFAULT_PROFILE.experience;
+    setExperience(savedExperience);
     setExperienceOpen(false);
     setDays(savedDays);
     setEquipment(savedEquipment);
@@ -299,7 +300,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setApplyError('');
     setDraft(p.trainingPlanConfigured === true
       ? store.generateDraft(
-        { goal: savedGoal, daysPerWeek: savedDays, minutes: duration, equipment: savedEquipment, avoidRegions: locked },
+        { goal: savedGoal, experience: savedExperience, daysPerWeek: savedDays, minutes: duration, equipment: savedEquipment, avoidRegions: locked },
         week,
         adjustment?.loadAdjust ?? 0,
       )
@@ -315,7 +316,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setAdjustMessage(adjustment?.message);
     setDraft(
       store.generateDraft(
-        { goal, daysPerWeek: days, minutes, equipment, avoidRegions: [...new Set([...lockedAvoid, ...avoid])] },
+        { goal, experience, daysPerWeek: days, minutes, equipment, avoidRegions: [...new Set([...lockedAvoid, ...avoid])] },
         week,
         adjustment?.loadAdjust ?? 0,
       ),

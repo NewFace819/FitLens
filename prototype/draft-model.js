@@ -21,10 +21,16 @@ function profileFromLegacyForm(form){
  return {goal:f.goal||'habit',experience:f.experience||'new',daysPerWeek:f.frequency||3,minutes:f.duration||30,equipment,avoidRegions:f.body==='yes'&&Array.isArray(f.regions)?f.regions.filter(r=>C.Region.includes(r)):[]};
 }
 
+/* Experience, as the app stores it (beginner/intermediate/advanced). Older onboarding wrote new/returning/regular. */
+const EXPERIENCE=['beginner','intermediate','advanced'];
+const LEGACY_EXPERIENCE={new:'beginner',returning:'beginner',regular:'intermediate'};
+function cleanExperience(e){return EXPERIENCE.includes(e)?e:LEGACY_EXPERIENCE[e]||'beginner';}
+
 function cleanProfile(p){
  const x=p&&typeof p==='object'?p:{};
  return {
   goal:C.Goal.includes(x.goal)?x.goal:'habit',
+  experience:cleanExperience(x.experience),
   daysPerWeek:Number.isInteger(x.daysPerWeek)&&PATTERNS[x.daysPerWeek]?x.daysPerWeek:3,
   minutes:Number.isFinite(x.minutes)&&x.minutes>0?x.minutes:30,
   equipment:[...new Set((Array.isArray(x.equipment)?x.equipment:[]).filter(e=>C.Equipment.includes(e)))],
@@ -57,7 +63,9 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0){
  if(!safe.length)return null;
  const fits=safe.filter(w=>WM.estimateMinutes(w)<=adjust.minutes);
  const pool=(fits.length?fits:safe).map(w=>({w,onGoal:w.goals.includes(p.goal),muscles:WM.musclesOf(w),minutes:WM.estimateMinutes(w)}));
- const longerFirst=adjust.reason==='easy';
+ // Beginners get the shortest suitable workouts first. Intermediate/advanced get the longest that still
+ // fit their time, unless last week was hard or painful (then shorter first for everyone).
+ const longerFirst=adjust.reason==='easy'||(adjust.reason===null&&p.experience!=='beginner');
  pool.sort((a,b)=>Number(b.onGoal)-Number(a.onGoal)||(longerFirst?b.minutes-a.minutes:a.minutes-b.minutes)||(a.w.id<b.w.id?-1:1));
  const preferred=pool.some(c=>c.onGoal)?pool.filter(c=>c.onGoal):pool;
  const days=PATTERNS[adjust.daysPerWeek],sessions=[];let prev=null;const used=new Map();
