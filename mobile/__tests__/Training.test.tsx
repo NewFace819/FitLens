@@ -367,7 +367,8 @@ test('the exercise timer keeps running across sets and restarts on Next exercise
   await act(async () => { jest.advanceTimersByTime(20000); });
   expect(text()).toContain('This exercise 1:50');
   expect(text()).toContain('Total 1:50');
-  expect(button('Skip rest')).toBeUndefined();
+  // Completing a set starts the rest countdown; the exercise timer keeps running through it.
+  expect(button('Skip rest')).toBeDefined();
   await click('Done exercise');
   await act(async () => { jest.advanceTimersByTime(15000); });
   expect(text()).toContain('This exercise 0:15');
@@ -431,7 +432,8 @@ test('shows Done exercise and End workout dialog before the last exercise, and D
   }
   expect(button('Done workout')).toBeDefined();
   expect(button('Done exercise')).toBeUndefined();
-  expect(button('End workout')).toBeUndefined();
+  // The top bar's close (End workout) stays available on the last exercise too.
+  expect(button('End workout')).toBeDefined();
   expect(button('Stop — I feel pain')).toBeUndefined();
 
   await click('Done workout');
@@ -560,4 +562,58 @@ test('a duration typed as plain seconds shows as m:ss after leaving the field', 
   await enter('Set 1 duration', '300');
   await act(async () => { field().props.onEndEditing(); });
   expect(field().props.value).toBe('5:00');
+});
+
+describe('workout redesign', () => {
+  const text = () => JSON.stringify(app.toJSON());
+  const completeFirstSet = async () => {
+    await enter('Set 1 weight in kg', '20');
+    await enter('Set 1 repetitions', '10');
+    await click('Complete set');
+  };
+
+  test('rest counts down after a set, +15 s adds time, Skip rest ends it', async () => {
+    const upper = getStore().getWorkout('tpl-upper')!;
+    await click(upper.title);
+    const restSec = getActiveTraining()!.training.exercises[0].restSec;
+    await completeFirstSet();
+    expect(text()).toContain('Rest before set 2');
+    await act(async () => { jest.advanceTimersByTime(10000); });
+    const left = () => getActiveTraining() && app.root.findAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Rest ') && n.props.accessibilityLabel.endsWith(' left'))[0]?.props.accessibilityLabel;
+    const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    expect(left()).toBe(`Rest ${mmss(restSec - 10)} left`);
+    await click('+15 s');
+    expect(left()).toBe(`Rest ${mmss(restSec + 5)} left`);
+    await click('Skip rest');
+    expect(button('Skip rest')).toBeUndefined();
+    expect(getActiveTraining()!.training.phase).toBe('working');
+  });
+
+  test('I feel pain in the footer stops the workout in one tap and saves it as stopped by pain', async () => {
+    await click(getStore().getWorkout('tpl-upper')!.title);
+    await completeFirstSet();
+    await click('I feel pain');
+    expect(getHistory()).toHaveLength(1);
+    expect(getHistory()[0].stoppedByPain).toBe(true);
+    expect(mockNav.replace).toHaveBeenCalledWith('CheckIn', { history: getHistory()[0].id, fromWorkout: true });
+  });
+
+  test('Discard lives in the End workout dialog and still asks first', async () => {
+    await click(getStore().getWorkout('tpl-upper')!.title);
+    expect(button('Discard workout')).toBeUndefined();
+    await click('End workout');
+    await click('Discard workout');
+    expect(app.root.findAll(n => n.props.testID === 'discard-confirm').length).toBeGreaterThan(0);
+    expect(getActiveTraining()).not.toBeNull();
+  });
+
+  test('the exercise card shows progress, the muscles it works, and last time per set', async () => {
+    const upper = getStore().getWorkout('tpl-upper')!;
+    await click(upper.title);
+    expect(text()).toContain(`EXERCISE 1 OF ${upper.items.length}`);
+    expect(text()).toContain('Chest');
+    expect(text()).toContain('LAST TIME');
+    await completeFirstSet();
+    expect(text()).toMatch(/1 of \d+ · 1 set done/);
+  });
 });

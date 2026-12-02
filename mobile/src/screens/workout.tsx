@@ -8,6 +8,7 @@ import {
   actOnSession,
   applyLastSets,
   enteredUnfinishedSets,
+  extendRest,
   lastSetEdits,
   setElapsedMs,
   type ActiveTraining,
@@ -29,7 +30,9 @@ import { Button, Divider, Screen, TopBar } from '../ui/components';
 import { ConfirmDialog } from '../ui/parts';
 import SafetyNotice from '../ui/safety-notice';
 import { colors, space, type } from '../ui/theme';
-import TrainingSetRow from './training-set-row';
+import TrainingSetRow, { SetTableHeader } from './training-set-row';
+import ExerciseGuideButton from '../ui/exercise-guide';
+import { MUSCLE_LABELS, resolveMapping } from '../modules/insights/training-focus-model';
 import {
   applyCameraReps,
   cameraTargetFor,
@@ -37,6 +40,29 @@ import {
   type CameraTarget,
 } from '../modules/training/camera-handoff';
 import { supportsCameraExercise } from '../modules/camera/camera-session';
+
+/** Small rounded button for the top bar and footer. `title` is also its accessible name. */
+function Pill({ title, glyph, tone, disabled, onPress }: {
+  title: string;
+  glyph?: string;
+  tone?: 'danger';
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={6}
+      onPress={onPress}
+      style={[styles.pill, tone === 'danger' && styles.pillDanger, glyph === '✕' && styles.pillIcon, disabled && styles.pillOff]}>
+      {glyph ? <Text style={glyph === '✕' ? styles.pillGlyph : styles.pillText}>{glyph}</Text> : null}
+      {glyph === '✕' ? null : <Text style={[styles.pillText, tone === 'danger' && styles.pillTextDanger]}>{title}</Text>}
+    </Pressable>
+  );
+}
 
 const time = (ms: number) =>
   `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(
@@ -297,6 +323,14 @@ export default function WorkoutScreen() {
   const canUseLastSets =
     exercise !== undefined && lastSetEdits(exercise, lastSets).length > 0;
   const terminal = !!session?.finishedAt;
+  const exerciseInfo = exercise ? getExercise(exercise.exerciseId) : undefined;
+  const muscles = exercise ? resolveMapping(exercise.exerciseId) : null;
+  const currentSet = exercise ? exercise.sets.findIndex(s => !s.done) : -1;
+  const phase = view?.training.phase;
+  const resting = phase === 'rest' || (phase === 'paused' && view?.training.pausedFrom === 'rest');
+  const nextExercise = view && view.training.exerciseIndex + 1 < view.training.exercises.length
+    ? view.training.exercises[view.training.exerciseIndex + 1]
+    : undefined;
   const locked = busy || terminal || session?.training.phase === 'paused';
   const isLastExercise =
     view !== null &&
@@ -321,28 +355,66 @@ export default function WorkoutScreen() {
   const schedules = getWeekSchedule(weekStartOf(toDateKey(new Date()))).filter(
     s => s.status === 'planned',
   );
-  // Timers live in the fixed footer so they stay visible while the set list is scrolled.
-  // Rest is not counted down; the exercise timer restarts when moving to the next exercise.
+  const doneSets = view ? view.training.exercises.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0) : 0;
+  const saveState = session
+    ? pending || busy
+      ? 'Saving…'
+      : dirty
+        ? 'Not saved yet'
+        : 'Saved on device'
+    : '';
+  // Timers, the pain stop and the one main action live in the fixed footer, so they stay in reach
+  // while the set table scrolls. The pain stop is one tap: it must stop at once (never asks).
   const timerFooter =
-    session && view && exercise && !showConflict && !terminal ? (
-      <View style={styles.timerBar} accessibilityLiveRegion="none">
-        <View style={styles.timerCell}>
-          <Text style={type.caption}>This exercise</Text>
-          <Text style={type.big} accessibilityLabel={`This exercise ${time(setElapsedMs(view))}`}>
-            {time(setElapsedMs(view))}
-          </Text>
-        </View>
-        <View style={styles.timerCell}>
-          <Text style={type.caption}>Total</Text>
-          <Text style={type.big} accessibilityLabel={`Total ${time(view.elapsedMs)}`}>
-            {time(view.elapsedMs)}
-          </Text>
-        </View>
+    session && view && exercise && !showConflict ? (
+      <View style={styles.footer}>
+        {!terminal ? (
+          <View style={styles.timerBar} accessibilityLiveRegion="none">
+            <View style={styles.timerCell}>
+              <Text style={styles.timerLabel}>This exercise</Text>
+              <Text style={styles.timerValue} accessibilityLabel={`This exercise ${time(setElapsedMs(view))}`}>
+                {time(setElapsedMs(view))}
+              </Text>
+            </View>
+            <View style={styles.timerCell}>
+              <Text style={styles.timerLabel}>Total</Text>
+              <Text style={styles.timerValue} accessibilityLabel={`Total ${time(view.elapsedMs)}`}>
+                {time(view.elapsedMs)}
+              </Text>
+            </View>
+            <Pill title="I feel pain" tone="danger" disabled={busy} onPress={() => finish(true)} />
+          </View>
+        ) : null}
+        {terminal ? (
+          <Button
+            title="Retry saving result"
+            disabled={busy || pending > 0}
+            onPress={() => {
+              finish();
+            }}
+          />
+        ) : isLastExercise ? (
+          <Button title="Done workout" disabled={busy || pending > 0} onPress={finishWorkout} />
+        ) : (
+          <Button title="Done exercise" trailing="→" disabled={locked} onPress={doneExercise} />
+        )}
+        {dirty && !terminal ? (
+          <Button
+            title="Retry saving workout"
+            variant="text"
+            disabled={pending > 0 || busy}
+            onPress={() => {
+              if (current.current) persist(current.current);
+            }}
+          />
+        ) : (
+          <Text style={styles.saveState}>{saveState}</Text>
+        )}
       </View>
     ) : undefined;
   return (
     <Screen footer={timerFooter}>
-      <TopBar title="Workout" />
+      {session && view && exercise && !showConflict ? null : <TopBar title="Workout" />}
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
@@ -380,123 +452,166 @@ export default function WorkoutScreen() {
         </View>
       ) : session && view && exercise ? (
         <View style={styles.stack}>
-          <Text style={type.title}>{session.title}</Text>
+          <View style={styles.topRow}>
+            {!terminal ? (
+              <Pill title="End workout" glyph="✕" disabled={busy} onPress={() => setEndDialogOpen(true)} />
+            ) : (
+              <View style={styles.topSide} />
+            )}
+            <View style={styles.topMid}>
+              <Text style={styles.topTitle} numberOfLines={1}>
+                {session.title}
+              </Text>
+              <Text style={styles.topSub}>
+                {`${view.training.exerciseIndex + 1} of ${view.training.exercises.length} · ${doneSets} ${doneSets === 1 ? 'set' : 'sets'} done`}
+              </Text>
+            </View>
+            {!terminal ? (
+              <Pill
+                title={session.training.phase === 'paused' ? 'Resume' : 'Pause'}
+                glyph={session.training.phase === 'paused' ? '▶' : '❚❚'}
+                disabled={busy}
+                onPress={() => act({ type: session.training.phase === 'paused' ? 'resume' : 'pause' })}
+              />
+            ) : (
+              <View style={styles.topSide} />
+            )}
+          </View>
+          <View style={styles.steps}>
+            {view.training.exercises.map((e, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.step,
+                  i < view.training.exerciseIndex && styles.stepDone,
+                  i === view.training.exerciseIndex && styles.stepCurrent,
+                ]}
+              />
+            ))}
+          </View>
+          {session.training.phase === 'paused' ? (
+            <Text style={styles.pausedBanner}>Paused. Timers are frozen until you resume.</Text>
+          ) : null}
           {!terminal && !exercise.sets.some(set => set.done) && view.training.exerciseIndex === 0 ? (
             <SafetyNotice />
           ) : null}
-          <Text style={type.caption}>
-            {session.training.phase === 'paused' ? 'Paused · ' : ''}
-            {pending || busy
-              ? 'Saving…'
-              : dirty
-                ? 'Not saved — retry below'
-                : 'Saved on device'}
-          </Text>
-          <Text style={type.caption}>
-            Background time counts. Pause to freeze the timers.
-          </Text>
-          <Text style={type.h2}>
-            {view.training.exerciseIndex + 1}/{view.training.exercises.length} ·{' '}
-            {getExercise(exercise.exerciseId)?.name ?? exercise.exerciseId}
-          </Text>
-          {exercise.targetReps ? (
-            <Text style={type.caption}>
-              Target: {exercise.targetReps} per set. Record what you
-              actually complete.
+
+          <View style={styles.card}>
+            <Text style={styles.eyebrow}>
+              {`EXERCISE ${view.training.exerciseIndex + 1} OF ${view.training.exercises.length}`}
             </Text>
-          ) : null}
-          {exercise.sets.map((set, index) => (
-            <TrainingSetRow
-              key={`${view.training.exerciseIndex}-${index}`}
-              set={set}
-              index={index}
-              locked={locked}
-              timed={timed}
-              onEdit={values =>
-                act({ type: 'editSet', setIndex: index, ...values })
-              }
-              onUndo={() => act({ type: 'undoSet', setIndex: index })}
-              onCamera={cameraCounts ? () => openCamera(index) : undefined}
-              onComplete={values =>
-                change(s =>
-                  actOnSession(
+            <View style={styles.nameRow}>
+              <Text style={styles.exName}>
+                {exerciseInfo?.name ?? exercise.exerciseId}
+                <Text style={styles.exDot}>.</Text>
+              </Text>
+              <ExerciseGuideButton exerciseId={exercise.exerciseId} testID="exercise-guide" />
+            </View>
+            <Text style={styles.exMeta}>
+              {[
+                exerciseInfo?.equipment.length ? exerciseInfo.equipment.join(', ') : 'No equipment',
+                exercise.targetReps ? `${exercise.sets.length} × ${exercise.targetReps}` : `${exercise.sets.length} sets`,
+                exercise.restSec ? `rest ${exercise.restSec} s` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+            {muscles && muscles.main.length > 0 ? (
+              <View style={styles.chips}>
+                {muscles.main.slice(0, 3).map(m => (
+                  <Text key={m} style={styles.chipMain}>{MUSCLE_LABELS[m]}</Text>
+                ))}
+                {muscles.support.slice(0, 3).map(m => (
+                  <Text key={m} style={styles.chipSupport}>{MUSCLE_LABELS[m]}</Text>
+                ))}
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.card}>
+            <SetTableHeader timed={timed} />
+            {exercise.sets.map((set, index) => (
+              <TrainingSetRow
+                key={`${view.training.exerciseIndex}-${index}`}
+                set={set}
+                index={index}
+                locked={locked}
+                timed={timed}
+                current={index === currentSet}
+                last={lastSets[index]}
+                onEdit={values =>
+                  act({ type: 'editSet', setIndex: index, ...values })
+                }
+                onUndo={() => act({ type: 'undoSet', setIndex: index })}
+                onCamera={cameraCounts ? () => openCamera(index) : undefined}
+                onComplete={values =>
+                  change(s =>
                     actOnSession(
-                      s,
-                      { type: 'editSet', setIndex: index, ...values },
+                      actOnSession(
+                        s,
+                        { type: 'editSet', setIndex: index, ...values },
+                        Date.now(),
+                      ),
+                      { type: 'completeSet', setIndex: index },
                       Date.now(),
                     ),
-                    { type: 'completeSet', setIndex: index },
-                    Date.now(),
-                  ),
-                )
-              }
-            />
-          ))}
-          <Button
-            title="Add set"
-            disabled={locked}
-            variant="secondary"
-            onPress={() => act({ type: 'addSet' })}
-          />
-          <Button
-            title={canUseLastSets ? 'Use last time' : 'No sets to reuse'}
-            disabled={locked || !canUseLastSets}
-            variant="secondary"
-            onPress={() => {
-              const filled = lastSetEdits(exercise, lastSets).length;
-              change(s => applyLastSets(s, lastSets, Date.now()));
-              setNotice(`Filled ${filled} unfinished set${filled === 1 ? '' : 's'} from last time.`);
-            }}
-          />
-          {notice ? <Text style={type.caption}>{notice}</Text> : null}
-          <Button
-            title={session.training.phase === 'paused' ? 'Resume' : 'Pause'}
-            disabled={busy || terminal}
-            variant="secondary"
-            onPress={() =>
-              act({
-                type: session.training.phase === 'paused' ? 'resume' : 'pause',
-              })
-            }
-          />
-          {dirty && !terminal ? (
-            <Button
-              title="Retry saving workout"
-              disabled={pending > 0 || busy}
-              onPress={() => {
-                if (current.current) persist(current.current);
-              }}
-            />
+                  )
+                }
+              />
+            ))}
+            <View style={styles.links}>
+              <Button title="Add set" trailing="+" variant="text" disabled={locked} onPress={() => act({ type: 'addSet' })} />
+              <Button
+                title={canUseLastSets ? 'Use last time' : 'No sets to reuse'}
+                variant="text"
+                disabled={locked || !canUseLastSets}
+                onPress={() => {
+                  const filled = lastSetEdits(exercise, lastSets).length;
+                  change(s => applyLastSets(s, lastSets, Date.now()));
+                  setNotice(`Filled ${filled} unfinished set${filled === 1 ? '' : 's'} from last time.`);
+                }}
+              />
+            </View>
+            {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+          </View>
+
+          {resting ? (
+            <View style={styles.rest} testID="rest-panel">
+              <View style={styles.restRow}>
+                <View style={styles.restText}>
+                  <Text style={styles.restEyebrow}>{view.restMs > 0 ? 'TAKE A BREATHER' : 'REST DONE'}</Text>
+                  <Text style={styles.restTitle}>
+                    {currentSet >= 0 ? `Rest before set ${currentSet + 1}` : 'Rest'}
+                  </Text>
+                </View>
+                <Text style={styles.restClock} accessibilityLabel={`Rest ${time(view.restMs)} left`}>
+                  {time(view.restMs)}
+                </Text>
+              </View>
+              <View style={styles.restActions}>
+                <Button
+                  title="+15 s"
+                  variant="text"
+                  disabled={locked}
+                  onPress={() => change(s => extendRest(s, 15, Date.now()))}
+                />
+                <Button title="Skip rest" variant="text" disabled={locked} onPress={() => act({ type: 'skipRest' })} />
+              </View>
+            </View>
           ) : null}
-          {terminal ? (
-            <Button
-              title="Retry saving result"
-              disabled={busy || pending > 0}
-              onPress={() => {
-                finish();
-              }}
-            />
-          ) : isLastExercise ? (
-            <Button
-              title="Done workout"
-              disabled={busy || pending > 0}
-              onPress={finishWorkout}
-            />
-          ) : (
-            <>
-              <Button
-                title="Done exercise"
-                disabled={locked}
-                onPress={doneExercise}
-              />
-              <Button
-                title="End workout"
-                disabled={busy}
-                style={styles.endButton}
-                onPress={() => setEndDialogOpen(true)}
-              />
-            </>
-          )}
+
+          {nextExercise ? (
+            <View style={styles.next}>
+              <Text style={styles.nextLabel}>Up next</Text>
+              <Text style={styles.nextName} numberOfLines={1}>
+                {getExercise(nextExercise.exerciseId)?.name ?? nextExercise.exerciseId}
+              </Text>
+              <Text style={styles.nextLabel}>
+                · {nextExercise.sets.length} × {nextExercise.targetReps ?? 'sets'}
+              </Text>
+            </View>
+          ) : null}
+
           {session.training.phase === 'stopped' ? (
             <View style={styles.stack}>
               <Text style={type.body}>
@@ -504,14 +619,6 @@ export default function WorkoutScreen() {
               </Text>
               <SafetyNotice />
             </View>
-          ) : null}
-          {!terminal ? (
-            <Button
-              title="Discard workout"
-              variant="text"
-              disabled={busy || pending > 0}
-              onPress={discard}
-            />
           ) : null}
         </View>
       ) : (
@@ -606,6 +713,15 @@ export default function WorkoutScreen() {
                   variant="secondary"
                   onPress={() => setEndDialogOpen(false)}
                 />
+                <Button
+                  title="Discard workout"
+                  variant="text"
+                  disabled={busy || pending > 0}
+                  onPress={() => {
+                    setEndDialogOpen(false);
+                    discard();
+                  }}
+                />
               </View>
             </View>
           </View>
@@ -641,10 +757,51 @@ export default function WorkoutScreen() {
 }
 const styles = StyleSheet.create({
   stack: { gap: space.md },
-  timerBar: { flexDirection: 'row', gap: space.md },
+  footer: { gap: 8 },
+  timerBar: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   timerCell: { flex: 1 },
+  timerLabel: { fontSize: 11, fontWeight: '700', color: colors.muted },
+  timerValue: { fontSize: 24, fontWeight: '900', color: colors.ink, fontVariant: ['tabular-nums'] },
+  saveState: { fontSize: 11, color: colors.faint, textAlign: 'center' },
   error: { color: colors.danger, marginVertical: space.sm },
-  endButton: { backgroundColor: colors.ink },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  topSide: { width: 44 },
+  topMid: { flex: 1, alignItems: 'center', minWidth: 0 },
+  topTitle: { fontSize: 16, fontWeight: '900', color: colors.ink },
+  topSub: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  steps: { flexDirection: 'row', gap: 4 },
+  step: { flex: 1, height: 5, borderRadius: 3, backgroundColor: '#DCE2D4' },
+  stepDone: { backgroundColor: '#739067' },
+  stepCurrent: { backgroundColor: colors.accent },
+  pausedBanner: { fontSize: 13, fontWeight: '800', color: colors.accent, backgroundColor: colors.accentSoft, borderRadius: 12, padding: 10, overflow: 'hidden' },
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 22, padding: 14, gap: 6 },
+  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4, color: colors.muted },
+  nameRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  exName: { flex: 1, fontSize: 28, lineHeight: 32, fontWeight: '900', color: colors.ink },
+  exDot: { color: colors.blush },
+  exMeta: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 2 },
+  chipMain: { fontSize: 11, fontWeight: '800', color: '#A8321F', backgroundColor: '#FFE3DC', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  chipSupport: { fontSize: 11, fontWeight: '800', color: colors.muted, backgroundColor: colors.card, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  links: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  notice: { fontSize: 12, fontWeight: '700', color: colors.accent, paddingHorizontal: 6 },
+  rest: { backgroundColor: '#DCE9F2', borderRadius: 18, padding: 14, gap: 4 },
+  restRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  restText: { flex: 1 },
+  restEyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.2, color: '#4E6B80' },
+  restTitle: { fontSize: 15, fontWeight: '900', color: colors.ink },
+  restClock: { fontSize: 34, fontWeight: '900', color: colors.ink, fontVariant: ['tabular-nums'] },
+  restActions: { flexDirection: 'row', justifyContent: 'space-between' },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: '#CFDCC8', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10 },
+  nextLabel: { fontSize: 13, color: colors.muted },
+  nextName: { flexShrink: 1, fontSize: 14, fontWeight: '800', color: colors.ink },
+  pill: { minHeight: 36, minWidth: 44, borderRadius: 999, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft, flexDirection: 'row', gap: 6 },
+  pillDanger: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#E7B4A6' },
+  pillIcon: { backgroundColor: 'transparent', paddingHorizontal: 6 },
+  pillText: { fontSize: 13, fontWeight: '900', color: colors.accent },
+  pillTextDanger: { color: colors.danger },
+  pillGlyph: { fontSize: 18, color: colors.muted },
+  pillOff: { opacity: 0.5 },
   dialogBackdrop: {
     flex: 1,
     backgroundColor: colors.overlay,
