@@ -88,7 +88,7 @@ export default function HistoryScreen() {
         )}
         <View style={styles.tiles}>
           <StatTile label="Time well spent" value={formatDuration(month.durationSec)} />
-          <StatTile label="Volume" value={formatKg(month.volumeKg)} />
+          <StatTile label="Weight lifted" value={formatKg(month.volumeKg)} />
           <StatTile label="Rhythm streak" value={plural(streak, 'week')} />
         </View>
       </View>

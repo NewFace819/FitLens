@@ -650,3 +650,13 @@ test('Add set starts from the values of the set above it, not completed', async 
   // Sets 2 and 3 are still empty; the new set copies set 1, the latest one with numbers.
   expect(sets[sets.length - 1]).toEqual({ kg: 20, reps: 10, done: false });
 });
+
+test('the exercise card speaks plain English: "3 sets of 8–12 reps", everyday muscle names', async () => {
+  await click(getStore().getWorkout('tpl-lower')!.title);
+  const t = JSON.stringify(app.toJSON());
+  expect(t).toMatch(/\d+ sets? of [^"]+ reps/);
+  expect(t).toContain('s rest between sets');
+  expect(t).not.toMatch(/\d+ × \d/);
+  expect(t).not.toContain('Quads');
+  expect(t).toContain('Front thighs');
+});

@@ -129,7 +129,7 @@ export default function RecapScreen() {
 
       <View style={styles.tiles}>
         <StatTile
-          label="Total volume"
+          label="Total weight lifted"
           value={formatKg(session.volumeKg)}
           note={session.volumeKg > 0
             ? 'Weight × reps, added up across every set'

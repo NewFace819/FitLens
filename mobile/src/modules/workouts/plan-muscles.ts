@@ -41,7 +41,34 @@ export function levelsFrom(scores: MuscleScores): MuscleLevels {
   return Object.fromEntries(MUSCLE_IDS.map(id => [id, getHeatLevel(scores[id], max)])) as MuscleLevels;
 }
 
+/** Short everyday names for chips (no "Quads", "Lats" or "Obliques"). Several muscles share a name. */
+const PLAIN: Record<MuscleGroupId, string> = {
+  chest: 'Chest',
+  lats: 'Upper back',
+  traps: 'Upper back',
+  upperBack: 'Upper back',
+  lowerBack: 'Lower back',
+  shoulders: 'Shoulders',
+  biceps: 'Front of arms',
+  triceps: 'Back of arms',
+  forearms: 'Forearms',
+  abs: 'Belly',
+  obliques: 'Side of belly',
+  quads: 'Front thighs',
+  hamstrings: 'Back thighs',
+  glutes: 'Glutes',
+  calves: 'Calves',
+  adductors: 'Inner thighs',
+  tibialis: 'Shins',
+};
+
+/** Anatomical name, for places that need the precise muscle (Insights detail). */
 export const muscleLabel = (id: MuscleGroupId) => MUSCLE_LABELS[id];
+
+/** Everyday names for a list of muscles, in the same order, without repeats. */
+export function plainLabels(ids: readonly MuscleGroupId[]): string[] {
+  return [...new Set(ids.map(id => PLAIN[id]))];
+}
 
 /** Everyday names for where a muscle is, for people who don't know "tibialis" or "adductors". */
 const AREA: Record<MuscleGroupId, string> = {

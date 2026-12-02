@@ -15,11 +15,11 @@ const durationText = (seconds: number | null | undefined) => seconds == null
   ? ''
   : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-/** "20 kg × 10", "Bodyweight × 12", "5:00", or "—" when there is no earlier set. */
+/** "20 kg × 10", "Body weight × 12", "5:00", or "—" when there is no earlier set. */
 export function lastTimeText(last: SetRecord | undefined): string {
   if (!last) return '—';
   if (last.durationSec !== undefined) return durationText(last.durationSec);
-  return `${last.kg ? `${last.kg} kg` : 'BW'} × ${last.reps}`;
+  return `${last.kg ? `${last.kg} kg` : 'Body weight'} × ${last.reps}`;
 }
 
 /** Round tick that completes (or undoes) a set. `title` doubles as the accessible name. */

@@ -7,7 +7,7 @@ import { EQUIPMENT, EXPERIENCES, isOneOf, type Equipment, type Experience } from
 import { SAFETY_NOTICE } from '../shared/safety';
 import { Button, Chip, ConfirmDialog, Sheet } from '../ui/parts';
 import { BodyMap } from '../ui/body-map';
-import { bodyAreas, muscleLabel, weekMuscles, workoutMuscles } from '../modules/workouts/plan-muscles';
+import { bodyAreas, plainLabels, weekMuscles, workoutMuscles } from '../modules/workouts/plan-muscles';
 import type { BodyGender } from '../modules/insights/anatomy-paths';
 import { read } from '../shared/storage';
 import ExerciseGuideButton from '../ui/exercise-guide';
@@ -508,7 +508,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
           <View key={date} style={styles.dayGroup} testID={`day-${date}`}>
             {mine.map((s, k) => {
               const m = workoutMuscles(store, s.workoutId);
-              const extra = Math.max(0, m.main.length - 2) + m.support.length;
+              const mainNames = plainLabels(m.main);
+              const extra = Math.max(0, mainNames.length - 2) + plainLabels(m.support).filter(n => !mainNames.includes(n)).length;
               const canStart = isToday && s.status === 'planned' && !!onStart && !!store.getWorkout(s.workoutId);
               const mins = minutesOf(s.workoutId);
               return (
@@ -542,9 +543,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                     </Text>
                     {m.main.length > 0 && (
                       <View style={styles.chipRow} testID={`muscles-${s.id}`}>
-                        {m.main.slice(0, 2).map(id => (
-                          <Text key={id} style={styles.muscleChip}>
-                            {muscleLabel(id)}
+                        {mainNames.slice(0, 2).map(name => (
+                          <Text key={name} style={styles.muscleChip}>
+                            {name}
                           </Text>
                         ))}
                         {extra > 0 && <Text style={styles.moreChip}>+{extra}</Text>}
@@ -768,7 +769,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               <View style={styles.muscleRow}>
                 <Text style={styles.muscleRowText}>
                   <Text style={styles.bold}>Main · </Text>
-                  {selectedMuscles.main.map(muscleLabel).join(', ')}
+                  {plainLabels(selectedMuscles.main).join(', ')}
                 </Text>
                 <Text style={styles.sessionMeta}>
                   {[...new Set(selectedMuscles.main.flatMap(id => selectedMuscles.exercisesFor[id] ?? []))].join(', ')}
@@ -778,7 +779,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                 <View style={styles.muscleRow}>
                   <Text style={styles.muscleRowText}>
                     <Text style={styles.bold}>Also works · </Text>
-                    {selectedMuscles.support.map(muscleLabel).join(', ')}
+                    {plainLabels(selectedMuscles.support).filter(n => !plainLabels(selectedMuscles.main).includes(n)).join(', ')}
                   </Text>
                 </View>
               )}

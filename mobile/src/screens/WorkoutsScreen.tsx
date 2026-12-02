@@ -39,8 +39,8 @@ export function exerciseCaution(
         ? 'recent pain'
         : 'areas to avoid';
   return {
-    summary: `Loads ${names} (${source})`,
-    detail: `This exercise loads your ${names} (${source}).`,
+    summary: `Puts strain on your ${names} (${source})`,
+    detail: `This exercise puts strain on your ${names} (${source}).`,
   };
 }
 

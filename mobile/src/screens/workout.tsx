@@ -32,7 +32,8 @@ import SafetyNotice from '../ui/safety-notice';
 import { colors, space, type } from '../ui/theme';
 import TrainingSetRow, { SetTableHeader } from './training-set-row';
 import ExerciseGuideButton from '../ui/exercise-guide';
-import { MUSCLE_LABELS, resolveMapping } from '../modules/insights/training-focus-model';
+import { resolveMapping } from '../modules/insights/training-focus-model';
+import { plainLabels } from '../modules/workouts/plan-muscles';
 import {
   applyCameraReps,
   cameraTargetFor,
@@ -510,20 +511,27 @@ export default function WorkoutScreen() {
             <Text style={styles.exMeta}>
               {[
                 exerciseInfo?.equipment.length ? exerciseInfo.equipment.join(', ') : 'No equipment',
-                exercise.targetReps ? `${exercise.sets.length} × ${exercise.targetReps}` : `${exercise.sets.length} sets`,
-                exercise.restSec ? `rest ${exercise.restSec} s` : null,
+                exercise.targetReps
+                  ? timed
+                    ? `${exercise.sets.length} ${exercise.sets.length === 1 ? 'round' : 'rounds'} of ${exercise.targetReps}`
+                    : `${exercise.sets.length} ${exercise.sets.length === 1 ? 'set' : 'sets'} of ${exercise.targetReps} reps`
+                  : `${exercise.sets.length} ${exercise.sets.length === 1 ? 'set' : 'sets'}`,
+                exercise.restSec ? `${exercise.restSec} s rest between sets` : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
             {muscles && muscles.main.length > 0 ? (
               <View style={styles.chips}>
-                {muscles.main.slice(0, 3).map(m => (
-                  <Text key={m} style={styles.chipMain}>{MUSCLE_LABELS[m]}</Text>
+                {plainLabels(muscles.main).slice(0, 3).map(name => (
+                  <Text key={name} style={styles.chipMain}>{name}</Text>
                 ))}
-                {muscles.support.slice(0, 3).map(m => (
-                  <Text key={m} style={styles.chipSupport}>{MUSCLE_LABELS[m]}</Text>
-                ))}
+                {plainLabels(muscles.support)
+                  .filter(name => !plainLabels(muscles.main).includes(name))
+                  .slice(0, 3)
+                  .map(name => (
+                    <Text key={name} style={styles.chipSupport}>{name}</Text>
+                  ))}
               </View>
             ) : null}
           </View>
