@@ -603,7 +603,6 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                             Today
                           </Text>
                         )}
-                        <View style={styles.cardAdd}>{addButton}</View>
                       </>
                     )}
                   </View>
@@ -642,6 +641,15 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                 </Pressable>
               );
             })}
+            <Pressable
+              testID={`add-${date}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Add a workout on ${DAYS[i]} ${fmt(date)}`}
+              hitSlop={6}
+              style={styles.addAnother}
+              onPress={() => setAddDate(date)}>
+              <Text style={styles.addAnotherText}>+ Add another workout</Text>
+            </Pressable>
           </View>
         );
       })}
@@ -1165,7 +1173,19 @@ const styles = StyleSheet.create({
   dateCol: { width: 44, alignSelf: 'stretch' },
   dateDay: { fontSize: 15, fontWeight: '900', color: colors.ink },
   dateSub: { fontSize: 11, fontWeight: '600', color: colors.muted },
-  cardAdd: { marginTop: 'auto', paddingTop: 6 },
+  addAnother: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#b5c7ba',
+    backgroundColor: '#f7f8f2',
+  },
+  addAnotherText: { fontSize: 12, fontWeight: '800', color: colors.accent },
   cardBody: { flex: 1, minWidth: 0, gap: 2 },
   doneTitle: { color: colors.muted },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
