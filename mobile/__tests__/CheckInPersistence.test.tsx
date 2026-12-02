@@ -104,12 +104,8 @@ test('a pain stop offers the unfinished exercise for body notes without counting
 
   mockHistoryId = stopped.id;
   await act(async () => { app.update(<CheckInScreen />); });
-  const bodyPrompt = app.root.findAll(node =>
-    typeof node.props.onPress === 'function' &&
-    node.findAllByProps({ children: 'Anything feeling uncomfortable?' }).length > 0,
-  )[0];
   const chip = (label: string) => app.root.findAllByProps({ label })[0];
-  await act(async () => { bodyPrompt.props.onPress(); });
+  // After a pain stop the area chips are already open ("Where does it hurt?").
   await act(async () => { chip(REGION_LABELS.shoulders).props.onPress(); });
   await act(async () => { chip('Pain').props.onPress(); });
   const stoppedExercise = chip(ctx.discomfortExercises[1].name);
@@ -206,4 +202,45 @@ test('the saved check-in always offers Done, which leads back to Home', async ()
       mockFromWorkout = false;
     }
   }
+});
+
+describe('after a pain stop', () => {
+  const openPainCheckIn = async () => {
+    await act(async () => app.unmount());
+    await saveHistory({id:'hs-pain-first',workoutId:'tpl-upper',sessionId:null,date:'2026-11-21',durationSec:30,stoppedByPain:true,sets:[{exerciseId:'push-up',kg:0,reps:4}],completedAt:'2026-11-21T03:00:00.000Z'});
+    mockHistoryId = 'hs-pain-first';
+    await act(async () => { app = Renderer.create(<CheckInScreen />); });
+  };
+  afterEach(async () => {
+    mockHistoryId = 'hs-checkin';
+  });
+  const text = () => JSON.stringify(app.toJSON());
+
+  test('asks where it hurts first, with the area chips open and the care advice shown', async () => {
+    await openPainCheckIn();
+    const t = text();
+    expect(t).toContain('Where does it hurt?');
+    expect(t).toContain('Listen to your body.');
+    // The question comes before the effort slider and the session stats.
+    expect(t.indexOf('Where does it hurt?')).toBeLessThan(t.indexOf('How did it feel?'));
+    expect(t.indexOf('Where does it hurt?')).toBeLessThan(t.indexOf('Time for you'));
+    expect(app.root.findAllByProps({ label: REGION_LABELS.knees }).length).toBeGreaterThan(0);
+  });
+
+  test('Skip without an area explains what is lost and offers to add it', async () => {
+    await openPainCheckIn();
+    const skip = app.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByProps({ children: 'Skip' }).length > 0)[0];
+    await act(async () => { skip.props.onPress(); });
+    expect(text()).toContain('Skip without saying where it hurt?');
+    const add = app.root.findAll(n => n.props.title === 'Add where it hurt' && typeof n.props.onPress === 'function')[0];
+    expect(add).toBeDefined();
+    await act(async () => { add.props.onPress(); });
+    expect(text()).not.toContain('Skip without saying where it hurt?');
+  });
+
+  test('a normal check-in keeps the body question in its usual place', async () => {
+    const t = text();
+    expect(t).toContain('How does your body feel?');
+    expect(t).not.toContain('Where does it hurt?');
+  });
 });
