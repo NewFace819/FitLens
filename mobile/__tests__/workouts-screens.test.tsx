@@ -159,6 +159,27 @@ test('Plan tab: week navigation and copying a week', async () => {
   expect(byId(tree, 'week-label').props.children).toBe('This week');
 });
 
+test('copying onto a week that already has a plan asks first, then replaces instead of piling up', async () => {
+  const { tree } = await render();
+  await press(tree, 'tab-plan');
+  await press(tree, 'add-2026-11-10');
+  await press(tree, 'pick-tpl-core');
+  await press(tree, 'copy-week'); // next week was empty: copies straight away
+  expect(byId(tree, 'plan-status').props.children).toContain('Copied 1 session');
+  const planned = () => getStore().getWeekSchedule('2026-11-16').filter(s => s.status === 'planned');
+  expect(planned()).toHaveLength(1);
+
+  await press(tree, 'copy-week'); // next week has 1 planned now: ask first
+  expect(byId(tree, 'copy-replace-confirm')).toBeTruthy();
+  await press(tree, 'copy-replace-cancel');
+  expect(planned()).toHaveLength(1);
+
+  await press(tree, 'copy-week');
+  await press(tree, 'copy-replace-confirm');
+  expect(planned()).toHaveLength(1); // replaced, not 2
+  expect(byId(tree, 'plan-status').props.children).toContain('replacing 1 planned');
+});
+
 const end = async (tree: ReactTestRenderer.ReactTestRenderer, id: string, value: string) => {
   await ReactTestRenderer.act(async () => {
     byId(tree, id).props.onEndEditing({ nativeEvent: { text: value } });

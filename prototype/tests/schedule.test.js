@@ -129,3 +129,29 @@ test('workout delete is blocked by schedule through getSessions',()=>{
  sch.markSessionDone(added.id);
  assert.equal(wk.deleteWorkout(w.id).ok,true);
 });
+test('copyWeek with replace: the target week ends up matching the source; finished sessions stay',()=>{
+ const {m}=fresh();
+ m.addSession({workoutId:'tpl-core',date:'2026-11-09',time:'18:00'});
+ m.addSession({workoutId:'tpl-bands',date:'2026-11-11'});
+ const oldPlanned=m.addSession({workoutId:'tpl-full',date:'2026-11-17'}).session;      // next week, planned
+ const finished=m.addSession({workoutId:'tpl-full',date:'2026-11-19',time:'07:00'}).session;
+ m.markSessionDone(finished.id);                                                         // next week, done
+ const r=m.copyWeek(WEEK,'2026-11-16',{replace:true});
+ assert.equal(r.ok,true);assert.equal(r.removed,1);assert.equal(r.created.length,2);
+ const next=m.getWeekSchedule('2026-11-16');
+ assert.ok(!next.some(s=>s.id===oldPlanned.id));
+ assert.ok(next.some(s=>s.id===finished.id&&s.status==='done'));
+ assert.deepEqual(next.filter(s=>s.status==='planned').map(s=>[s.workoutId,s.date]),[['tpl-core','2026-11-16'],['tpl-bands','2026-11-18']]);
+ // Copying again does not pile up: same result.
+ const again=m.copyWeek(WEEK,'2026-11-16',{replace:true});
+ assert.equal(again.removed,2);assert.equal(m.getWeekSchedule('2026-11-16').filter(s=>s.status==='planned').length,2);
+ // The source week is untouched.
+ assert.equal(m.getWeekSchedule(WEEK).length,2);
+});
+test('copyWeek without replace keeps adding (old behaviour, for callers that want it)',()=>{
+ const {m}=fresh();
+ m.addSession({workoutId:'tpl-core',date:'2026-11-09'});
+ m.addSession({workoutId:'tpl-full',date:'2026-11-17'});
+ const r=m.copyWeek(WEEK,'2026-11-16');
+ assert.equal(r.removed,0);assert.equal(m.getWeekSchedule('2026-11-16').length,2);
+});

@@ -98,6 +98,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const [week, setWeek] = useState(thisWeek);
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState('');
+  // Planned sessions already in next week; set while asking whether to replace them.
+  const [replaceCount, setReplaceCount] = useState<number | null>(null);
   const [addDate, setAddDate] = useState<string | null>(null);
   const [selected, setSelected] = useState<Session | null>(null);
   const [editDate, setEditDate] = useState('');
@@ -226,15 +228,27 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     bump();
   };
 
-  const copy = () => {
-    const r = store.copyWeek(week, store.addDays(week, 7) as string);
+  const nextWeek = store.addDays(week, 7) as string;
+  /** Copy this week onto next week. Next week ends up matching this one: its planned sessions are replaced. */
+  const runCopy = () => {
+    setReplaceCount(null);
+    const r = store.copyWeek(week, nextWeek, { replace: true });
+    if (!r.ok) {
+      setMessage('Couldn’t copy this week.');
+      return;
+    }
+    bump();
+    const n = r.created.length;
     setMessage(
-      !r.ok
-        ? 'Couldn’t copy this week.'
-        : r.created.length
-          ? `Copied ${r.created.length} ${r.created.length === 1 ? 'session' : 'sessions'} to next week.`
-          : 'Nothing new to copy.',
+      n
+        ? `Copied ${n} ${n === 1 ? 'session' : 'sessions'} to next week${r.removed ? `, replacing ${r.removed} planned` : ''}.`
+        : 'Nothing to copy.',
     );
+  };
+  const copy = () => {
+    const planned = store.getWeekSchedule(nextWeek).filter(s => s.status === 'planned').length;
+    if (planned > 0) setReplaceCount(planned);
+    else runCopy();
   };
 
   const startFromProfile = () => {
@@ -559,6 +573,19 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         )}
       </Sheet>
 
+      <ConfirmDialog
+        visible={replaceCount !== null}
+        eyebrow="COPY WEEK"
+        title="Replace next week?"
+        message={`Next week already has ${replaceCount ?? 0} planned ${replaceCount === 1 ? 'workout' : 'workouts'}. Copying replaces ${replaceCount === 1 ? 'it' : 'them'} with this week's plan. Finished workouts stay.`}
+        cancelLabel="Keep next week"
+        confirmLabel="Replace"
+        tone="danger"
+        cancelTestID="copy-replace-cancel"
+        confirmTestID="copy-replace-confirm"
+        onCancel={() => setReplaceCount(null)}
+        onConfirm={runCopy}
+      />
       <ConfirmDialog
         visible={pendingExercise !== null}
         eyebrow="HEADS UP"

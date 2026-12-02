@@ -57,16 +57,24 @@ function createScheduleModel(storage,opts={}){
   const list=read(),i=list.findIndex(s=>s.id===id);if(i<0)return null;
   list[i]={...list[i],status:'done'};return write(list)?copy(list[i]):null;
  }
- function copyWeek(fromWeek,toWeek){
+ /* Copies a week's sessions to the same weekdays of another week, as new planned sessions.
+    options.replace: first remove the target week's PLANNED sessions, so the target week ends up
+    matching the source week instead of piling up. Done/skipped sessions are history and stay.
+    Without it, sessions are added next to what is there and a timed clash is skipped. */
+ function copyWeek(fromWeek,toWeek,options={}){
   const from=Dates.weekStartOf(fromWeek),to=Dates.weekStartOf(toWeek);
   if(!from||!to)return {ok:false,reason:'invalidDate'};if(from===to)return {ok:false,reason:'sameWeek'};
-  const list=read(),fromDays=Dates.weekDates(from),created=[];let skipped=0;
+  const toDays=Dates.weekDates(to),inTarget=s=>s.date>=toDays[0]&&s.date<=toDays[6];
+  let list=read();const before=list.length;
+  if(options&&options.replace)list=list.filter(s=>!(inTarget(s)&&s.status==='planned'));
+  const removed=before-list.length;
+  const fromDays=Dates.weekDates(from),created=[];let skipped=0;
   for(const s of list.filter(x=>x.date>=fromDays[0]&&x.date<=fromDays[6]).sort(byWhen)){
    const date=Dates.addDays(to,fromDays.indexOf(s.date));
    if(clashes(list,date,s.time,null)){skipped++;continue;}
    const c={id:Ids.newId('ss'),workoutId:s.workoutId,date,time:s.time,status:'planned'};list.push(c);created.push(c);
   }
-  return write(list)?{ok:true,created:created.map(copy),skipped}:{ok:false,reason:'storage'};
+  return write(list)?{ok:true,created:created.map(copy),skipped,removed}:{ok:false,reason:'storage'};
  }
  /* Next planned session at or after `now`. A session with no time counts for the whole day. */
  function getNextSession(now=new Date()){
