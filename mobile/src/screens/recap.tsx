@@ -59,7 +59,7 @@ export default function RecapScreen() {
         <TopBar title="Workout recap" />
         <View style={styles.stack}>
           <Text style={type.body}>We couldn’t find this session. It may have been removed.</Text>
-          <Button title="See all workouts" variant="secondary" onPress={() => nav.navigate('History')} />
+          <Button title="See all workouts" variant="secondary" onPress={() => nav.popTo('History')} />
         </View>
       </Screen>
     );
@@ -172,7 +172,7 @@ export default function RecapScreen() {
         style={{ marginTop: space.sm }}
         onPress={() => nav.navigate('CheckIn', { history: entry.id })}
       />
-      <Button title="All workouts" variant="text" onPress={() => nav.navigate('History')} />
+      <Button title="All workouts" variant="text" onPress={() => nav.popTo('History')} />
     </Screen>
   );
 }

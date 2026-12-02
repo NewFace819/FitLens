@@ -65,7 +65,9 @@ export default function HistoryScreen() {
           <Text style={type.body}>
             Finish your first workout and it shows up here, with its time, volume and effort.
           </Text>
-          <Button title="Start a workout" onPress={() => nav.navigate('Workout')} />
+          {/* popTo returns to the Workout screen this was opened from instead of stacking a second
+              one, whose older copy would still show the start list after a workout begins. */}
+          <Button title="Start a workout" onPress={() => nav.popTo('Workout')} />
         </View>
       </Screen>
     );
