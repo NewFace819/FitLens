@@ -6,6 +6,7 @@ import { styles as s, colors, Button } from './primitives';
 import { StepSun } from './StepSun';
 import { days, SAMPLE_STEPS_DAY } from './stepsData';
 import { Icon } from './Icon';
+import type { TodaySteps } from '../health/today-steps';
 import { Mascot } from '../mascot/MascotView';
 import { Activity as Entry } from '../activity/activity';
 import { addDays, weekStartOf, toDateKey } from '../../shared/dates';
@@ -23,17 +24,33 @@ export type HomePlan = {
 export type WorkoutMetric = { date: string; durationSec: number; sets: number };
 /** A workout that was started and not finished yet (shown on today's card before any schedule). */
 export type HomeInProgress = { title: string; detail: string };
+const stepsCard = {
+  flex: 1,
+  backgroundColor: '#e4ecd9',
+  borderRadius: 22,
+  padding: 16,
+  gap: 12,
+} as const;
+const stepsNote = { color: colors.ink, fontSize: 14, lineHeight: 20 } as const;
+const stepsLink = { color: colors.primary, fontSize: 14, fontWeight: '700' } as const;
 export function ActivitySection({
   onSteps,
   workouts = [],
   date = today(),
+  steps,
+  onConnectSteps,
 }: {
   onSteps?: () => void;
   workouts?: WorkoutMetric[];
   date?: string;
+  /** Today's real steps from Health Connect. Absent = the old labelled sample (previews, tests). */
+  steps?: TodaySteps;
+  /** Opens where Health Connect can be connected (Profile). */
+  onConnectSteps?: () => void;
 }) {
   const recorded = workouts.filter(w => w.date === date);
   const sampleSteps = days[SAMPLE_STEPS_DAY].steps;
+  const isToday = date === today();
   const metricCards = [
     [
       'Workout Time',
@@ -44,23 +61,59 @@ export function ActivitySection({
   ] as const;
   return (
     <View style={{ flexDirection: 'row', gap: 12, height: 188 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Steps, sample data, ${sampleSteps.toLocaleString('en')} steps`}
-        onPress={onSteps}
-        style={{
-          flex: 1,
-          backgroundColor: '#e4ecd9',
-          borderRadius: 22,
-          padding: 16,
-          gap: 12,
-        }}
-      >
-        <Text style={s.body}>
-          Steps ›
-        </Text>
-        <StepSun size={126} steps={sampleSteps} caption="SAMPLE DATA" />
-      </Pressable>
+      {steps === undefined ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Steps, sample data, ${sampleSteps.toLocaleString('en')} steps`}
+          onPress={onSteps}
+          style={stepsCard}
+        >
+          <Text style={s.body}>
+            Steps ›
+          </Text>
+          <StepSun size={126} steps={sampleSteps} caption="SAMPLE DATA" />
+        </Pressable>
+      ) : !isToday ? (
+        <View testID="steps-past" style={stepsCard}>
+          <Text style={s.body}>Steps</Text>
+          <Text style={stepsNote}>Steps for past days aren’t shown yet. Today’s steps appear here.</Text>
+        </View>
+      ) : steps.status === 'steps' || steps.status === 'no-data' ? (
+        <View
+          testID="steps-today"
+          accessible
+          accessibilityLabel={`Steps today, ${(steps.status === 'steps' ? steps.steps : 0).toLocaleString('en')} steps`}
+          style={stepsCard}
+        >
+          <Text style={s.body}>Steps</Text>
+          <StepSun size={126} steps={steps.status === 'steps' ? steps.steps : 0} caption="TODAY" />
+        </View>
+      ) : steps.status === 'loading' ? (
+        <View testID="steps-loading" style={stepsCard}>
+          <Text style={s.body}>Steps</Text>
+          <Text style={stepsNote}>Reading today’s steps…</Text>
+        </View>
+      ) : (
+        <Pressable
+          testID="steps-connect"
+          accessibilityRole="button"
+          accessibilityLabel={
+            steps.status === 'not-connected'
+              ? 'Steps. Connect Health Connect to see your steps'
+              : 'Steps. Health Connect is needed to see your steps'
+          }
+          onPress={onConnectSteps}
+          style={stepsCard}
+        >
+          <Text style={s.body}>Steps</Text>
+          <Text style={stepsNote}>
+            {steps.status === 'not-connected'
+              ? 'Connect Health Connect to see your steps here.'
+              : 'Your steps show here when Health Connect is set up on this phone.'}
+          </Text>
+          {onConnectSteps ? <Text style={stepsLink}>Set up ›</Text> : null}
+        </Pressable>
+      )}
       <View style={{ flex: 1, gap: 12 }}>
         {metricCards.map(([label, value, unit], i) => (
           <View
@@ -110,6 +163,8 @@ export function HomeScreen({
   onRhythm,
   next,
   doneToday,
+  steps,
+  onConnectSteps,
 }: {
   entries: Entry[];
   plans?: HomePlan[];
@@ -129,6 +184,9 @@ export function HomeScreen({
   onRhythm?: () => void;
   next?: { name: string; date: string } | null;
   doneToday?: { historyId: string } | null;
+  /** Today's real steps from Health Connect (absent in previews: the labelled sample shows). */
+  steps?: TodaySteps;
+  onConnectSteps?: () => void;
 }) {
   const [ownDate, setOwnDate] = useState(today());
   const date = controlledDate ?? ownDate;
@@ -408,6 +466,8 @@ export function HomeScreen({
             date={date}
             workouts={workouts}
             onSteps={() => go('steps')}
+            steps={steps}
+            onConnectSteps={onConnectSteps}
           />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -18 }}>
             <Button quiet label="Log activity" onPress={() => onLog(date)} />
