@@ -9,6 +9,15 @@ import { getWeekSchedule } from '../workouts/schedule';
 import { weekStartOf } from '../../shared/dates';
 import { saveActivity } from '../activity/activity';
 import { actOnSession, startTraining } from '../training/session-model';
+/** Health Connect stand-in: availability, permission and today's steps. */
+const fakeHealth = ({ sdk = 'available', granted = true, steps = null }: { sdk?: 'available' | 'unavailable'; granted?: boolean; steps?: number | null }) => ({
+  getSdkStatus: async () => sdk,
+  checkPermission: async () => granted,
+  requestPermission: async () => granted,
+  getTodaySteps: async () => ({ hasData: steps !== null, steps }),
+  openHealthConnectSettings: async () => true,
+  openHealthConnectProvider: async () => true,
+});
 const mockNavigate = jest.fn();
 jest.mock('../../navigation', () => ({
   useAppNavigation: () => ({ navigate: mockNavigate }),
@@ -23,25 +32,37 @@ beforeEach(async () => {
   ensureSeeded();
   mockNavigate.mockClear();
 });
-test('a fresh release Home labels Steps as sample data on the card and in its details', () => {
+test('a fresh Home without Health Connect asks to connect instead of showing made-up steps', async () => {
   clearAll();
   prepareStartData(false);
   let tree: Renderer.ReactTestRenderer;
-  Renderer.act(() => {
-    tree = Renderer.create(<Home />);
+  await Renderer.act(async () => {
+    tree = Renderer.create(<Home healthAdapter={fakeHealth({ sdk: 'unavailable' })} />);
   });
   const visibleText = () => tree!.root.findAllByType(Text).map(node => node.props.children);
   expect(visibleText()).toContain('Nothing planned today');
-  expect(visibleText()).toContain('SAMPLE DATA');
+  expect(visibleText()).not.toContain('SAMPLE DATA');
+  expect(tree!.root.findAll(n => n.props.testID === 'steps-connect').length).toBeGreaterThan(0);
   // A brand-new user is sent to the plan builder.
   expect(pinned(tree!).props.accessibilityLabel).toBe('Plan your week');
   Renderer.act(() => pinned(tree!).props.onPress());
   // ...straight into the Build my week questions.
   expect(mockNavigate).toHaveBeenCalledWith('Plan', { build: true });
   Renderer.act(() => {
-    tree!.root.findByProps({ accessibilityLabel: 'Steps, sample data, 3,150 steps' }).props.onPress();
+    tree!.root.findAll(n => n.props.testID === 'steps-connect' && typeof n.props.onPress === 'function')[0].props.onPress();
   });
-  expect(visibleText()).toContain('Sample data');
+  expect(mockNavigate).toHaveBeenCalledWith('Profile');
+  Renderer.act(() => tree!.unmount());
+});
+
+test('with Health Connect connected, Home shows today’s real steps', async () => {
+  let tree: Renderer.ReactTestRenderer;
+  await Renderer.act(async () => {
+    tree = Renderer.create(<Home healthAdapter={fakeHealth({ steps: 4321 })} />);
+  });
+  const card = tree!.root.findAll(n => n.props.testID === 'steps-today')[0];
+  expect(card.props.accessibilityLabel).toBe('Steps today, 4,321 steps');
+  expect(JSON.stringify(tree!.toJSON())).not.toContain('SAMPLE DATA');
   Renderer.act(() => tree!.unmount());
 });
 test('Home renders shared planned session and opens Workout with its session id', () => {
