@@ -66,7 +66,7 @@ interface MonthlyRecapDetailProps {
   selectedDay: number | null;
   onSelectDay: (day: number) => void;
   onBack: () => void;
-  onOpenWorkoutRecap: (historyId: string) => void;
+  onOpenWorkoutRecap?: (historyId: string) => void;
   sampleRecap?: boolean;
   onOpenChat?: (context: InsightsChatContext) => void;
 }
@@ -209,6 +209,7 @@ export function MonthlyRecapDetail({
       >
         {/* IN-PAGE MONTH HEADLINE (H03) */}
         <View style={styles.headlineContainer}>
+          {sampleRecap && <Text style={styles.sampleLabel}>Sample recap</Text>}
           <Text style={styles.monthHeadline}>
             {recap.monthName} {recap.year}
           </Text>
@@ -615,6 +616,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 6,
+  },
+  sampleLabel: {
+    ...insightsText('regular'),
+    color: '#525255',
+    fontSize: 13,
+    marginBottom: 4,
   },
   monthHeadline: {
     ...insightsRounded('bold'),

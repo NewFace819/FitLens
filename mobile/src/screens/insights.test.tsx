@@ -11,7 +11,18 @@ import { buildReview } from '../modules/checkin/review-model';
 import type { HistoryEntry } from '../modules/history/history-model';
 import { ProportionalBalanceTrack } from '../modules/insights/ProportionalBalanceTrack';
 import { YearlyRecapIntro } from '../modules/insights/YearlyRecapIntro';
+import { MonthlyRecapDetail } from '../modules/insights/MonthlyRecapDetail';
+import { RecapPhotoTunnel } from '../modules/insights/YearlyRecapIntroEffects';
+import { SkiaPhotoPreloader } from '../modules/insights/squircle-geometry';
+import { getHistory } from '../modules/history/history';
+import { getActivities } from '../modules/activity/activity';
 import * as gemini from '../modules/insights/insights-gemini';
+
+// Metro supplies numeric asset IDs. Use the same shape for sample photo coverage.
+jest.mock('../modules/insights/assets/moment_sunrise_run.jpg', () => 501);
+jest.mock('../modules/insights/assets/moment_city_ride.jpg', () => 502);
+jest.mock('../modules/insights/assets/recap-intro/photo-003.jpg', () => 503);
+jest.mock('../modules/insights/assets/recap-intro/photo-061.jpg', () => 504);
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -93,7 +104,7 @@ afterEach(() => {
 });
 
 describe('InsightsScreen', () => {
-  test('shows seven completed calendar months as muted pastel placeholders when there is no activity', () => {
+  test('keeps empty months muted and opens both sample recaps with empty history', () => {
     ReactTestRenderer.act(() => {
       write(KEYS.history, []);
     });
@@ -108,7 +119,6 @@ describe('InsightsScreen', () => {
       node.props.accessibilityLabel?.endsWith('Monthly, no activity'),
     );
     expect(emptyCards.map((card) => card.props.accessibilityLabel)).toEqual([
-      'October 2026 Monthly, no activity',
       'September 2026 Monthly, no activity',
       'August 2026 Monthly, no activity',
       'July 2026 Monthly, no activity',
@@ -119,6 +129,30 @@ describe('InsightsScreen', () => {
     const mutedTints = emptyCards.map(card => card.findAllByProps({ fillOpacity: 0.56 })[0].props.fill);
     expect(new Set(mutedTints).size).toBe(emptyCards.length);
     expect(emptyCards[0].props.onPress).toBeUndefined();
+
+    const october = root.findByProps({ accessibilityLabel: 'October 2026 Monthly, sample recap' });
+    ReactTestRenderer.act(() => october.props.onPress());
+    const monthly = root.findByType(MonthlyRecapDetail);
+    expect(monthly.props.sampleRecap).toBe(true);
+    expect(monthly.props.recap).toMatchObject({ monthKey: '2026-10', workoutCount: 6, activityCount: 5 });
+    expect(monthly.props.onOpenWorkoutRecap).toBeUndefined();
+    expect(root.findByProps({ children: 'Sample recap' })).toBeTruthy();
+    expect(monthly.findAllByType(SkiaPhotoPreloader).map(preloader => preloader.props.source)).toEqual(
+      expect.arrayContaining([501, 502]),
+    );
+    ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Open photo highlights' }).props.onPress());
+    expect(root.findAll(node => node.props.onPress && /^View photo from .* on October/.test(node.props.accessibilityLabel)).length).toBeGreaterThan(0);
+    ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Close photo highlights' }).props.onPress());
+
+    ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Back to Insights' }).props.onPress());
+    ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Thong’s Activity Recap 2026' }).props.onPress());
+    const yearly = root.findByType(YearlyRecapIntro);
+    expect(yearly.props.sampleRecap).toBe(true);
+    expect(yearly.props.workouts.sample.cards.length).toBeGreaterThan(0);
+    expect(yearly.findByType(RecapPhotoTunnel).props.photos).toEqual(expect.arrayContaining([503, 504]));
+    expect(getHistory()).toEqual([]);
+    expect(getActivities()).toEqual([]);
+    ReactTestRenderer.act(() => renderer!.unmount());
   });
 
   test('shows clickable monthly covers and keeps no-activity months in chronological order', () => {
@@ -182,6 +216,9 @@ describe('InsightsScreen', () => {
     ReactTestRenderer.act(() => {
       featured.props.onPress();
     });
+    const monthly = root.findByType(MonthlyRecapDetail);
+    expect(monthly.props.sampleRecap).toBe(false);
+    expect(monthly.props.recap).toMatchObject({ workoutCount: 2, activityCount: 0 });
 
     // Verify detail screen is visible with Energy, Food Equivalent, and Strength sections
     expect(root.findByProps({ accessibilityLabel: 'Back to Insights' })).toBeTruthy();
