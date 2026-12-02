@@ -245,6 +245,10 @@ export default function WorkoutScreen() {
   // Typed-but-not-completed sets are not saved; ask before moving on or finishing.
   // A pain stop never asks: it must stop at once.
   const [unfinished, setUnfinished] = useState<{ next: boolean; count: number } | null>(null);
+  // Keep the last question on screen while the dialog fades out, so it never reads "0 sets".
+  const lastUnfinished = useRef({ next: false, count: 1 });
+  if (unfinished) lastUnfinished.current = unfinished;
+  const shownUnfinished = unfinished ?? lastUnfinished.current;
   const doneExercise = () => {
     const count = current.current ? enteredUnfinishedSets(current.current, 'current') : 0;
     if (count) setUnfinished({ next: true, count });
@@ -610,10 +614,10 @@ export default function WorkoutScreen() {
       <ConfirmDialog
         visible={unfinished !== null}
         eyebrow="UNFINISHED SETS"
-        title={`${unfinished?.count ?? 0} ${unfinished?.count === 1 ? 'set is' : 'sets are'} not completed`}
-        message={`You entered numbers but did not tap Complete set, so ${unfinished?.count === 1 ? 'it' : 'they'} will not be saved.`}
+        title={`${shownUnfinished.count} ${shownUnfinished.count === 1 ? 'set is' : 'sets are'} not completed`}
+        message={`You entered numbers but did not tap Complete set, so ${shownUnfinished.count === 1 ? 'it' : 'they'} will not be saved.`}
         cancelLabel="Go back"
-        confirmLabel={unfinished?.next ? 'Skip and continue' : 'Finish without them'}
+        confirmLabel={shownUnfinished.next ? 'Skip and continue' : 'Finish without them'}
         cancelTestID="unfinished-cancel"
         confirmTestID="unfinished-confirm"
         onCancel={() => setUnfinished(null)}
