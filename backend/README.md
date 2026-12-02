@@ -62,7 +62,7 @@ To try it from a phone on the same Wi-Fi, run `uvicorn app.main:app --host 0.0.0
 
 ## Deploy on Vercel (Hobby, free)
 
-Vercel finds the FastAPI `app` in `app/main.py` by itself; `vercel.json` only raises the time limit to 60 s and leaves tests out of the bundle. `.python-version` pins Python 3.12.
+Vercel finds the FastAPI `app` in `app/main.py` by itself (set the Framework Preset to **FastAPI** if it is not detected). `vercel.json` holds no function settings: a `functions` pattern for `app/main.py` made the build fail with `unused_function`. `.vercelignore` leaves tests and the Node preview out of the bundle. `.python-version` pins Python 3.12.
 
 1. Vercel dashboard → **Add New → Project** → import this GitHub repository.
 2. Set **Root Directory** to `backend`. Leave the framework and build settings as detected.
