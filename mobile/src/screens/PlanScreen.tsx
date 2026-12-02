@@ -57,6 +57,10 @@ type PlanProps = {
   getAdjustment?: (weekStart: string) => WeekAdjustment;
   /** Pain / avoided regions used to warn when picking a single exercise. */
   exerciseCautionRegions?: ExerciseCautionRegions;
+  /** Open the Build my week questions right away (end of onboarding, Home's "Plan your week"). */
+  openBuilder?: boolean;
+  /** Called once the questions were opened, so the request is not repeated. */
+  onBuilderOpened?: () => void;
 };
 
 /** The profile fields Plan reads. Loosely typed: values are checked here and again in the draft model. */
@@ -98,7 +102,7 @@ export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): 
   return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
 }
 
-export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions }: PlanProps) {
+export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, openBuilder, onBuilderOpened }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
@@ -371,11 +375,17 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const lastWeekHasPlan = store.getWeekSchedule(lastWeek).length > 0;
   const plannedInWeek = sessions.filter(s => s.status === 'planned').length;
   const selectedMuscles = selected ? workoutMuscles(store, selected.workoutId) : null;
-  const openBuilder = () => {
+  const openBuilderNow = () => {
     setMenuOpen(false);
     startFromProfile();
     setBuild(true);
   };
+  useEffect(() => {
+    if (!openBuilder) return;
+    openBuilderNow();
+    onBuilderOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openBuilder]);
   const copyLastWeek = () => {
     const r = store.copyWeek(lastWeek, week, { replace: true });
     bump();
@@ -443,7 +453,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         <View style={styles.hero} testID="plan-empty">
           <Text style={styles.heroTitle}>Plan this week in a minute</Text>
           <Text style={styles.heroText}>Answer a few questions and get workouts that fit your goal and time.</Text>
-          <Button label="Build my week" onPress={openBuilder} testID="build-week" />
+          <Button label="Build my week" onPress={openBuilderNow} testID="build-week" />
           {lastWeekHasPlan && (
             <Pressable testID="copy-last-week" accessibilityRole="button" onPress={copyLastWeek} style={styles.heroLink}>
               <Text style={styles.link}>Copy last week instead</Text>
@@ -565,7 +575,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         <View style={styles.stack}>
           <Button
             label={sessions.length ? 'Rebuild this week' : 'Build my week'}
-            onPress={openBuilder}
+            onPress={openBuilderNow}
             testID="menu-build-week"
           />
           <Button

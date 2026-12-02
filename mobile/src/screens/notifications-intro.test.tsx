@@ -152,8 +152,8 @@ test('API 33+ deliberate tap of Enable gentle reminders requests permission, upd
   expect(getOnboardingStep()).toBe('completed');
   expect(isOnboardingCompleted()).toBe(true);
   expect(mockReset).toHaveBeenCalledWith({
-    index: 0,
-    routes: [{ name: 'Home' }],
+    index: 1,
+    routes: [{ name: 'Home' }, { name: 'Plan', params: { build: true } }],
   });
 });
 
@@ -232,8 +232,8 @@ test('API 33+ denial or dismissal shows neutral guidance, preserves Maybe later,
 
   expect(isOnboardingCompleted()).toBe(true);
   expect(mockReset).toHaveBeenCalledWith({
-    index: 0,
-    routes: [{ name: 'Home' }],
+    index: 1,
+    routes: [{ name: 'Home' }, { name: 'Plan', params: { build: true } }],
   });
   // Must never automatically re-prompt
   expect(adapter.requestPermission).toHaveBeenCalledTimes(1);
@@ -387,8 +387,8 @@ test('Below API 33 has no runtime prompt, shows neutral guidance, and offers Con
   });
   expect(isOnboardingCompleted()).toBe(true);
   expect(mockReset).toHaveBeenCalledWith({
-    index: 0,
-    routes: [{ name: 'Home' }],
+    index: 1,
+    routes: [{ name: 'Home' }, { name: 'Plan', params: { build: true } }],
   });
 });
 
@@ -627,8 +627,8 @@ test('Pressing Maybe later completes onboarding milestone and resets stack to Ho
   expect(getOnboardingStep()).toBe('completed');
   expect(isOnboardingCompleted()).toBe(true);
   expect(mockReset).toHaveBeenCalledWith({
-    index: 0,
-    routes: [{ name: 'Home' }],
+    index: 1,
+    routes: [{ name: 'Home' }, { name: 'Plan', params: { build: true } }],
   });
 });
 
@@ -684,8 +684,8 @@ test('Failed milestone save on Continue retains screen, preserves granted state,
   });
 
   expect(mockReset).toHaveBeenCalledWith({
-    index: 0,
-    routes: [{ name: 'Home' }],
+    index: 1,
+    routes: [{ name: 'Home' }, { name: 'Plan', params: { build: true } }],
   });
   expect(isOnboardingCompleted()).toBe(true);
 });
@@ -817,8 +817,8 @@ test('Guards concurrent Back and Maybe later while save is pending', async () =>
 
   expect(mockReset).toHaveBeenCalledTimes(1);
   expect(mockReset).toHaveBeenCalledWith({
-    index: 0,
-    routes: [{ name: 'Home' }],
+    index: 1,
+    routes: [{ name: 'Home' }, { name: 'Plan', params: { build: true } }],
   });
   expect(mockGoBack).not.toHaveBeenCalled();
 });
@@ -920,8 +920,8 @@ test('Android system Back consumes event and does not trigger second transition 
   });
 
   expect(mockReset).toHaveBeenCalledWith({
-    index: 0,
-    routes: [{ name: 'Home' }],
+    index: 1,
+    routes: [{ name: 'Home' }, { name: 'Plan', params: { build: true } }],
   });
   expect(mockGoBack).not.toHaveBeenCalled();
 
@@ -1151,8 +1151,8 @@ test('Pending permission request -> Maybe later tapped -> destination save fails
   });
 
   expect(mockReset).toHaveBeenCalledWith({
-    index: 0,
-    routes: [{ name: 'Home' }],
+    index: 1,
+    routes: [{ name: 'Home' }, { name: 'Plan', params: { build: true } }],
   });
   expect(isOnboardingCompleted()).toBe(true);
 });
@@ -1290,8 +1290,8 @@ test('Pending permission request -> Back tapped -> destination save fails -> pre
   });
 
   expect(mockReset).toHaveBeenCalledWith({
-    index: 0,
-    routes: [{ name: 'Home' }],
+    index: 1,
+    routes: [{ name: 'Home' }, { name: 'Plan', params: { build: true } }],
   });
   expect(isOnboardingCompleted()).toBe(true);
 });

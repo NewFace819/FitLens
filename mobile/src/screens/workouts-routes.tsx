@@ -69,6 +69,7 @@ export function WorkoutDetailRoute() {
 export function PlanRoute() {
   useStore();
   const nav = useAppNavigation();
+  const build = useAppRoute<'Plan'>().params?.build === true;
   return (
     <SafeAreaView style={style} edges={['top', 'bottom']}>
       <TopBar title="Plan" />
@@ -79,6 +80,8 @@ export function PlanRoute() {
         savePreferences={saveProfilePreferences}
         getAdjustment={getNextWeekAdjustment}
         exerciseCautionRegions={currentCautionRegions()}
+        openBuilder={build}
+        onBuilderOpened={() => nav.setParams({ build: undefined })}
       />
     </SafeAreaView>
   );
