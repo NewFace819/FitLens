@@ -5,9 +5,11 @@
 - Daily: the whole server makes at most DAILY_LLM_LIMIT Gemini calls per day, counted per attempt,
   because a failed or rejected answer still costs tokens.
 
-Counts live in memory. They reset when the free instance restarts or sleeps, so the app keeps its
-own count too (mobile/src/modules/workouts/ai-plan.ts). With accounts and a database (later), move
-this to a table keyed by user id.
+Counts live in memory of one function instance. On Vercel (serverless) requests may land on
+different instances and instances are recycled, so these caps are best-effort: they stop bursts
+that hit a warm instance, not a determined caller. The app keeps its own weekly count
+(mobile/src/modules/workouts/ai-plan.ts), which is what normal users actually hit. With accounts and
+a database (Supabase, later), move both counts to a table keyed by user id.
 """
 
 import re

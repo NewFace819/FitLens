@@ -40,7 +40,7 @@ Errors (the app treats all of them as "keep the on-device week"): `422` bad inpu
 | Gemini calls for the whole server per day. Every attempt counts. | 500 | `DAILY_LLM_LIMIT` |
 | Requests per minute per IP | 6 | `RATE_LIMIT_PER_MINUTE` |
 
-The app sends an anonymous random install id (`X-FitLens-Install`, no device or personal data) and keeps its own count, so it can show "AI suggestions left this week: 2 of 3" and skip the call when none are left. The server's counts are in memory and reset when the free instance restarts; the app's count still holds. Once accounts and a database exist, move the counts to a table keyed by user id.
+The app sends an anonymous random install id (`X-FitLens-Install`, no device or personal data) and keeps its own count, so it can show "AI suggestions left this week: 2 of 3" and skip the call when none are left. On Vercel the server's counts live in the memory of one function instance, so they are best-effort (requests can land on another instance, and instances are recycled). The app's own count is what normal users hit. Once accounts and a database exist (Supabase), move the counts to a table keyed by user id. On the Gemini free tier there is no bill to protect, only the free quota.
 
 Model choice: `GEMINI_MODEL` first, then each model in `GEMINI_FALLBACK_MODELS`. The free tier often answers 503 for the bigger model, so the lighter fallback keeps suggestions working.
 
@@ -56,16 +56,19 @@ uvicorn app.main:app --reload --port 8000
 pytest                            # tests use a fake Gemini, no key or network needed
 ```
 
-To try it from a phone on the same Wi-Fi, run `uvicorn app.main:app --host 0.0.0.0 --port 8000` and set `PLAN_API_URL` in `mobile/src/shared/config.ts` to `http://<your-laptop-ip>:8000`. (Android blocks plain `http` in release builds; use the Render URL for the APK.)
+To try it from a phone on the same Wi-Fi, run `uvicorn app.main:app --host 0.0.0.0 --port 8000` and set `PLAN_API_URL` in `mobile/src/shared/config.ts` to `http://<your-laptop-ip>:8000`. (Android blocks plain `http` in release builds; use the Vercel `https` URL for the APK.)
 
-## Deploy on Render (free)
+## Deploy on Vercel (Hobby, free)
 
-1. Render dashboard → **New → Blueprint** → choose this repository. It reads `render.yaml` at the repo root.
-2. When asked, paste `GEMINI_API_KEY`. It is stored in Render, never in the repo.
-3. Open `https://<service>.onrender.com/health` and check `"llm": true`.
-4. Put that URL in `mobile/src/shared/config.ts` (`PLAN_API_URL`), commit, and let CI build the APK.
+Vercel finds the FastAPI `app` in `app/main.py` by itself; `vercel.json` only raises the time limit to 60 s and leaves tests out of the bundle. `.python-version` pins Python 3.12.
 
-The free instance sleeps after about 15 minutes without traffic and takes about a minute to wake. The app pings `/health` when Plan opens so it is usually awake by the time someone taps **Preview**. If it isn't, that one request falls back to the on-device week.
+1. Vercel dashboard → **Add New → Project** → import this GitHub repository.
+2. Set **Root Directory** to `backend`. Leave the framework and build settings as detected.
+3. Under **Environment Variables**, add `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS`, `WEEKLY_PLAN_LIMIT`, `DAILY_LLM_LIMIT`, `RATE_LIMIT_PER_MINUTE`; defaults are in `.env.example`). The key stays in Vercel, never in the repo.
+4. Deploy, then open `https://<project>.vercel.app/health` and check `"llm": true`. Use the **production** domain: preview deployments may be behind Vercel's login.
+5. Put that URL in `mobile/src/shared/config.ts` (`PLAN_API_URL`), commit, and let CI build the APK.
+
+Every push to `main` that touches `backend/` redeploys it. There is no always-on server to wake: a cold function starts in seconds, not a minute like a sleeping free container.
 
 ## Not here yet
 

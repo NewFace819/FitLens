@@ -174,8 +174,8 @@ export type SuggestOptions = {
 };
 
 /**
- * Fire-and-forget ping so a sleeping free-tier server is awake by the time the user asks for a week
- * (a cold start takes about a minute). Never throws.
+ * Fire-and-forget ping when Plan opens, so the serverless function is warm by the time the user
+ * taps Preview (saves the few seconds of a cold start). Never throws.
  */
 export function wakeBackend(baseUrl: string, fetchImpl: typeof fetch = fetch): void {
   if (!baseUrl) return;

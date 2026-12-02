@@ -1,6 +1,7 @@
 """FitLens backend: one endpoint that asks Gemini to arrange a safe weekly plan.
 
 Run locally:  uvicorn app.main:app --reload   (from backend/, with GEMINI_API_KEY in .env)
+Deployed on Vercel: it finds the FastAPI `app` in app/main.py automatically (backend/vercel.json).
 
 Error contract (the app treats every non-200 as "use the on-device suggestion"):
   422 bad input · 429 too many requests or this week's AI weeks used up (detail "weekly_limit")
@@ -30,7 +31,7 @@ log = logging.getLogger("fitlens")
 
 
 class RateLimiter:
-    """Sliding window per client IP. In memory: fine for one small free-tier instance."""
+    """Sliding window per client IP, in memory of one instance (best-effort on serverless, see quota.py)."""
 
     def __init__(self, per_minute: int):
         self.per_minute = per_minute
@@ -50,7 +51,7 @@ class RateLimiter:
 
 
 def client_ip(request: Request) -> str:
-    # Render (and most hosts) put the real client first in X-Forwarded-For.
+    # Vercel (and most hosts) put the real client first in X-Forwarded-For.
     forwarded = request.headers.get("x-forwarded-for", "")
     return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
 
