@@ -85,6 +85,7 @@ export type MonthSummary = {
 
 export type RecapCarouselMonth = Pick<MonthSummary, 'monthKey' | 'monthName' | 'year'> & {
   hasData: boolean;
+  sample?: boolean;
 };
 
 export function getRecapCarouselMonths(

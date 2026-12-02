@@ -193,7 +193,9 @@ function MonthlyCard({
           </G>
         </Svg>
       </View>
-      <Text style={styles.monthTopLabel}>{month.hasData ? 'Monthly' : 'No activity'}</Text>
+      <Text style={styles.monthTopLabel}>
+        {month.sample ? 'Sample recap' : month.hasData ? 'Monthly' : 'No activity'}
+      </Text>
       <Text
         style={styles.monthName}
         numberOfLines={1}
@@ -209,7 +211,7 @@ function MonthlyCard({
   return month.hasData ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={month.sample ? `${label}, sample recap` : label}
       onPress={() => onSelectMonth(month.monthKey)}
       style={({ pressed }) => [layout, pressed && styles.pressed]}
     >

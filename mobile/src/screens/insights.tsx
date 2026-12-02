@@ -26,6 +26,9 @@ import { buildFlipbookMoments } from '../modules/insights/sample-moments';
 import { toDateKey, toLocalDate } from '../shared/dates';
 import { useStore } from '../ui/use-store';
 import {
+  OCTOBER_SAMPLE_ACTIVITIES,
+  OCTOBER_SAMPLE_CARD,
+  OCTOBER_SAMPLE_WORKOUTS,
   SAMPLE_DEC_HISTORY,
   SAMPLE_SEP_HISTORY,
   REFERENCE_07_FIXTURE_SUMMARY,
@@ -83,10 +86,20 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     (monthKey: string) => getMonthlyRecap(monthKey, history, activities, now),
     [history, activities, now],
   );
-  const recapMonths = useMemo(
-    () => getRecapCarouselMonths(currentMonthKey, completedMonths, fixtureMonth),
-    [currentMonthKey, completedMonths, fixtureMonth],
+  const showOctoberSample = !fixtureMonth && !completedMonths.some(
+    month => month.monthKey === OCTOBER_SAMPLE_CARD.monthKey,
   );
+  const recapMonths = useMemo(() => {
+    const months = getRecapCarouselMonths(currentMonthKey, completedMonths, fixtureMonth);
+    if (!showOctoberSample) return months;
+    if (!months.some(month => month.monthKey === OCTOBER_SAMPLE_CARD.monthKey)) {
+      return [OCTOBER_SAMPLE_CARD, ...months];
+    }
+    return months.map(month =>
+      month.monthKey === OCTOBER_SAMPLE_CARD.monthKey ? OCTOBER_SAMPLE_CARD : month,
+    );
+  }, [currentMonthKey, completedMonths, fixtureMonth, showOctoberSample]);
+  const isOctoberSample = showOctoberSample && selectedMonthKey === OCTOBER_SAMPLE_CARD.monthKey;
   const useReferenceFixture = fixtureMonth === REFERENCE_07_FIXTURE_SUMMARY;
   const openChat = (context?: InsightsChatContext) => {
     if (context) {
@@ -102,6 +115,9 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
 
   const currentRecap = useMemo(() => {
     if (!selectedMonthKey) return null;
+    if (isOctoberSample) {
+      return getMonthlyRecap(selectedMonthKey, OCTOBER_SAMPLE_WORKOUTS, OCTOBER_SAMPLE_ACTIVITIES, new Date(2026, 10, 1));
+    }
     if (selectedMonthKey === fixtureMonth?.monthKey) {
       if (useReferenceFixture) {
         return getMonthlyRecap(selectedMonthKey, REFERENCE_07_WORKOUTS, REFERENCE_07_ACTIVITIES, now);
@@ -112,7 +128,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
       return getMonthlyRecap(selectedMonthKey, SAMPLE_SEP_HISTORY, activities, now);
     }
     return readMonthlyRecap(selectedMonthKey);
-  }, [selectedMonthKey, fixtureMonth, useReferenceFixture, readMonthlyRecap, activities, now]);
+  }, [selectedMonthKey, fixtureMonth, isOctoberSample, useReferenceFixture, readMonthlyRecap, activities, now]);
 
   const { flipbookFrames, activityTotal, yearlyMoments, yearlyEnergy } = useMemo(() => {
     const keys = new Set<string>([
@@ -152,10 +168,11 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     if (!chat) return [];
     const available = new Set([currentMonthKey, ...completedMonths.map(month => month.monthKey)]);
     const contextRecap = chat.context?.recap;
+    if (isOctoberSample && contextRecap) return [contextRecap];
     if (contextRecap) available.add(contextRecap.monthKey);
     return Array.from(available).map(key => key === contextRecap?.monthKey ? contextRecap : readMonthlyRecap(key))
       .filter((recap): recap is NonNullable<typeof recap> => recap !== null);
-  }, [chat, completedMonths, currentMonthKey, readMonthlyRecap]);
+  }, [chat, completedMonths, currentMonthKey, isOctoberSample, readMonthlyRecap]);
 
   const chatModal = chat ? (
     <InsightsChat
@@ -186,7 +203,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
       <>
         <MonthlyRecapDetail
           recap={currentRecap}
-          sampleRecap={selectedMonthKey === fixtureMonth?.monthKey}
+          sampleRecap={isOctoberSample || selectedMonthKey === fixtureMonth?.monthKey}
           selectedDay={selectedDay}
           onSelectDay={(day) => {
             setSelectedDay((prev) => (prev === day ? null : day));
@@ -195,7 +212,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
             setSelectedMonthKey(null);
             setSelectedDay(null);
           }}
-          onOpenWorkoutRecap={(historyId) => {
+          onOpenWorkoutRecap={isOctoberSample ? undefined : historyId => {
             nav.navigate('Recap', { history: historyId });
           }}
           onOpenChat={openChat}

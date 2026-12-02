@@ -287,6 +287,32 @@ export const REFERENCE_07_ACTIVITIES = [
   },
 ];
 
+export const OCTOBER_SAMPLE_CARD = {
+  monthKey: '2026-10',
+  monthName: 'October',
+  year: 2026,
+  hasData: true,
+  sample: true,
+};
+
+function toOctober(date: string) {
+  return date.replace(/^(\d{4})-09-/, '$1-10-');
+}
+
+// Reuse the designed recap and its previous-year baseline at the October demo dates.
+export const OCTOBER_SAMPLE_WORKOUTS = REFERENCE_07_WORKOUTS.map(entry => ({
+  ...entry,
+  date: toOctober(entry.date),
+  completedAt: entry.completedAt ? toOctober(entry.completedAt) : undefined,
+}));
+
+export const OCTOBER_SAMPLE_ACTIVITIES = REFERENCE_07_ACTIVITIES.map(entry => ({
+  ...entry,
+  date: toOctober(entry.date),
+  at: toOctober(entry.at),
+  completedAt: toOctober(entry.completedAt),
+}));
+
 export function InsightsLongMonthFixtureScreen({
   onSelectMonth,
 }: {
