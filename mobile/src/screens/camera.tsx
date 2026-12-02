@@ -90,6 +90,7 @@ export default function CameraScreen() {
           exerciseId={activeExerciseId}
           targetReps={params?.targetReps}
           onBack={() => goBackOrHome(nav)}
+          fromWorkout={fromWorkout}
           onFinish={reps => {
             const currentRoutes = nav.getState().routes;
             const previous = currentRoutes[currentRoutes.length - 2];
