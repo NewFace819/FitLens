@@ -54,11 +54,13 @@ test('invalid numeric edits reject rather than silently clamp', () => {
   assert.equal(edit(state, 2.75, 8).exercises[0].sets[0].kg, 2.75);
 });
 
-test('cannot complete a blank or partially entered set; zero kg is explicit bodyweight', () => {
-  for (const state of [start(), edit(start(), null, 10), edit(start(), 0, null)]) {
+test('cannot complete a blank set or one without reps; an empty kg counts as bodyweight', () => {
+  for (const state of [start(), edit(start(), 0, null)]) {
     assert.equal(transitionTraining(state, { type: 'completeSet', setIndex: 0 }).ok, false);
   }
   assert.equal(complete(edit(start())).exercises[0].sets[0].done, true);
+  // Reps without kg: completes as 0 kg (bodyweight) instead of being refused.
+  assert.deepEqual(complete(edit(start(), null, 10)).exercises[0].sets[0], { kg: 0, reps: 10, done: true });
 });
 
 test('completing a set starts rest only when another set remains', () => {
@@ -208,4 +210,21 @@ test('an added set needs explicit values and joins history only after completion
     { exerciseId: 'push-up', kg: 0, reps: 10 },
     { exerciseId: 'push-up', kg: 0, reps: 7 },
   ]);
+});
+
+test('a set with reps but no kg completes as bodyweight (0 kg)', () => {
+  let state = createTraining([{ exerciseId: 'push-up', setCount: 2, restSec: 0 }]);
+  state = step(state, { type: 'editSet', setIndex: 0, kg: null, reps: 12 });
+  state = complete(state);
+  assert.deepEqual(state.exercises[0].sets[0], { kg: 0, reps: 12, done: true });
+  assert.deepEqual(completedSets(state), [{ exerciseId: 'push-up', kg: 0, reps: 12 }]);
+});
+
+test('reps are still required: no reps, or kg without reps, cannot complete', () => {
+  let state = createTraining([{ exerciseId: 'push-up', setCount: 1, restSec: 0 }]);
+  assert.equal(transitionTraining(state, { type: 'completeSet', setIndex: 0 }).ok, false);
+  state = step(state, { type: 'editSet', setIndex: 0, kg: 20, reps: null });
+  const result = transitionTraining(state, { type: 'completeSet', setIndex: 0 });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'invalidValues');
 });
