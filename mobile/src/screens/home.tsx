@@ -276,7 +276,7 @@ export default function HomeScreen({
                   enabled
                 />
               ) : overlay === 'steps' ? (
-                <StepsScreen />
+                <StepsScreen today={steps} />
               ) : overlay === 'camera' ? (
                 <>
                   <Text style={s.title}>Practice with camera</Text>
