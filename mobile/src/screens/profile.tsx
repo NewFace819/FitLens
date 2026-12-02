@@ -28,6 +28,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Alert,
   AppState,
   Keyboard,
   Pressable,
@@ -66,7 +67,7 @@ import {
   type HealthConnectAdapter,
   type HealthConnectSdkStatus,
 } from '../modules/health/health-connect';
-import { useAppFocusEffect, useAppNavigation, useScopedBackHandler } from '../navigation';
+import { goBackOrHome, useAppFocusEffect, useAppNavigation, useScopedBackHandler } from '../navigation';
 import { type Equipment, type Experience, type Goal, type Region } from '../shared/constants';
 import {
   SettingsIconKind,
@@ -501,6 +502,18 @@ export default function ProfileScreen({
     return 'Unavailable';
   };
 
+  // Changing training answers here does not touch the planned week by itself; offer to rebuild it.
+  const offerRebuild = () => {
+    Alert.alert(
+      'Update this week’s plan?',
+      'Your current week was planned with your old answers. Rebuild it with the new ones?',
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Rebuild my week', onPress: () => nav.navigate('Plan', { build: true }) },
+      ],
+    );
+  };
+
   // -------------------------------------------------------------
   // Sub-view: Training Plan Editor
   // -------------------------------------------------------------
@@ -513,9 +526,10 @@ export default function ProfileScreen({
           setCurrentView('overview');
           reloadProfile();
         }}
-        onSaved={() => {
+        onSaved={(changed) => {
           setCurrentView('overview');
           reloadProfile();
+          if (changed) offerRebuild();
         }}
       />
     );
@@ -532,9 +546,10 @@ export default function ProfileScreen({
           setCurrentView('overview');
           reloadProfile();
         }}
-        onSaved={() => {
+        onSaved={(changed) => {
           setCurrentView('overview');
           reloadProfile();
+          if (changed) offerRebuild();
         }}
       />
     );
@@ -585,6 +600,15 @@ export default function ProfileScreen({
       >
         {/* FitLens Eyebrow + Bold Title */}
         <View style={styles.screenHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            testID="settings-back"
+            hitSlop={10}
+            onPress={() => goBackOrHome(nav)}
+            style={styles.settingsBack}>
+            <Text style={styles.settingsBackText}>‹ Back</Text>
+          </Pressable>
           <Text style={styles.screenEyebrow}>FITLENS / SETTINGS</Text>
           <View style={styles.screenTitleRow}>
             <Text style={[styles.screenTitle, isCompact && styles.screenTitleCompact]} accessibilityRole="header">
@@ -756,7 +780,8 @@ function SettingsRow({
 interface TrainingPlanEditorProps {
   initialProfile: Profile;
   onCancel: () => void;
-  onSaved: () => void;
+  /** `changed` is false when the editor was saved without any change. */
+  onSaved: (changed: boolean) => void;
   forceSolidFallback?: boolean;
 }
 
@@ -994,14 +1019,14 @@ function TrainingPlanEditor({
     // Opening an editor and saving without changes preserves stored data
     if (Object.keys(patch).length === 0) {
       setIsSaving(false);
-      onSaved();
+      onSaved(false);
       return;
     }
 
     try {
       const ok = await saveProfilePreferences(patch);
       if (ok) {
-        onSaved();
+        onSaved(true);
       } else {
         setSaveError('Could not save training preferences. Please try again.');
       }
@@ -1344,7 +1369,8 @@ function TrainingPlanEditor({
 interface EquipmentAreasEditorProps {
   initialProfile: Profile;
   onCancel: () => void;
-  onSaved: () => void;
+  /** `changed` is false when the editor was saved without any change. */
+  onSaved: (changed: boolean) => void;
 }
 
 function EditorActionFace({
@@ -1451,14 +1477,14 @@ function EquipmentAreasEditor({ initialProfile, onCancel, onSaved }: EquipmentAr
     // Opening an editor and saving without changes preserves stored data
     if (Object.keys(patch).length === 0) {
       setIsSaving(false);
-      onSaved();
+      onSaved(false);
       return;
     }
 
     try {
       const ok = await saveProfilePreferences(patch);
       if (ok) {
-        onSaved();
+        onSaved(true);
       } else {
         setSaveError('Could not save preferences. Please try again.');
       }
@@ -1820,6 +1846,8 @@ function PrivacyDataPage({ onBack }: PrivacyDataPageProps) {
 // Styles
 // -------------------------------------------------------------------
 const styles = StyleSheet.create({
+  settingsBack: { alignSelf: 'flex-start', paddingVertical: 6, marginBottom: 6 },
+  settingsBackText: { fontSize: 15, fontWeight: '700', color: '#365B48' },
   screen: {
     flex: 1,
     backgroundColor: SETTINGS_COLORS.bg,
