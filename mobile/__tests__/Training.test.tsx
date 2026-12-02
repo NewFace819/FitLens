@@ -18,6 +18,7 @@ let mockParams: RootStackParamList['Workout'];
 jest.mock('../src/navigation', () => ({
   useAppNavigation: () => mockNav,
   useAppRoute: () => ({ params: mockParams }),
+  goBackOrHome: jest.fn(),
 }));
 jest.mock('@react-navigation/native', () => ({ usePreventRemove: jest.fn() }));
 // Native visual primitives are mocked, but the screen, set editor, models,
@@ -221,6 +222,8 @@ test('launching a different workout requires an explicit choice', async () => {
 
   await click('End workout');
   await click('End & save');
+  expect(JSON.stringify(app.toJSON())).toContain('Workout ended');
+  await click('Done');
   await click('A fresh-air walk');
   expect(button('Complete set')).toBeDefined();
   expect(button('Resume current workout')).toBeUndefined();

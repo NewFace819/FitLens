@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
-import { Alert, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
 import { getLastSets } from '../modules/history/history';
 import {
@@ -99,13 +99,22 @@ export default function WorkoutScreen() {
   const [ack, setAck] = useState(initial.session?.revision ?? 0);
   const [now, setNow] = useState(Date.now());
   const [notice, setNotice] = useState('');
+  const [infoDialog, setInfoDialog] = useState<{
+    eyebrow: string;
+    title: string;
+    message: string;
+    buttonLabel: string;
+    leaveOnClose?: boolean;
+  } | null>(null);
   const [acceptedSelection, setAcceptedSelection] = useState<{ activeId: string; key: string } | null>(null);
   const dirty = session !== null && ack < session.revision;
   usePreventRemove(dirty || pending > 0 || busy, () => {
-    Alert.alert(
-      'Workout not saved yet',
-      'Wait for saving to finish, or retry the save before leaving.',
-    );
+    setInfoDialog({
+      eyebrow: 'SAVING',
+      title: 'Workout not saved yet',
+      message: 'Wait for saving to finish, or retry the save before leaving.',
+      buttonLabel: 'Got it',
+    });
   });
 
   useEffect(() => {
@@ -202,18 +211,24 @@ export default function WorkoutScreen() {
       setAck(0);
       busyRef.current = false;
       setBusy(false);
-      if (result.missingSession)
-        Alert.alert(
-          'Workout saved',
-          'The calendar session no longer exists. Your result is safe.',
-        );
+      if (result.missingSession) {
+        setInfoDialog({
+          eyebrow: 'WORKOUT SAVED',
+          title: 'Workout saved',
+          message: 'The calendar session no longer exists. Your result is safe.',
+          buttonLabel: 'Continue',
+        });
+      }
       // Navigate after this render releases the unsaved-changes guard.
       if (result.history) setCompletedHistory(result.history.id);
       else
-        Alert.alert(
-          'Workout ended',
-          'No completed sets were recorded. Your schedule was not marked done.',
-        );
+        setInfoDialog({
+          eyebrow: 'WORKOUT ENDED',
+          title: 'Workout ended',
+          message: 'No completed sets were recorded. Your schedule was not marked done.',
+          buttonLabel: 'Done',
+          leaveOnClose: true,
+        });
     } catch (e) {
       message(e);
     } finally {
@@ -264,7 +279,6 @@ export default function WorkoutScreen() {
   const [endDialogOpen, setEndDialogOpen] = useState(false);
   useEffect(() => {
     if (discarded && !busy && pending === 0 && !session) {
-      setDiscarded(false);
       goBackOrHome(nav);
     }
   }, [discarded, busy, pending, session, nav]);
@@ -629,7 +643,7 @@ export default function WorkoutScreen() {
             </View>
           ) : null}
         </View>
-      ) : (
+      ) : discarded || infoDialog?.leaveOnClose ? null : (
         <View style={styles.stack}>
           <Text style={type.title}>Start a workout</Text>
           <SafetyNotice />
@@ -760,6 +774,50 @@ export default function WorkoutScreen() {
         onCancel={() => setConfirmDiscardOpen(false)}
         onConfirm={confirmDiscard}
       />
+      {infoDialog ? (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => {
+            const shouldLeave = infoDialog.leaveOnClose;
+            setInfoDialog(null);
+            if (shouldLeave) goBackOrHome(nav);
+          }}
+        >
+          <View style={styles.dialogBackdrop}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close dialog"
+              style={StyleSheet.absoluteFill}
+              onPress={() => {
+                const shouldLeave = infoDialog.leaveOnClose;
+                setInfoDialog(null);
+                if (shouldLeave) goBackOrHome(nav);
+              }}
+            />
+            <View style={styles.dialogCard}>
+              <View style={styles.dialogPill}>
+                <Text style={styles.dialogPillText}>{infoDialog.eyebrow}</Text>
+              </View>
+              <Text style={styles.dialogTitle} accessibilityRole="header">
+                {infoDialog.title}
+              </Text>
+              <Text style={styles.dialogMessage}>{infoDialog.message}</Text>
+              <View style={styles.dialogActions}>
+                <Button
+                  title={infoDialog.buttonLabel}
+                  onPress={() => {
+                    const shouldLeave = infoDialog.leaveOnClose;
+                    setInfoDialog(null);
+                    if (shouldLeave) goBackOrHome(nav);
+                  }}
+                />
+              </View>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </Screen>
   );
 }
