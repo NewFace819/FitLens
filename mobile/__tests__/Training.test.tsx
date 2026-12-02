@@ -546,3 +546,18 @@ test.each([
   await click('Use last time');
   expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ kg: 12, reps: 10, done: false });
 });
+
+// A walk targets "5 min". Typing "5" means 5 seconds; the field must show that once the user
+// leaves it, instead of keeping "5" on screen until the Recap says 0:05.
+test('a duration typed as plain seconds shows as m:ss after leaving the field', async () => {
+  await click('A fresh-air walk');
+  const field = () =>
+    app.root.findAll(n => n.props.accessibilityLabel === 'Set 1 duration' && typeof n.props.onChangeText === 'function')[0];
+  await enter('Set 1 duration', '5');
+  await act(async () => { field().props.onEndEditing(); });
+  expect(field().props.value).toBe('0:05');
+  expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ durationSec: 5, done: false });
+  await enter('Set 1 duration', '300');
+  await act(async () => { field().props.onEndEditing(); });
+  expect(field().props.value).toBe('5:00');
+});

@@ -70,7 +70,10 @@ export default function TrainingSetRow({
     change(parseSetInput(kg, '') ? kg : '', parseSetInput('', reps) ? reps : '');
   };
   const settleDuration = () => {
-    if (!parseSetDuration(duration)) changeDuration('');
+    const values = parseSetDuration(duration);
+    if (!values) changeDuration('');
+    // Show what was recorded: "5" is 5 seconds, so it becomes "0:05", not a "5" that reads as minutes.
+    else if (values.durationSec !== null) setDuration(durationText(values.durationSec));
   };
   const canComplete = parsed !== null && validSetValues(parsed, true);
   return (
