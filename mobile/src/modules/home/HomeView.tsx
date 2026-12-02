@@ -203,7 +203,7 @@ export function HomeScreen({
         {onAccount && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Open Account"
+            accessibilityLabel="Open Profile and Settings"
             onPress={onAccount}
             style={{
               position: 'absolute',

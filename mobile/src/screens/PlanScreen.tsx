@@ -28,9 +28,9 @@ const LABEL: Record<string, string> = {
   ankles: 'Ankles',
   hips: 'Hips',
   dumbbells: 'Dumbbells',
-  bands: 'Bands',
-  mat: 'Mat',
-  bench: 'Bench',
+  bands: 'Resistance Bands',
+  mat: 'Exercise Mat',
+  bench: 'Workout Bench',
 };
 // Plain string formatting: no dependence on the device's Intl support or language.
 const fmt = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
@@ -890,7 +890,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   ))}
                 </View>
               )}
-              <Text style={styles.group}>Days per week</Text>
+              <Text style={styles.group}>Sessions per week</Text>
               <View style={styles.chips}>
                 {SESSIONS_PER_WEEK_OPTIONS.map(n => (
                   <Chip key={n} testID={`days-${n}`} label={String(n)} selected={days === n} onPress={() => setDays(n)} />
@@ -927,7 +927,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   />
                 ))}
               </View>
-              <Text style={styles.group}>Areas to go easy on</Text>
+              <Text style={styles.group}>Areas to avoid</Text>
               <View style={styles.chips}>
                 {REGIONS.map(r => (
                   <Chip
