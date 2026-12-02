@@ -50,7 +50,8 @@ export type AppStore = {
   addSession(data: { workoutId: string; date: string; time?: string | null }): { ok: true; session: Session } | { ok: false; reason: string };
   removeSession(id: string): boolean;
   markSessionDone(id: string): Session | null;
-  copyWeek(from: string, to: string): { ok: true; created: Session[]; skipped: number } | { ok: false; reason: string };
+  /** replace: remove the target week's planned sessions first (done ones stay). `removed` counts them. */
+  copyWeek(from: string, to: string, options?: { replace?: boolean }): { ok: true; created: Session[]; skipped: number; removed: number } | { ok: false; reason: string };
   estimateMinutes(w: Pick<Workout, 'items'>): number;
   weekStartOf(date: string): string | null;
   weekDates(weekStart: string): string[];
