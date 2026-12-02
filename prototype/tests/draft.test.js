@@ -149,3 +149,22 @@ test('old onboarding experience values still map to a level',()=>{
  assert.equal(Dr.cleanProfile({experience:'new'}).experience,'beginner');
  assert.equal(Dr.cleanProfile({}).experience,'beginner');
 });
+
+test('fromDate: no session is planned on a day that is already over',()=>{
+ const base={goal:'habit',daysPerWeek:3,minutes:30,equipment:[],avoidRegions:[]};
+ // Monday: the usual Mon/Wed/Fri pattern still fits.
+ assert.deepEqual(Dr.generateDraft(base,WEEK,all(),0,{fromDate:'2026-11-09'}).sessions.map(s=>s.date),['2026-11-09','2026-11-11','2026-11-13']);
+ // Thursday: spread over Thu..Sun, starting today.
+ const thu=Dr.generateDraft(base,WEEK,all(),0,{fromDate:'2026-11-12'});
+ assert.deepEqual(thu.sessions.map(s=>s.date),['2026-11-12','2026-11-14','2026-11-15']);
+ assert.equal(thu.missedDays,0);
+ // Saturday: only two days left, so two sessions and one missed.
+ const sat=Dr.generateDraft(base,WEEK,all(),0,{fromDate:'2026-11-14'});
+ assert.deepEqual(sat.sessions.map(s=>s.date),['2026-11-14','2026-11-15']);
+ assert.equal(sat.missedDays,1);
+ // A week that is over gets nothing.
+ const past=Dr.generateDraft(base,WEEK,all(),0,{fromDate:'2026-11-20'});
+ assert.equal(past.sessions.length,0);assert.equal(past.missedDays,3);
+ // Without fromDate nothing changes.
+ assert.equal(Dr.generateDraft(base,WEEK,all()).missedDays,0);
+});

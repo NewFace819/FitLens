@@ -812,3 +812,32 @@ test('the experience level picked in Build my week reaches the suggestion', asyn
     spy.mockRestore();
   }
 });
+
+test('built midweek, the plan starts today: no sessions land on days already over', async () => {
+  const { tree } = await render();
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week');
+  await press(tree, 'preview-draft');
+  // TODAY is Thursday 2026-11-12: 3 sessions go on Thu, Sat, Sun, the first labelled "Today".
+  const days = tree.root.findAll(n => n.props.testID === 'draft-day' && typeof n.type === 'string');
+  expect(days).toHaveLength(3);
+  expect(JSON.stringify(days[0].props.children)).toContain('Today');
+  await press(tree, 'apply-draft');
+  const planned = getStore().getWeekSchedule('2026-11-09').map(s => s.date).sort();
+  expect(planned).toEqual(['2026-11-12', '2026-11-14', '2026-11-15']);
+});
+
+test('with fewer days left than sessions, the builder says so and can plan next week instead', async () => {
+  const { tree } = await render();
+  profile = { goal: 'habit', daysPerWeek: 5, minutes: 30, equipment: [], avoidRegions: [], trainingPlanConfigured: true };
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week');
+  // A configured profile goes straight to the preview: only Thu–Sun are left.
+  expect(text(tree)).toContain('this week has 4 of your 5 sessions');
+  await press(tree, 'plan-next-week');
+  expect(byId(tree, 'week-label').props.children).toBe('Next week');
+  expect(has(tree, 'draft-missed-note')).toBe(false);
+  expect(tree.root.findAll(n => n.props.testID === 'draft-row' && typeof n.type === 'string')).toHaveLength(5);
+  await press(tree, 'apply-draft');
+  expect(getStore().getWeekSchedule('2026-11-16')).toHaveLength(5);
+});
