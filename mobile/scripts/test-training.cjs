@@ -16,7 +16,7 @@ try {
     'src/modules/checkin/checkin.ts',
     'src/modules/rhythm/rhythm.ts',
     ...readdirSync(join(root, 'src/modules/training'))
-      .filter(f => f.endsWith('.ts'))
+      .filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts'))
       .map(f => 'src/modules/training/' + f),
   ];
   const compile = spawnSync(
