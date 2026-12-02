@@ -79,3 +79,34 @@ h1{font-size:clamp(34px,10vw,44px);font-weight:850;line-height:1.12;letter-spaci
 }
 
 #preferred-name:focus-visible{outline:none}
+
+/* Palette experiment for the first scene only. */
+body:has(.onboarding[data-state="welcome"]) { background: #ede9e2; }
+
+.onboarding[data-state="welcome"] {
+  --welcome-cream: #f7f3ec;
+  --welcome-ink: #273046;
+  --welcome-muted: #505b70;
+  --welcome-cta: #4f68d5;
+  --welcome-focus: #fff;
+  background: var(--welcome-cream);
+  color: var(--welcome-ink);
+  box-shadow: 0 22px 65px #2730461c, 0 0 0 1px #27304616;
+}
+
+.onboarding[data-state="welcome"] .device-status { color: var(--welcome-ink); }
+.onboarding[data-state="welcome"] .device-island { background: #20283b; }
+.onboarding[data-state="welcome"]::after { background: var(--welcome-ink); }
+#welcome-scene .scene-copy p { color: var(--welcome-muted); }
+#welcome-scene .primary {
+  background: var(--welcome-cta);
+  color: #fff;
+}
+#welcome-scene .primary:focus-visible {
+  outline-color: var(--welcome-focus);
+  outline-offset: -4px;
+}
+
+@media (pointer: coarse) and (max-width: 480px) {
+  .onboarding[data-state="welcome"] { box-shadow: none; }
+}
