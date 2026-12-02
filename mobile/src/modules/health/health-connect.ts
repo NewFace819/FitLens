@@ -7,11 +7,17 @@ export interface TodayStepsResult {
   steps: number | null;
 }
 
+export interface DailyStepsRecord {
+  date: string;
+  steps: number;
+}
+
 export interface HealthConnectAdapter {
   getSdkStatus(): Promise<HealthConnectSdkStatus>;
   checkPermission(): Promise<boolean>;
   requestPermission(): Promise<boolean>;
   getTodaySteps(): Promise<TodayStepsResult>;
+  getStepsHistory?(days: number): Promise<DailyStepsRecord[]>;
   openHealthConnectSettings(): Promise<boolean>;
   openHealthConnectProvider(): Promise<boolean>;
 }
@@ -65,6 +71,24 @@ export const nativeHealthConnectAdapter: HealthConnectAdapter = {
       return { hasData, steps };
     }
     throw new Error('Invalid response from Health Connect');
+  },
+
+  async getStepsHistory(days: number): Promise<DailyStepsRecord[]> {
+    const native = getNativeModule();
+    if (Platform.OS !== 'android' || !native || typeof native.getStepsHistory !== 'function') {
+      return [];
+    }
+    const raw = await native.getStepsHistory(days);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter(
+        (item): item is { date: string; steps: number } =>
+          !!item &&
+          typeof item.date === 'string' &&
+          typeof item.steps === 'number' &&
+          Number.isFinite(item.steps),
+      )
+      .map(item => ({ date: item.date, steps: Math.max(0, Math.round(item.steps)) }));
   },
 
   async openHealthConnectSettings(): Promise<boolean> {

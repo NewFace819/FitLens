@@ -9,6 +9,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.facebook.react.bridge.Arguments
@@ -21,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Period
 import java.time.ZoneId
 
 class FitLensHealthConnectModule(reactContext: ReactApplicationContext) :
@@ -173,6 +176,57 @@ class FitLensHealthConnectModule(reactContext: ReactApplicationContext) :
                 promise.resolve(map)
             } catch (e: Throwable) {
                 promise.reject("READ_STEPS_ERROR", e.message, e)
+            }
+        }
+    }
+
+    @ReactMethod
+    fun getStepsHistory(days: Int, promise: Promise) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            promise.reject("UNAVAILABLE", "Health Connect is unavailable on this device")
+            return
+        }
+        val status = HealthConnectClient.getSdkStatus(reactApplicationContext)
+        if (status != HealthConnectClient.SDK_AVAILABLE) {
+            if (status == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+                promise.reject("PROVIDER_UPDATE_REQUIRED", "Health Connect needs to be installed or updated")
+            } else {
+                promise.reject("UNAVAILABLE", "Health Connect is unavailable on this device")
+            }
+            return
+        }
+
+        val clampedDays = days.coerceIn(1, 90)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(reactApplicationContext)
+                val granted = client.permissionController.getGrantedPermissions()
+                if (!granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) {
+                    promise.reject("PERMISSION_DENIED", "Permission android.permission.health.READ_STEPS is not granted")
+                    return@launch
+                }
+
+                val zoneId = ZoneId.systemDefault()
+                val startDateTime = LocalDate.now(zoneId).minusDays((clampedDays - 1).toLong()).atStartOfDay()
+                val endDateTime = LocalDateTime.now(zoneId)
+                val request = AggregateGroupByPeriodRequest(
+                    metrics = setOf(StepsRecord.COUNT_TOTAL),
+                    timeRangeFilter = TimeRangeFilter.between(startDateTime, endDateTime),
+                    timeRangeSlicer = Period.ofDays(1),
+                )
+
+                val buckets = client.aggregateGroupByPeriod(request)
+                val out = Arguments.createArray()
+                for (bucket in buckets) {
+                    val count = bucket.result[StepsRecord.COUNT_TOTAL] ?: continue
+                    val item = Arguments.createMap()
+                    item.putString("date", bucket.startTime.toLocalDate().toString())
+                    item.putDouble("steps", count.toDouble())
+                    out.pushMap(item)
+                }
+                promise.resolve(out)
+            } catch (e: Throwable) {
+                promise.reject("READ_STEPS_HISTORY_ERROR", e.message, e)
             }
         }
     }
