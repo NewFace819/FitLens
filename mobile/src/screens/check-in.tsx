@@ -23,7 +23,8 @@ import { REGIONS, REGION_LABELS, type ExerciseFeedback, type Region } from '../s
 import { shortDate } from '../shared/dates';
 import { PAIN_ADVICE } from '../shared/safety';
 import { goBackOrHome, goHome, useAppNavigation, useAppRoute } from '../navigation';
-import { Button, Chip, Divider, IconButton, Mascot, Screen, Sheet } from '../ui/components';
+import { Button, Chip, Divider, IconButton, Screen, Sheet } from '../ui/components';
+import { Mascot } from '../ui/Mascot';
 import SafetyNotice from '../ui/safety-notice';
 import { colors, effortColors, radius, space, type } from '../ui/theme';
 
@@ -182,8 +183,8 @@ function CheckInForm({ ctx, fromWorkout }: {
         </Pressable>
       </View>
 
-      <View style={[styles.face, { backgroundColor: effortColors[rpe - 1] + '55' }]}>
-        <Mascot mood={mood} size={160} />
+      <View style={styles.face}>
+        <Mascot mood={mood} size={160} context="check-in" />
       </View>
 
       <Text style={[type.title, { marginTop: space.lg }]} accessibilityRole="header">
@@ -396,7 +397,7 @@ function CheckInForm({ ctx, fromWorkout }: {
 
       <Sheet visible={sheet === 'saved'} onClose={() => setSheet(null)} title="A moment well spent.">
         <View style={{ alignItems: 'center', marginBottom: space.lg }}>
-          <Mascot mood={mood} size={120} />
+          <Mascot mood={mood} size={120} context="check-in" />
         </View>
         <Text style={[type.body, { marginBottom: space.lg }]}>
           {ctx.title} · {level.name} effort.{' '}

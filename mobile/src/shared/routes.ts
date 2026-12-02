@@ -45,4 +45,5 @@ export type RootStackParamList = {
   // Đỗ Huy — rep counter for one exercise. When done it returns the count with
   // nav.navigate({ name: 'Workout', params: { cameraReps }, merge: true }).
   Camera: { exerciseId: string; targetReps?: number };
+  MascotPreview: undefined;
 };

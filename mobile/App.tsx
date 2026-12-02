@@ -4,7 +4,7 @@
  * Home + dock belong to Đỗ Huy; 'Home' is a temporary dev hub for now.
  */
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StatusBar, View } from 'react-native';
+import { ActivityIndicator, DevSettings, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
@@ -45,6 +45,13 @@ export default function App() {
   const trackRoute = () => setRoute(navigation.getCurrentRoute()?.name);
 
   useEffect(() => {
+    if (__DEV__) {
+      DevSettings.addMenuItem('Mascot preview', () => {
+        if (navigation.isReady() && navigation.getCurrentRoute()?.name !== 'Welcome') {
+          navigation.navigate('MascotPreview');
+        }
+      });
+    }
     hydrate(nativePersistence)
       .then(() => {
         prepareStartData(__DEV__); // sample data in debug builds only; the release APK starts clean (#40)
@@ -84,6 +91,12 @@ export default function App() {
               <Stack.Screen name="Recap" component={RecapScreen} />
               <Stack.Screen name="History" component={HistoryScreen} />
               <Stack.Screen name="Camera" component={CameraScreen} />
+              {__DEV__ ? (
+                <Stack.Screen
+                  name="MascotPreview"
+                  getComponent={() => require('./src/screens/mascot-preview').default}
+                />
+              ) : null}
             </Stack.Navigator>
           </View>
           <AppDock current={route} onSelect={tab => navigation.reset(tabState(tab))} />
