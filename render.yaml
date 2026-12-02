@@ -1,0 +1,27 @@
+# Render Blueprint for the FitLens backend (free tier).
+# Render dashboard → New → Blueprint → pick this repo. Then paste GEMINI_API_KEY when asked.
+# The free instance sleeps after ~15 min without traffic; the app wakes it when Plan opens.
+services:
+  - type: web
+    name: fitlens-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: GEMINI_API_KEY
+        sync: false # secret: entered in the Render dashboard, never committed
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-flash-lite-latest
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "6"
+      - key: WEEKLY_PLAN_LIMIT
+        value: "3"
+      - key: DAILY_LLM_LIMIT
+        value: "500"

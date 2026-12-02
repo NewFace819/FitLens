@@ -632,3 +632,83 @@ test('adjustNote falls back to a general reason when none comes with the adjustm
   expect(adjustNote('hard')).toBe('Last week felt hard. This week’s workouts are a bit shorter.');
   expect(adjustNote('easy', '  ')).toBe('Last week felt easy. This week’s workouts are a bit longer.');
 });
+
+describe('Plan: AI week suggestion', () => {
+  async function renderPlan(suggest: (draft: any, experience: string) => Promise<any>, aiLimit?: { left: () => number; perWeek: number }) {
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <PlanScreen store={getStore()} today={TODAY} onStart={onStartSession} getProfile={() => ({ goal: 'habit', experience: 'intermediate', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] })} savePreferences={saveProfilePreferences} suggest={suggest} aiLimit={aiLimit} />,
+      );
+    });
+    return tree;
+  }
+
+  test('shows the on-device week at once, then the AI version with its reasons', async () => {
+    await hydrate(null);
+    let resolve!: (v: any) => void;
+    const suggest = jest.fn(() => new Promise(r => { resolve = r; }));
+    const tree = await renderPlan(suggest);
+    await press(tree, 'build-week');
+    await press(tree, 'preview-draft');
+    expect(has(tree, 'draft-ai-loading')).toBe(true);
+    const ruleRows = tree.root.findAllByProps({ testID: 'draft-row' }).filter(n => typeof n.type === 'string').length;
+    expect(ruleRows).toBe(3); // usable before the AI answers
+    const [draft, experience] = suggest.mock.calls[0] as unknown as [any, string];
+    expect(experience).toBe('intermediate');
+    await ReactTestRenderer.act(async () => {
+      resolve({
+        draft: { ...draft, sessions: [{ workoutId: draft.sessions[0].workoutId, date: '2026-11-10', time: null }, { workoutId: draft.sessions[0].workoutId, date: '2026-11-12', time: null }, { workoutId: draft.sessions[0].workoutId, date: '2026-11-15', time: null }] },
+        summary: 'Rest days between every session.',
+        reasons: { '2026-11-10': 'Ease in after the weekend.' },
+        model: 'test',
+      });
+    });
+    expect(has(tree, 'draft-ai-loading')).toBe(false);
+    expect(text(tree)).toContain('Rest days between every session.');
+    expect(text(tree)).toContain('Ease in after the weekend.');
+    await press(tree, 'apply-draft');
+    const planned = getStore().getWeekSchedule('2026-11-09').map(s => s.date);
+    expect(planned).toEqual(expect.arrayContaining(['2026-11-10', '2026-11-12', '2026-11-15']));
+  });
+
+  test('when the AI fails, the on-device week stays and nothing scary is shown', async () => {
+    await hydrate(null);
+    const tree = await renderPlan(() => Promise.resolve(null));
+    await press(tree, 'build-week');
+    await press(tree, 'preview-draft');
+    expect(has(tree, 'draft-ai-loading')).toBe(false);
+    expect(has(tree, 'draft-ai-summary')).toBe(false);
+    expect(tree.root.findAllByProps({ testID: 'draft-row' }).filter(n => typeof n.type === 'string').length).toBe(3);
+  });
+
+  test('shows how many AI suggestions are left, and uses the rules once they run out', async () => {
+    await hydrate(null);
+    let left = 1;
+    const suggest = jest.fn(async (draft: any) => { left = 0; return { draft, summary: 'AI week', reasons: {}, model: 'm', left: 0 }; });
+    const tree = await renderPlan(suggest, { left: () => left, perWeek: 3 });
+    await press(tree, 'build-week');
+    expect(text(tree)).toContain('AI suggestions left this week: 1 of 3');
+    await press(tree, 'preview-draft');
+    expect(suggest).toHaveBeenCalledTimes(1);
+    await press(tree, 'change-draft-answers');
+    expect(text(tree)).toContain('used up');
+    await press(tree, 'preview-draft');
+    expect(suggest).toHaveBeenCalledTimes(1); // not called again
+    expect(has(tree, 'draft-ai-limit')).toBe(true);
+    expect(tree.root.findAllByProps({ testID: 'draft-row' }).filter(n => typeof n.type === 'string').length).toBe(3);
+  });
+
+  test('a late AI answer after "Use this plan" does not change the applied week', async () => {
+    await hydrate(null);
+    let resolve!: (v: any) => void;
+    const tree = await renderPlan(() => new Promise(r => { resolve = r; }));
+    await press(tree, 'build-week');
+    await press(tree, 'preview-draft');
+    await press(tree, 'apply-draft');
+    const before = getStore().getWeekSchedule('2026-11-09').map(s => s.date).sort();
+    await ReactTestRenderer.act(async () => resolve({ draft: { weekStart: '2026-11-09', sessions: [] }, summary: 'late', reasons: {}, model: 'x' }));
+    expect(getStore().getWeekSchedule('2026-11-09').map(s => s.date).sort()).toEqual(before);
+    expect(text(tree)).not.toContain('late');
+  });
+});

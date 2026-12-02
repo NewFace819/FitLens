@@ -1,9 +1,72 @@
-# FitLens Backend API
+# FitLens Backend
 
-This directory is reserved for the backend service (FastAPI / Express).
+A small FastAPI service with one job for now: ask **Gemini** (free tier) to arrange a safe weekly plan for the **Plan → Build my week** screen.
 
-## Responsibilities
-- **API Gateway:** Authentication via HTTPS + JWT.
-- **Safety Filter & Router:** Rule-based interceptor for pain reports and medical safety.
-- **LLM Boundary:** Pseudonymization filter that strips PII before querying Gemini.
-- **Data Persistence:** Database queries with strict row-level security (`WHERE user_id = :auth_id`).
+## How it fits
+
+```
+App (Plan screen)
+  1. builds a week on the phone with the rules (prototype/draft-model.js)  → shown at once, works offline
+  2. sends the safe workouts + a coarse profile to POST /v1/plan
+Backend
+  3. filters the workouts again (equipment, areas to avoid)
+  4. asks Gemini to pick days and workouts and explain why
+  5. checks every answer: known workout IDs only, right number of days, Mon–Sun, no repeats
+App
+  6. checks the answer again and swaps in the AI week with a short summary
+     any failure (offline, slow, 429/503, bad answer) → keeps the on-device week
+```
+
+The rules decide what is safe. Gemini only chooses among safe options and writes the explanation.
+
+**Privacy:** requests refuse unknown fields, so no name, email or free text can be sent. Only goal, experience, numbers, enum lists and workout names reach Gemini. Free-tier prompts may be used by Google to improve its products.
+
+**Safety:** every workout is filtered on the phone, again on the server, and every answer is checked on both sides. Gemini is told it gives general fitness guidance only, never medical advice.
+
+## API
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/health` | `{"ok": true, "llm": true}` (`llm` is false when no key is set) |
+| POST | `/v1/plan` | Body and response in `app/schemas.py`. Interactive docs at `/docs` |
+
+Errors (the app treats all of them as "keep the on-device week"): `422` bad input or `week_start` not a Monday, `429` rate limit (6 per minute per IP) or `"weekly_limit"`, `502` the answer failed the checks, `503` Gemini busy, daily budget spent, or no key set.
+
+### Limits
+
+| Limit | Default | Setting |
+|---|---|---|
+| AI weeks per app install per calendar week (Monday start, Vietnam time). Only valid answers count. | 3 | `WEEKLY_PLAN_LIMIT` (keep equal to `AI_WEEKLY_LIMIT` in `mobile/src/shared/config.ts`) |
+| Gemini calls for the whole server per day. Every attempt counts. | 500 | `DAILY_LLM_LIMIT` |
+| Requests per minute per IP | 6 | `RATE_LIMIT_PER_MINUTE` |
+
+The app sends an anonymous random install id (`X-FitLens-Install`, no device or personal data) and keeps its own count, so it can show "AI suggestions left this week: 2 of 3" and skip the call when none are left. The server's counts are in memory and reset when the free instance restarts; the app's count still holds. Once accounts and a database exist, move the counts to a table keyed by user id.
+
+Model choice: `GEMINI_MODEL` first, then each model in `GEMINI_FALLBACK_MODELS`. The free tier often answers 503 for the bigger model, so the lighter fallback keeps suggestions working.
+
+## Run locally
+
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+copy .env.example .env            # then paste your key from https://aistudio.google.com/apikey
+uvicorn app.main:app --reload --port 8000
+pytest                            # tests use a fake Gemini, no key or network needed
+```
+
+To try it from a phone on the same Wi-Fi, run `uvicorn app.main:app --host 0.0.0.0 --port 8000` and set `PLAN_API_URL` in `mobile/src/shared/config.ts` to `http://<your-laptop-ip>:8000`. (Android blocks plain `http` in release builds; use the Render URL for the APK.)
+
+## Deploy on Render (free)
+
+1. Render dashboard → **New → Blueprint** → choose this repository. It reads `render.yaml` at the repo root.
+2. When asked, paste `GEMINI_API_KEY`. It is stored in Render, never in the repo.
+3. Open `https://<service>.onrender.com/health` and check `"llm": true`.
+4. Put that URL in `mobile/src/shared/config.ts` (`PLAN_API_URL`), commit, and let CI build the APK.
+
+The free instance sleeps after about 15 minutes without traffic and takes about a minute to wake. The app pings `/health` when Plan opens so it is usually awake by the time someone taps **Preview**. If it isn't, that one request falls back to the on-device week.
+
+## Not here yet
+
+Accounts (JWT), Supabase, syncing history, and the pain-report safety router from `docs/ARCHITECTURE_LITE.md`. Add them as new routers next to `/v1/plan`.

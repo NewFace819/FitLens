@@ -39,7 +39,7 @@ Current core ideas (any of these may change):
 - `mobile/` – React Native app. `src/shared/` (storage, dates, ids, routes, seed), `src/modules/<module>/` (pure TS, one owner each, unit-tested), `src/screens/` (thin screens), `src/ui/`. Run `npm test` and `npx tsc --noEmit` there. Details in `mobile/README.md`.
 - `prototype/` – interactive HTML/CSS/JS UI prototype (reference for the mobile screens).
 - `poc/plan_generator/` – Gemini weekly-plan PoC (CLI).
-- `backend/` – FastAPI service; README only so far.
+- `backend/` – FastAPI service. So far one endpoint, `POST /v1/plan`: Gemini arranges a week from workouts the app already filtered as safe; the app falls back to its on-device rules on any failure. Deployed with `render.yaml` (Render free tier). Run `pytest` there. Details in `backend/README.md`.
 - `docs/` – architecture, use cases, slides; `docs/PROJECT_STATE.md` is the current status and task list; `docs/design/` holds module designs.
 - `design/ui-snapshots/` – tagged UI screenshots.
 
