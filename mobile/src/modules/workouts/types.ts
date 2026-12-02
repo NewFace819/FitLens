@@ -20,6 +20,8 @@ export type Session = { id: string; workoutId: string; date: string; time: strin
 
 export type Profile = {
   goal: Goal;
+  /** beginner → shortest suitable workouts first; intermediate/advanced → the longest that fit. */
+  experience?: 'beginner' | 'intermediate' | 'advanced';
   daysPerWeek: 2 | 3 | 4 | 5;
   minutes: number;
   equipment: Equipment[];

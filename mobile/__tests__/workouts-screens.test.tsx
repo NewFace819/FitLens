@@ -798,3 +798,17 @@ test('Plan opened with build: true shows the Build my week questions straight aw
   expect(has(tree, 'preview-draft')).toBe(true);
   expect(opened).toHaveBeenCalledTimes(1);
 });
+
+test('the experience level picked in Build my week reaches the suggestion', async () => {
+  const { tree } = await render();
+  profile = { goal: 'strength', experience: 'advanced', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] };
+  await press(tree, 'tab-plan');
+  const spy = jest.spyOn(getStore(), 'generateDraft');
+  try {
+    await press(tree, 'build-week');
+    await press(tree, 'preview-draft');
+    expect(spy.mock.calls.at(-1)![0].experience).toBe('advanced');
+  } finally {
+    spy.mockRestore();
+  }
+});
