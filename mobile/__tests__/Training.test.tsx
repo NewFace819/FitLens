@@ -7,7 +7,7 @@ import Renderer, {
 import { getStore } from '../src/modules/workouts/store';
 import TrainingScreen from '../src/screens/workout';
 import { hydrate, KEYS, type Persistence } from '../src/shared/storage';
-import { getHistory } from '../src/modules/history/history';
+import { getHistory, saveHistory } from '../src/modules/history/history';
 import { getActiveTraining } from '../src/modules/training/training-service';
 import type { RootStackParamList } from '../src/shared/routes';
 import { usePreventRemove } from '@react-navigation/native';
@@ -510,4 +510,39 @@ test('empty sets move on without a question', async () => {
   await click('Done exercise');
   expect(unfinishedDialogOpen()).toBe(false);
   expect(getActiveTraining()?.training.exerciseIndex).toBe(1);
+});
+
+// Camera practice (Home → Camera → Check in) saves kg 0, or a duration when no rep was
+// counted, because the camera cannot see the load. "Use last time" must keep using the
+// last real workout for that exercise.
+const cameraPractice = (sets: any[], completedAt: string) => saveHistory({
+  id: `hs-cam-${completedAt}`,
+  sessionId: null,
+  workoutId: 'camera:goblet-squat',
+  workoutTitle: 'Squat (Camera)',
+  date: completedAt.slice(0, 10),
+  durationSec: 60,
+  stoppedByPain: false,
+  sets,
+  completedAt,
+});
+const realGobletWorkout = async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await enter('Set 1 weight in kg', '12');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  await click('Done workout');
+};
+
+test.each([
+  ['counted reps', [{ exerciseId: 'goblet-squat', kg: 0, reps: 15 }]],
+  ['no reps counted', [{ exerciseId: 'goblet-squat', durationSec: 40 }]],
+])('Use last time ignores a later camera practice (%s)', async (_label, sets) => {
+  await realGobletWorkout();
+  expect(getHistory()).toHaveLength(1);
+  jest.setSystemTime(new Date('2026-11-19T05:00:00Z'));
+  await act(async () => { await cameraPractice(sets, '2026-11-19T05:00:00.000Z'); });
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await click('Use last time');
+  expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ kg: 12, reps: 10, done: false });
 });
