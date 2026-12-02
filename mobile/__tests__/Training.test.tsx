@@ -441,3 +441,73 @@ test('shows Done exercise and End workout dialog before the last exercise, and D
     fromWorkout: true,
   });
 });
+
+// Typed-but-not-completed sets are never saved, so leaving them behind needs an explicit choice.
+const pressTestId = async (testID: string) => {
+  const target = app.root.findAll(n => n.props.testID === testID && typeof n.props.onPress === 'function')[0];
+  expect(target).toBeDefined();
+  await act(async () => { await target.props.onPress(); });
+};
+const unfinishedDialogOpen = () =>
+  app.root.findAll(n => n.props.testID === 'unfinished-confirm').length > 0 &&
+  JSON.stringify(app.toJSON()).includes('UNFINISHED SETS');
+
+test('Done workout with typed but uncompleted sets asks first and loses nothing on Go back', async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await enter('Set 1 weight in kg', '12');
+  await enter('Set 1 repetitions', '10');
+  await click('Done workout');
+  expect(unfinishedDialogOpen()).toBe(true);
+  expect(JSON.stringify(app.toJSON())).toContain('1 set is not completed');
+  expect(getHistory()).toHaveLength(0);
+
+  await pressTestId('unfinished-cancel');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ kg: 12, reps: 10, done: false });
+
+  await click('Complete set');
+  await click('Done workout');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getHistory()[0].sets).toEqual([{ exerciseId: 'goblet-squat', kg: 12, reps: 10 }]);
+});
+
+test('Finish without them saves only completed sets', async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await enter('Set 1 weight in kg', '12');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  await enter('Set 2 repetitions', '9');
+  await click('Done workout');
+  await pressTestId('unfinished-confirm');
+  expect(getHistory()[0].sets).toEqual([{ exerciseId: 'goblet-squat', kg: 12, reps: 10 }]);
+  expect(mockNav.replace).toHaveBeenCalledWith('CheckIn', { history: getHistory()[0].id, fromWorkout: true });
+});
+
+test('Done exercise and End & save ask about typed sets; pain stop never asks', async () => {
+  const upper = getStore().getWorkout('tpl-upper')!;
+  await click(upper.title);
+  await enter('Set 1 repetitions', '10');
+  await click('Done exercise');
+  expect(unfinishedDialogOpen()).toBe(true);
+  expect(getActiveTraining()?.training.exerciseIndex).toBe(0);
+  await pressTestId('unfinished-confirm');
+  expect(getActiveTraining()?.training.exerciseIndex).toBe(1);
+
+  await click('End workout');
+  await click('End & save');
+  expect(unfinishedDialogOpen()).toBe(true);
+  await pressTestId('unfinished-cancel');
+  expect(getHistory()).toHaveLength(0);
+
+  await click('End workout');
+  await click('Stop — I feel pain');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getHistory()[0].stoppedByPain).toBe(true);
+});
+
+test('empty sets move on without a question', async () => {
+  await click(getStore().getWorkout('tpl-upper')!.title);
+  await click('Done exercise');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getActiveTraining()?.training.exerciseIndex).toBe(1);
+});

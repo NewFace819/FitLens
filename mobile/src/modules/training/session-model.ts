@@ -149,6 +149,28 @@ export function extendRest(
   };
 }
 
+/** Sets the user typed values into but never completed. Only completed sets are saved, so the
+ * screen warns before moving on (`'current'` exercise) or finishing (`'all'` exercises). */
+export function enteredUnfinishedSets(
+  session: ActiveTraining,
+  scope: 'current' | 'all',
+): number {
+  const { exercises, exerciseIndex } = session.training;
+  const rows = scope === 'current' ? [exercises[exerciseIndex]] : exercises;
+  return rows.reduce(
+    (count, exercise) =>
+      count +
+      exercise.sets.filter(
+        set =>
+          !set.done &&
+          ((set.kg ?? null) !== null ||
+            (set.reps ?? null) !== null ||
+            (set.durationSec ?? null) !== null),
+      ).length,
+    0,
+  );
+}
+
 /** Match unfinished rows by position and preserve a draft load when history has none. */
 export function lastSetEdits(
   exercise: TrainingExercise,
