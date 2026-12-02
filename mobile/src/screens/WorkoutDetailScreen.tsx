@@ -20,6 +20,8 @@ type Props = {
   onStart?: (workoutId: string) => void;
   /** Optional regions from profile avoidRegions and recent pain reports (soft guardrail only). */
   cautionRegions?: CautionRegions;
+  /** Hide the inline Back button when wrapped in a route TopBar that already has Back. */
+  hideBack?: boolean;
 };
 
 function formatRegionList(regions: readonly Region[]): string {
@@ -32,7 +34,7 @@ function formatRegionList(regions: readonly Region[]): string {
  * Look at a workout and change it: rename, sets and reps, order, add or remove exercises.
  * Routines (templates) are never changed: the first edit makes your own copy (the store does this).
  */
-export default function WorkoutDetailScreen({ store, workoutId, onBack, onDeleted, onStart, cautionRegions }: Props) {
+export default function WorkoutDetailScreen({ store, workoutId, onBack, onDeleted, onStart, cautionRegions, hideBack }: Props) {
   const [workout, setWorkout] = useState<Workout | null>(() => store.getWorkout(workoutId));
   const [message, setMessage] = useState('');
   const [adding, setAdding] = useState(false);
@@ -124,7 +126,7 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Button kind="secondary" label="‹ Back" onPress={onBack} testID="back" />
+      {!hideBack && <Button kind="secondary" label="‹ Back" onPress={onBack} testID="back" />}
       <Heading eyebrow={isTemplate ? 'ROUTINE' : 'YOUR WORKOUT'} title={workout.title} />
       <Text style={styles.meta}>
         {items.length} {items.length === 1 ? 'exercise' : 'exercises'} · about {store.estimateMinutes(workout)} min
@@ -158,41 +160,41 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
           r => recentPainSet.has(r) || profileAvoidSet.has(r),
         );
         return (
-        <View key={`${it.exerciseId}-${i}`} style={styles.card} testID={`item-${i}`}>
-          <Text style={styles.title}>
-            {String(i + 1).padStart(2, '0')}  {store.exerciseName(it.exerciseId)}
-          </Text>
-          <ExerciseGuideButton exerciseId={it.exerciseId} testID={`guide-${i}`} />
-          {itemHits.length > 0 && (
-            <Text style={styles.itemCaution} testID={`item-caution-${i}`}>
-              Loads {formatRegionList(itemHits)}
+          <View key={`${it.exerciseId}-${i}`} style={styles.card} testID={`item-${i}`}>
+            <Text style={styles.title}>
+              {String(i + 1).padStart(2, '0')}  {store.exerciseName(it.exerciseId)}
             </Text>
-          )}
-          <View style={styles.row}>
-            <Text style={styles.label}>Sets</Text>
-            <Pressable testID={`sets-minus-${i}`} accessibilityRole="button" accessibilityLabel="Fewer sets" style={styles.step} onPress={() => it.sets > 1 && setItem(i, { sets: it.sets - 1 })}>
-              <Text style={styles.stepText}>−</Text>
-            </Pressable>
-            <Text style={styles.value} testID={`sets-${i}`}>{it.sets}</Text>
-            <Pressable testID={`sets-plus-${i}`} accessibilityRole="button" accessibilityLabel="More sets" style={styles.step} onPress={() => it.sets < 20 && setItem(i, { sets: it.sets + 1 })}>
-              <Text style={styles.stepText}>+</Text>
-            </Pressable>
-            <Text style={[styles.label, styles.gap]}>Reps</Text>
-            <TextInput
-              testID={`reps-${i}`}
-              style={styles.reps}
-              defaultValue={it.reps}
-              maxLength={12}
-              accessibilityLabel={`Reps for ${store.exerciseName(it.exerciseId)}`}
-              onEndEditing={e => e.nativeEvent.text.trim() && e.nativeEvent.text.trim() !== it.reps && setItem(i, { reps: e.nativeEvent.text.trim() })}
-            />
+            <ExerciseGuideButton exerciseId={it.exerciseId} testID={`guide-${i}`} />
+            {itemHits.length > 0 && (
+              <Text style={styles.itemCaution} testID={`item-caution-${i}`}>
+                Loads {formatRegionList(itemHits)}
+              </Text>
+            )}
+            <View style={styles.row}>
+              <Text style={styles.label}>Sets</Text>
+              <Pressable testID={`sets-minus-${i}`} accessibilityRole="button" accessibilityLabel="Fewer sets" style={styles.step} onPress={() => it.sets > 1 && setItem(i, { sets: it.sets - 1 })}>
+                <Text style={styles.stepText}>−</Text>
+              </Pressable>
+              <Text style={styles.value} testID={`sets-${i}`}>{it.sets}</Text>
+              <Pressable testID={`sets-plus-${i}`} accessibilityRole="button" accessibilityLabel="More sets" style={styles.step} onPress={() => it.sets < 20 && setItem(i, { sets: it.sets + 1 })}>
+                <Text style={styles.stepText}>+</Text>
+              </Pressable>
+              <Text style={[styles.label, styles.gap]}>Reps</Text>
+              <TextInput
+                testID={`reps-${i}`}
+                style={styles.reps}
+                defaultValue={it.reps}
+                maxLength={12}
+                accessibilityLabel={`Reps for ${store.exerciseName(it.exerciseId)}`}
+                onEndEditing={e => e.nativeEvent.text.trim() && e.nativeEvent.text.trim() !== it.reps && setItem(i, { reps: e.nativeEvent.text.trim() })}
+              />
+            </View>
+            <View style={styles.row}>
+              <Button kind="secondary" label="↑" onPress={() => move(i, -1)} disabled={i === 0} testID={`up-${i}`} />
+              <Button kind="secondary" label="↓" onPress={() => move(i, 1)} disabled={i === items.length - 1} testID={`down-${i}`} />
+              <Button kind="danger" label="Remove" onPress={() => remove(i)} testID={`remove-${i}`} />
+            </View>
           </View>
-          <View style={styles.row}>
-            <Button kind="secondary" label="↑" onPress={() => move(i, -1)} disabled={i === 0} testID={`up-${i}`} />
-            <Button kind="secondary" label="↓" onPress={() => move(i, 1)} disabled={i === items.length - 1} testID={`down-${i}`} />
-            <Button kind="danger" label="Remove" onPress={() => remove(i)} testID={`remove-${i}`} />
-          </View>
-        </View>
         );
       })}
 

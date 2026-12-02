@@ -46,12 +46,14 @@ export function exerciseCaution(
 
 export default function WorkoutsScreen({
   store,
+  onOpenWorkout,
   onStart,
   onStartExercise,
   cautionRegions,
   exerciseCautionRegions,
 }: {
   store: AppStore;
+  onOpenWorkout?: (workoutId: string) => void;
   onStart?: (workoutId: string) => void;
   onStartExercise?: (exerciseId: string) => void;
   cautionRegions?: CautionRegions;
@@ -63,7 +65,10 @@ export default function WorkoutsScreen({
   const [message, setMessage] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [pendingExercise, setPendingExercise] = useState<{ ex: ExerciseInfo; summary: string } | null>(null);
+  const [pendingExercise, setPendingExercise] = useState<{
+    ex: ExerciseInfo;
+    summary: string | null;
+  } | null>(null);
   const refresh = useCallback(() => setWorkouts(store.listWorkouts()), [store]);
 
   const exercises = onStartExercise ? store.listExercises() : [];
@@ -90,14 +95,19 @@ export default function WorkoutsScreen({
     setName('');
     setMessage('');
     refresh();
-    setDetail(w.id); // open it straight away so exercises can be added
+    if (onOpenWorkout) onOpenWorkout(w.id);
+    else setDetail(w.id); // open it straight away so exercises can be added
   };
 
   const mine = workouts.filter(w => w.source === 'custom');
   const templates = workouts.filter(w => w.source === 'template');
   const row = (w: Workout) => (
     <View key={w.id} style={styles.card}>
-      <Pressable testID={`workout-${w.id}`} accessibilityRole="button" onPress={() => setDetail(w.id)}>
+      <Pressable
+        testID={`workout-${w.id}`}
+        accessibilityRole="button"
+        onPress={() => (onOpenWorkout ? onOpenWorkout(w.id) : setDetail(w.id))}
+      >
         <Text style={styles.title}>{w.title}</Text>
         <Text style={styles.meta}>
           {w.items.length} {w.items.length === 1 ? 'exercise' : 'exercises'} · about {store.estimateMinutes(w)} min
@@ -184,13 +194,8 @@ export default function WorkoutsScreen({
             {filteredExercises.map(ex => {
               const warn = exerciseCaution(ex, exerciseCautionRegions);
               const choose = () => {
-                if (warn) {
-                  setPickerOpen(false);
-                  setPendingExercise({ ex, summary: warn.summary });
-                  return;
-                }
                 setPickerOpen(false);
-                onStartExercise(ex.id);
+                setPendingExercise({ ex, summary: warn ? warn.summary : null });
               };
               return (
                 <View key={ex.id} style={styles.pickerRow}>
@@ -224,16 +229,30 @@ export default function WorkoutsScreen({
       {onStartExercise && (
         <ConfirmDialog
           visible={pendingExercise !== null}
-          eyebrow="HEADS UP"
-          title="Heads up for your body"
+          eyebrow={pendingExercise?.summary ? 'HEADS UP' : 'QUICK EXERCISE'}
+          title={
+            pendingExercise?.summary
+              ? 'Heads up for your body'
+              : (pendingExercise?.ex.name ?? '')
+          }
           message={
             pendingExercise
-              ? `${pendingExercise.ex.name} ${pendingExercise.summary.toLowerCase()}.`
+              ? pendingExercise.summary
+                ? `${pendingExercise.ex.name} ${pendingExercise.summary.toLowerCase()}.`
+                : `${pendingExercise.ex.defaults.sets} sets · ${pendingExercise.ex.defaults.reps} · ${
+                    pendingExercise.ex.equipment.length
+                      ? pendingExercise.ex.equipment.join(', ')
+                      : 'No equipment'
+                  }`
               : ''
           }
-          note={SAFETY_NOTICE}
+          note={
+            pendingExercise?.summary
+              ? SAFETY_NOTICE
+              : 'Ready to start? You can adjust sets and reps once the workout begins.'
+          }
           cancelLabel="Cancel"
-          confirmLabel="Start anyway"
+          confirmLabel={pendingExercise?.summary ? 'Start anyway' : 'Start workout'}
           tone="caution"
           cancelTestID="quick-caution-cancel"
           confirmTestID="quick-caution-confirm"
