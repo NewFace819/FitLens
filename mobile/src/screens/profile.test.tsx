@@ -740,13 +740,18 @@ test('AccountAvatar renders initials and is hidden from accessibility announceme
   expect(text.props.accessible).toBe(false);
 });
 
-test('Settings overview has no visible Back button row; Android system back works via handler', async () => {
+test('Settings overview has a visible Back button that leaves the screen', async () => {
   const renderer = await renderProfileScreen();
   const root = renderer.root;
 
-  // No element with accessibilityLabel "Back" exists on overview
-  const backButtons = root.findAllByProps({ accessibilityLabel: 'Back' });
-  expect(backButtons.length).toBe(0);
+  // Without it the only way out was Android's system Back.
+  const back = root.findAll(n => n.props.testID === 'settings-back' && typeof n.props.onPress === 'function')[0];
+  expect(back).toBeDefined();
+  mockGoBack.mockClear();
+  ReactTestRenderer.act(() => {
+    back.props.onPress();
+  });
+  expect(mockGoBack).toHaveBeenCalled();
 
   // Overview title and account card exist
   expect(root.findByProps({ children: 'Settings', accessibilityRole: 'header' })).toBeTruthy();
@@ -1045,4 +1050,48 @@ test('Training Plan floating menu restores focus to trigger on option selection 
 
   sendEventSpy.mockRestore();
   backSpy.mockRestore();
+});
+
+test('changing equipment or areas offers to rebuild this week, which opens the plan questions', async () => {
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    write(KEYS.profile, { ...DEFAULT_PROFILE, equipment: ['dumbbells'], avoidRegions: [] });
+    const renderer = await renderProfileScreen();
+    const root = renderer.root;
+    ReactTestRenderer.act(() => {
+      root.findByProps({ accessibilityLabel: 'Equipment & Areas to Avoid' }).props.onPress();
+    });
+    ReactTestRenderer.act(() => {
+      root.findByProps({ accessibilityLabel: 'Avoid Knees' }).props.onPress();
+    });
+    await ReactTestRenderer.act(async () => {
+      await root.findByProps({ accessibilityLabel: 'Save preferences' }).props.onPress();
+    });
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][0]).toBe('Update this week’s plan?');
+    const buttons = alert.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+    buttons.find(b => b.text === 'Rebuild my week')!.onPress!();
+    expect(mockNavigate).toHaveBeenCalledWith('Plan', { build: true });
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+test('saving an editor without changes does not ask about the plan', async () => {
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    const renderer = await renderProfileScreen();
+    const root = renderer.root;
+    ReactTestRenderer.act(() => {
+      root.findByProps({ accessibilityLabel: 'Equipment & Areas to Avoid' }).props.onPress();
+    });
+    await ReactTestRenderer.act(async () => {
+      await root.findByProps({ accessibilityLabel: 'Save preferences' }).props.onPress();
+    });
+    expect(alert).not.toHaveBeenCalled();
+  } finally {
+    alert.mockRestore();
+  }
 });
