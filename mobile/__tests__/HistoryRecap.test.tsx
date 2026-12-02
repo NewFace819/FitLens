@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import HistoryScreen from '../src/screens/history';
 import RecapScreen from '../src/screens/recap';
 import { hydrate, type Persistence } from '../src/shared/storage';
-import { appendReviewDurable, saveHistory } from '../src/modules/history/history';
+import { appendReviewDurable, getHistory, getReview, saveHistory } from '../src/modules/history/history';
 import { buildReview } from '../src/modules/checkin/review-model';
 
 const mockNavigate = jest.fn();
@@ -18,8 +18,18 @@ jest.mock('../src/navigation', () => ({
 jest.mock('../src/ui/components', () => {
   const { View, Text: RNText, Pressable } = require('react-native');
   return {
-    Screen: ({ children }: any) => <View>{children}</View>,
-    TopBar: ({ title }: any) => <RNText>{title}</RNText>,
+    Screen: ({ children, footer }: any) => (
+      <View>
+        {children}
+        {footer}
+      </View>
+    ),
+    TopBar: ({ title, right }: any) => (
+      <View>
+        <RNText>{title}</RNText>
+        {right}
+      </View>
+    ),
     Divider: () => <View />,
     Button: ({ title, ...props }: any) => (
       <Pressable {...props}>
@@ -187,4 +197,48 @@ test('recap lets the user share a past workout card to Facebook', async () => {
   } finally {
     delete NativeModules.FitLensCheckInPhoto;
   }
+});
+
+test('history trash icon and long-press support multi-select deletion', async () => {
+  await seed();
+  await render(<HistoryScreen />);
+
+  // Tap top-right trash icon -> select 2 items -> Delete (2) -> confirm
+  await act(async () => {
+    app.root.findByProps({ testID: 'history-trash-btn' }).props.onPress();
+  });
+  await act(async () => {
+    app.root.findByProps({ testID: 'history-row-hs-fri' }).props.onPress();
+    app.root.findByProps({ testID: 'history-row-hs-pain' }).props.onPress();
+  });
+  await press('Delete (2)');
+  await act(async () => {
+    await app.root.findByProps({ testID: 'history-delete-confirm' }).props.onPress();
+  });
+  expect(getHistory().map(h => h.id)).toEqual(['hs-oct']);
+  expect(getReview('hs-fri')).toBeNull();
+
+  // Long-press enters select mode with that item pre-selected
+  await act(async () => {
+    app.root.findByProps({ testID: 'history-row-hs-oct' }).props.onLongPress();
+  });
+  await press('Delete (1)');
+  await act(async () => {
+    await app.root.findByProps({ testID: 'history-delete-confirm' }).props.onPress();
+  });
+  expect(getHistory()).toHaveLength(0);
+  expect(shows('No workouts yet')).toBe(true);
+});
+
+test('recap lets the user delete a check-in while keeping the workout', async () => {
+  await seed();
+  mockRecapId = 'hs-fri';
+  await render(<RecapScreen />);
+  expect(getReview('hs-fri')).not.toBeNull();
+  await press('Delete check-in');
+  await act(async () => {
+    await app.root.findByProps({ testID: 'recap-delete-confirm' }).props.onPress();
+  });
+  expect(getReview('hs-fri')).toBeNull();
+  expect(getHistory().some(h => h.id === 'hs-fri')).toBe(true);
 });

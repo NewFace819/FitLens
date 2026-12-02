@@ -1,10 +1,16 @@
 /** Owner: npdwuy. One workout's recap in the prototype's review style, plus its month (#43). */
 import { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { getCheckInContext } from '../modules/checkin/checkin';
-import { shareCheckInToFacebook } from '../modules/checkin/photo';
+import { deleteCheckInPhoto, shareCheckInToFacebook } from '../modules/checkin/photo';
 import { DEFAULT_RPE, effortLevel } from '../modules/checkin/review-model';
-import { getHistory, type SetRecord } from '../modules/history/history';
+import {
+  deleteHistoryBatchDurable,
+  deleteReviewDurable,
+  getHistory,
+  type SetRecord,
+} from '../modules/history/history';
 import {
   formatDuration,
   formatKg,
@@ -16,6 +22,7 @@ import { getRhythm } from '../modules/rhythm/rhythm';
 import { goHome, useAppNavigation, useAppRoute } from '../navigation';
 import { dayLabel, shortDate } from '../shared/dates';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
+import { ConfirmDialog } from '../ui/parts';
 import { colors, effortColors, radius, space, type } from '../ui/theme';
 import { useStore } from '../ui/use-store';
 import StatTile from './history-stat';
@@ -46,11 +53,28 @@ function RecapPhoto({ uri }: { uri: string }) {
   );
 }
 
+function TrashIcon() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 20 20" fill="none">
+      <Path
+        d="M4.5 6h11M8 6V4.5A1.2 1.2 0 0 1 9.2 3.3h1.6A1.2 1.2 0 0 1 12 4.5V6m2.5 0-.7 9.4a1.5 1.5 0 0 1-1.5 1.4H7.7a1.5 1.5 0 0 1-1.5-1.4L5.5 6"
+        stroke={colors.ink}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export default function RecapScreen() {
   const nav = useAppNavigation();
   const historyId = useAppRoute<'Recap'>().params?.history;
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<null | 'checkin' | 'workout'>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   useStore();
   const recap = historyId ? getCheckInContext(historyId) : null;
   if (!recap) {
@@ -94,6 +118,29 @@ export default function RecapScreen() {
       setSharing(false);
     }
   };
+  const confirmDelete = async () => {
+    if (deleting || !deleteTarget) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      if (deleteTarget === 'checkin') {
+        const removed = await deleteReviewDurable(entry.id);
+        if (removed?.photoUri) await deleteCheckInPhoto(removed.photoUri);
+        setDeleteTarget(null);
+      } else {
+        const { removedReviews } = await deleteHistoryBatchDurable([entry.id]);
+        await Promise.all(
+          removedReviews.map(r => (r.photoUri ? deleteCheckInPhoto(r.photoUri) : Promise.resolve())),
+        );
+        setDeleteTarget(null);
+        nav.popTo('History');
+      }
+    } catch {
+      setDeleteError('Couldn’t delete right now. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
+  };
   const setsByExercise = new Map<string, SetRecord[]>();
   for (const set of entry.sets) {
     const sets = setsByExercise.get(set.exerciseId);
@@ -103,7 +150,24 @@ export default function RecapScreen() {
 
   return (
     <Screen footer={<Button title="Done" trailing="✓" onPress={() => goHome(nav)} />}>
-      <TopBar title="Workout recap" />
+      <TopBar
+        title="Workout recap"
+        right={
+          <Pressable
+            testID="recap-trash-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Delete workout"
+            hitSlop={8}
+            onPress={() => {
+              setDeleteError('');
+              setDeleteTarget('workout');
+            }}
+            style={({ pressed }) => [styles.trashBtn, pressed && styles.pressed]}
+          >
+            <TrashIcon />
+          </Pressable>
+        }
+      />
       <View style={styles.stack}>
         <Text style={type.eyebrow}>{dayLabel(entry.date)}</Text>
         <Text style={type.title} accessibilityRole="header">{recap.title}</Text>
@@ -172,13 +236,54 @@ export default function RecapScreen() {
         style={{ marginTop: space.sm }}
         onPress={() => nav.navigate('CheckIn', { history: entry.id })}
       />
+      {existing ? (
+        <Button
+          title="Delete check-in"
+          variant="text"
+          onPress={() => {
+            setDeleteError('');
+            setDeleteTarget('checkin');
+          }}
+        />
+      ) : null}
       <Button title="All workouts" variant="text" onPress={() => nav.popTo('History')} />
+      <ConfirmDialog
+        visible={deleteTarget !== null}
+        eyebrow={deleteTarget === 'checkin' ? 'DELETE CHECK-IN' : 'DELETE WORKOUT'}
+        title={deleteTarget === 'checkin' ? 'Delete this check-in?' : 'Delete this workout?'}
+        message={
+          deleteTarget === 'checkin'
+            ? 'Your effort rating, body notes, and check-in photo will be removed. Your workout stays in history.'
+            : 'This workout and its check-in will be permanently removed from your history.'
+        }
+        note={deleteError || undefined}
+        cancelLabel="Keep it"
+        confirmLabel={deleting ? 'Deleting…' : 'Delete'}
+        tone="danger"
+        cancelTestID="recap-delete-cancel"
+        confirmTestID="recap-delete-confirm"
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        onConfirm={confirmDelete}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: space.sm },
+  trashBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.7 },
   status: { ...type.body, fontWeight: '700' },
   done: { color: colors.accent },
   pain: { color: colors.danger },

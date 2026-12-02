@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { deleteReviewDurable } from '../modules/history/history';
 import { getCheckInContext, notePainStop, painRegionsForReview, submitCheckInDurable } from '../modules/checkin/checkin';
 import { regionList } from '../modules/checkin/next-week';
 import {
@@ -24,6 +25,7 @@ import { shortDate } from '../shared/dates';
 import { PAIN_ADVICE } from '../shared/safety';
 import { goBackOrHome, goHome, useAppNavigation, useAppRoute } from '../navigation';
 import { Button, Chip, Divider, IconButton, Screen, Sheet } from '../ui/components';
+import { ConfirmDialog } from '../ui/parts';
 import { Mascot } from '../ui/Mascot';
 import SafetyNotice from '../ui/safety-notice';
 import { colors, effortColors, radius, space, type } from '../ui/theme';
@@ -78,6 +80,9 @@ function CheckInForm({ ctx, fromWorkout }: {
   const [saved, setSaved] = useState<Review | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const savingRef = useRef(false);
   usePreventRemove(saving, () => setError('Please wait while your check-in is being saved.'));
   // A pain stop shows on the mascot even if this check-in is skipped.
@@ -160,6 +165,27 @@ function CheckInForm({ ctx, fromWorkout }: {
   const leaveCheckIn = () => {
     if (fromWorkout) nav.replace('Recap', { history: entry.id });
     else goHome(nav);
+  };
+
+  const confirmDeleteCheckIn = async () => {
+    if (deleting || saving) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const removed = await deleteReviewDurable(entry.id);
+      if (removed?.photoUri) {
+        await deleteCheckInPhoto(removed.photoUri);
+      }
+      if (photoUri && photoUri !== removed?.photoUri) {
+        await deleteCheckInPhoto(photoUri);
+      }
+      setConfirmDeleteOpen(false);
+      goBackOrHome(nav);
+    } catch {
+      setDeleteError('Couldn’t delete this check-in. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const bodySection = (
@@ -390,6 +416,35 @@ function CheckInForm({ ctx, fromWorkout }: {
         accessibilityLabel="Your session, in your words"
       />
       <Text style={[type.caption, { textAlign: 'center', marginTop: space.xl }]}>Every session tells a story. This one is yours.</Text>
+      {existing ? (
+        <Button
+          title="Delete check-in"
+          variant="danger"
+          disabled={saving || deleting}
+          style={styles.deleteBtn}
+          onPress={() => {
+            setDeleteError('');
+            setConfirmDeleteOpen(true);
+          }}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        visible={confirmDeleteOpen}
+        eyebrow="DELETE CHECK-IN"
+        title="Delete this check-in?"
+        message="Your effort rating, body notes, and check-in photo will be removed. Your workout stays in history."
+        note={deleteError || undefined}
+        cancelLabel="Keep it"
+        confirmLabel={deleting ? 'Deleting…' : 'Delete'}
+        tone="danger"
+        cancelTestID="checkin-delete-cancel"
+        confirmTestID="checkin-delete-confirm"
+        onCancel={() => {
+          if (!deleting) setConfirmDeleteOpen(false);
+        }}
+        onConfirm={confirmDeleteCheckIn}
+      />
 
       <Sheet visible={sheet === 'help'} onClose={() => setSheet(null)} title="Your effort, your scale.">
         <Text style={[type.body, { marginBottom: space.lg }]}>
@@ -555,5 +610,6 @@ const styles = StyleSheet.create({
   photoPreview: { width: '100%', height: 220, borderRadius: radius.md, backgroundColor: colors.surface },
   photoActions: { flexDirection: 'row', gap: space.sm },
   facebookBtn: { backgroundColor: '#1877F2' },
+  deleteBtn: { marginTop: space.lg },
   note: { minHeight: 110, backgroundColor: colors.surface, borderRadius: radius.md, padding: space.lg, fontSize: 15, color: colors.ink, textAlignVertical: 'top' },
 });
