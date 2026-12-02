@@ -20,6 +20,7 @@ class MainApplication : Application(), ReactApplication {
           add(com.fitlens.checkin.CheckInPhotoPackage())
           add(InsightsDictationPackage())
           add(InsightsBackendPackage())
+          add(RecapAudioPackage())
         },
     )
   }
