@@ -1,28 +1,30 @@
 /**
  * Insights Screen — OWNER: Thông.
  * Monthly Recaps & Insights flow.
- * Provides month-to-date summary, featured latest completed month recap,
- * vertical archive of past recaps, expandable training days calendar,
- * and seamless navigation to Workout Recap for logged sessions.
+ * Shows Training Focus, the rolling monthly recap carousel, and the yearly flipbook.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useAppNavigation, useScopedBackHandler } from '../navigation';
 import {
   getCompletedMonths,
   getMonthlyRecap,
-  getThisMonthSummary,
+  getRecapCarouselMonths,
   type MonthSummary,
 } from '../modules/insights/monthly-recap-model';
 import { InsightsOverview } from '../modules/insights/InsightsOverview';
+import { InsightsChat, type InsightsChatContext } from '../modules/insights/InsightsChat';
 import { MonthlyRecapDetail } from '../modules/insights/MonthlyRecapDetail';
+import { TrainingFocusView } from '../modules/insights/TrainingFocusView';
 import { YearlyFlipbookModal } from '../modules/insights/YearlyFlipbookModal';
+import { buildYearlyMoments } from '../modules/insights/yearly-moments';
+import { collectYearlyEnergy } from '../modules/insights/yearly-activity-chapters';
+import { summarizeYearlyWorkouts } from '../modules/insights/yearly-workout-story';
+import { getHistory } from '../modules/history/history';
+import { getProfile } from '../modules/profile/profile';
 import { buildFlipbookMoments } from '../modules/insights/sample-moments';
-import { read, write } from '../shared/storage';
+import { toDateKey } from '../shared/dates';
 import { useStore } from '../ui/use-store';
 import {
-  LONG_MONTH_FIXTURE,
-  PAST_YEAR_FIXTURE,
-  SEP_2025_FIXTURE,
   SAMPLE_DEC_HISTORY,
   SAMPLE_SEP_HISTORY,
   REFERENCE_07_FIXTURE_SUMMARY,
@@ -35,78 +37,61 @@ export interface InsightsScreenProps {
 }
 
 export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {}) {
-  useStore();
+  const storageVersion = useStore();
   const nav = useAppNavigation();
 
   const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [showTrainingFocus, setShowTrainingFocus] = useState(false);
   const [flipbookVisible, setFlipbookVisible] = useState(false);
-
-  // Fixture toggle for isolated screenshot captures of long month names and alternate years
-  const [fixtureMode, setFixtureMode] = useState<string | null>(() => {
-    return read<string | null>('fitlens.insights.fixture', null);
-  });
-
-  const handleToggleFixture = useCallback(() => {
-    setFixtureMode((prev) => {
-      // Cycle: null (October 2026) -> 'september' (September 2026) -> 'september-2025' (September 2025) -> 'december-2025' -> 'reference-07' -> null
-      let next: string | null = null;
-      if (prev === null) {
-        next = 'september';
-      } else if (prev === 'september') {
-        next = 'september-2025';
-      } else if (prev === 'september-2025') {
-        next = 'december-2025';
-      } else if (prev === 'december-2025') {
-        next = 'reference-07';
-      } else {
-        next = null;
-      }
-      write('fitlens.insights.fixture', next);
-      return next;
-    });
-  }, []);
+  const [chat, setChat] = useState<{
+    context?: InsightsChatContext;
+    greeting?: string;
+    givenName?: string;
+  } | null>(null);
+  const welcomeIndex = useRef(0);
 
   // Scoped hardware back button handling on Android
   useScopedBackHandler(
     useCallback(() => {
+      if (showTrainingFocus) {
+        setShowTrainingFocus(false);
+        return true;
+      }
       if (selectedMonthKey !== null) {
         setSelectedMonthKey(null);
         setSelectedDay(null);
         return true;
       }
       return false;
-    }, [selectedMonthKey]),
+    }, [selectedMonthKey, showTrainingFocus]),
   );
 
-  const thisMonth = useMemo(() => getThisMonthSummary(), []);
-  const completedMonths = useMemo(() => getCompletedMonths(), []);
-
-  // In fixture mode, show isolated fixture month without polluting normal history
-  const isFixture = fixtureMonth !== undefined
-    ? fixtureMonth !== null
-    : fixtureMode !== null;
-
-  const latestMonth = useMemo(() => {
-    if (fixtureMonth !== undefined) return fixtureMonth;
-    if (fixtureMode === 'september') return LONG_MONTH_FIXTURE;
-    if (fixtureMode === 'september-2025') return SEP_2025_FIXTURE;
-    if (fixtureMode === 'december-2025') return PAST_YEAR_FIXTURE;
-    if (fixtureMode === 'reference-07') return REFERENCE_07_FIXTURE_SUMMARY;
-    return completedMonths[0] ?? null;
-  }, [fixtureMonth, fixtureMode, completedMonths]);
-
-  const pastMonths = useMemo(() => {
-    if (isFixture && latestMonth) {
-      return completedMonths.filter((m) => m.monthKey !== latestMonth.monthKey);
+  const todayKey = toDateKey(new Date());
+  const currentMonthKey = todayKey.slice(0, 7);
+  const currentYear = Number(todayKey.slice(0, 4));
+  const completedMonths = useMemo(() => getCompletedMonths(), [todayKey, storageVersion]);
+  const recapMonths = useMemo(
+    () => getRecapCarouselMonths(currentMonthKey, completedMonths, fixtureMonth),
+    [currentMonthKey, completedMonths, fixtureMonth],
+  );
+  const useReferenceFixture = fixtureMonth === REFERENCE_07_FIXTURE_SUMMARY;
+  const openChat = (context?: InsightsChatContext) => {
+    if (context) {
+      setChat({ context });
+      return;
     }
-    return completedMonths.slice(1);
-  }, [completedMonths, isFixture, latestMonth]);
+    const givenName = getProfile().name.trim().split(/\s+/).pop();
+    const greetings = ['What’s on your mind?', 'What would you like to know?', 'What would you like to explore?'];
+    const index = welcomeIndex.current % greetings.length;
+    setChat({ greeting: greetings[index], givenName: index === 1 ? undefined : givenName });
+    welcomeIndex.current += 1;
+  };
 
   const currentRecap = useMemo(() => {
     if (!selectedMonthKey) return null;
-    if (isFixture && latestMonth && selectedMonthKey === latestMonth.monthKey) {
-      if (fixtureMode === 'reference-07') {
+    if (selectedMonthKey === fixtureMonth?.monthKey) {
+      if (useReferenceFixture) {
         return getMonthlyRecap(selectedMonthKey, REFERENCE_07_WORKOUTS, REFERENCE_07_ACTIVITIES);
       }
       if (selectedMonthKey === '2025-12') {
@@ -115,63 +100,122 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
       return getMonthlyRecap(selectedMonthKey, SAMPLE_SEP_HISTORY);
     }
     return getMonthlyRecap(selectedMonthKey);
-  }, [selectedMonthKey, isFixture, latestMonth, fixtureMode]);
+  }, [selectedMonthKey, fixtureMonth, useReferenceFixture, storageVersion]);
 
-  const flipbookFrames = useMemo(() => {
+  const { flipbookFrames, activityTotal, yearlyMoments, yearlyEnergy } = useMemo(() => {
     const keys = new Set<string>([
-      thisMonth.monthKey,
+      currentMonthKey,
       ...completedMonths
-        .filter((m) => m.year === thisMonth.year)
+        .filter((m) => m.year === currentYear)
         .map((m) => m.monthKey),
     ]);
     const recaps = Array.from(keys)
       .map((k) => {
-        if (fixtureMode === 'reference-07' && k === '2026-09') {
+        if (useReferenceFixture && k === '2026-09') {
           return getMonthlyRecap(k, REFERENCE_07_WORKOUTS, REFERENCE_07_ACTIVITIES);
         }
         return getMonthlyRecap(k);
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
-    return buildFlipbookMoments(recaps, true);
-  }, [thisMonth.monthKey, thisMonth.year, completedMonths, fixtureMode]);
+    return {
+      flipbookFrames: buildFlipbookMoments(recaps, true),
+      yearlyMoments: buildYearlyMoments(recaps),
+      yearlyEnergy: collectYearlyEnergy(recaps),
+      activityTotal: recaps.reduce((total, recap) => total + recap.totalSessions, 0),
+    };
+  }, [currentMonthKey, currentYear, completedMonths, useReferenceFixture, storageVersion]);
+
+  const yearlyWorkouts = useMemo(() => {
+    if (!flipbookVisible) return undefined;
+    // The yearly demo uses the same logged sets as the Monthly Recap examples.
+    const sample = [...REFERENCE_07_WORKOUTS, ...SAMPLE_SEP_HISTORY, ...SAMPLE_DEC_HISTORY]
+      .map(entry => ({ ...entry, date: `${currentYear}${entry.date.slice(4)}` }));
+    return {
+      personal: summarizeYearlyWorkouts(getHistory({ from: `${currentYear}-01-01`, to: todayKey }), currentYear),
+      sample: summarizeYearlyWorkouts(sample, currentYear),
+    };
+  }, [currentYear, todayKey, storageVersion, flipbookVisible]);
+
+  const chatRecaps = useMemo(() => {
+    if (!chat) return [];
+    const available = new Set([currentMonthKey, ...completedMonths.map(month => month.monthKey)]);
+    const contextRecap = chat.context?.recap;
+    if (contextRecap) available.add(contextRecap.monthKey);
+    return Array.from(available).map(key => key === contextRecap?.monthKey ? contextRecap : getMonthlyRecap(key))
+      .filter((recap): recap is NonNullable<typeof recap> => recap !== null);
+  }, [chat, completedMonths, currentMonthKey, storageVersion]);
+
+  const chatModal = chat ? (
+    <InsightsChat
+      context={chat.context}
+      greeting={chat.greeting}
+      givenName={chat.givenName}
+      currentMonthKey={currentMonthKey}
+      recaps={chatRecaps}
+      onClose={() => setChat(null)}
+      onOpenWorkoutRecap={historyId => {
+        setChat(null);
+        nav.navigate('Recap', { history: historyId });
+      }}
+    />
+  ) : null;
+
+  if (showTrainingFocus) {
+    return (
+      <>
+        <TrainingFocusView today={todayKey} onBack={() => setShowTrainingFocus(false)} onOpenChat={openChat} />
+        {chatModal}
+      </>
+    );
+  }
 
   if (selectedMonthKey && currentRecap) {
     return (
-      <MonthlyRecapDetail
-        recap={currentRecap}
-        selectedDay={selectedDay}
-        onSelectDay={(day) => {
-          setSelectedDay((prev) => (prev === day ? null : day));
-        }}
-        onBack={() => {
-          setSelectedMonthKey(null);
-          setSelectedDay(null);
-        }}
-        onOpenWorkoutRecap={(historyId) => {
-          nav.navigate('Recap', { history: historyId });
-        }}
-      />
+      <>
+        <MonthlyRecapDetail
+          recap={currentRecap}
+          sampleRecap={selectedMonthKey === fixtureMonth?.monthKey}
+          selectedDay={selectedDay}
+          onSelectDay={(day) => {
+            setSelectedDay((prev) => (prev === day ? null : day));
+          }}
+          onBack={() => {
+            setSelectedMonthKey(null);
+            setSelectedDay(null);
+          }}
+          onOpenWorkoutRecap={(historyId) => {
+            nav.navigate('Recap', { history: historyId });
+          }}
+          onOpenChat={openChat}
+        />
+        {chatModal}
+      </>
     );
   }
 
   return (
     <>
       <InsightsOverview
-        thisMonth={thisMonth}
-        latestMonth={latestMonth}
-        pastMonths={pastMonths}
+        year={currentYear}
+        recapMonths={recapMonths}
         onSelectMonth={(mKey) => {
           setSelectedMonthKey(mKey);
           setSelectedDay(null);
         }}
-        onToggleFixture={handleToggleFixture}
         onOpenFlipbook={() => setFlipbookVisible(true)}
-        flipbookCount={flipbookFrames.length}
+        onOpenTrainingFocus={() => setShowTrainingFocus(true)}
+        onOpenChat={() => openChat()}
       />
+      {chatModal}
       <YearlyFlipbookModal
         visible={flipbookVisible}
-        year={thisMonth.year}
+        year={currentYear}
         frames={flipbookFrames}
+        activityTotal={activityTotal}
+        moments={yearlyMoments}
+        energy={yearlyEnergy}
+        workouts={yearlyWorkouts}
+        demoIntro
         onClose={() => setFlipbookVisible(false)}
       />
     </>

@@ -30,6 +30,10 @@ jest.mock('react-native-reanimated', () => {
     useDerivedValue: (fn) => ({ value: fn() }),
     useAnimatedStyle: (fn) => fn(),
     useAnimatedProps: (fn) => fn(),
+    useReducedMotion: () => true,
+    useAnimatedReaction: (prepare, react) => React.useEffect(() => {
+      react(prepare(), null);
+    }, [prepare, react]),
     withSpring: (val) => val,
     withTiming: (val) => val,
     withSequence: (...vals) => vals[vals.length - 1],
@@ -62,6 +66,7 @@ jest.mock('react-native-gesture-handler', () => {
       failOffsetX: () => chain,
       failOffsetY: () => chain,
       onBegin: () => chain,
+      onStart: () => chain,
       onUpdate: () => chain,
       onEnd: () => chain,
       onFinalize: () => chain,
@@ -100,6 +105,7 @@ jest.mock('@shopify/react-native-skia', () => {
     Canvas: stub('canvas'),
     Group: stub('group'),
     Path: stub('path'),
+    LinearGradient: stub('linear-gradient'),
     RoundedRect: stub('rounded-rect'),
     Circle: stub('circle'),
     Image: stub('image'),
@@ -107,6 +113,7 @@ jest.mock('@shopify/react-native-skia', () => {
     Fill: stub('fill'),
     Rect: stub('rect'),
     useImage: () => null,
+    matchFont: () => null,
     Skia: {
       Path: {
         Make: makePath,

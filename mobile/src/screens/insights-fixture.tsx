@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { InsightsOverview } from '../modules/insights/InsightsOverview';
 import { MonthlyRecapDetail } from '../modules/insights/MonthlyRecapDetail';
-import { getMonthlyRecap, type MonthSummary } from '../modules/insights/monthly-recap-model';
+import { getMonthlyRecap, getRecapCarouselMonths, type MonthSummary } from '../modules/insights/monthly-recap-model';
 import type { HistoryEntry } from '../modules/history/history';
 
 export const LONG_MONTH_FIXTURE: MonthSummary = {
@@ -316,26 +316,8 @@ export function InsightsLongMonthFixtureScreen({
 
   return (
     <InsightsOverview
-      thisMonth={{
-        monthKey: '2026-11',
-        monthName: 'November',
-        year: 2026,
-        workoutCount: 7,
-        durationSec: 17460,
-        durationLabel: '4 h 51 min',
-      }}
-      latestMonth={LONG_MONTH_FIXTURE}
-      pastMonths={[
-        {
-          monthKey: '2026-08',
-          year: 2026,
-          month: 8,
-          monthName: 'August',
-          workoutCount: 10,
-          durationSec: 25800,
-          activeDays: 9,
-        },
-      ]}
+      year={LONG_MONTH_FIXTURE.year}
+      recapMonths={getRecapCarouselMonths('2026-10', [], LONG_MONTH_FIXTURE)}
       onSelectMonth={(mKey) => {
         if (onSelectMonth) {
           onSelectMonth(mKey);

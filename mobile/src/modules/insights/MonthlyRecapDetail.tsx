@@ -9,7 +9,7 @@
  * 6. Distance & Elevation gain (GD + G06)
  * Includes recap-scoped read-only Activity detail modal.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -29,6 +29,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { collectRecapPhotos, InsightPrompt, selectPhotoHighlights, type InsightsChatContext } from './InsightsChat';
 import { DistanceCard } from './DistanceCard';
 import { DurationActivityIcon } from './DurationActivityIcon';
 import { ElevationCard } from './ElevationCard';
@@ -37,7 +38,7 @@ import { insightsRounded, insightsText } from './insights-fonts';
 import { MomentGlassModal, type MomentOriginState } from './MomentGlassModal';
 import { MorphingActivitiesCard } from './MorphingActivitiesCard';
 import { StrengthCard } from './StrengthCard';
-import { type MonthlyRecapData } from './monthly-recap-model';
+import { formatTimeTrained, type MonthlyRecapData } from './monthly-recap-model';
 import { IS_JEST_ENV } from './useCountUp';
 
 type RecapSectionKey = 'duration' | 'energy' | 'strength' | 'distance' | 'elevation';
@@ -66,6 +67,8 @@ interface MonthlyRecapDetailProps {
   onSelectDay: (day: number) => void;
   onBack: () => void;
   onOpenWorkoutRecap: (historyId: string) => void;
+  sampleRecap?: boolean;
+  onOpenChat?: (context: InsightsChatContext) => void;
 }
 
 export function MonthlyRecapDetail({
@@ -74,8 +77,25 @@ export function MonthlyRecapDetail({
   onSelectDay,
   onBack,
   onOpenWorkoutRecap,
+  sampleRecap = false,
+  onOpenChat,
 }: MonthlyRecapDetailProps) {
   const [momentModal, setMomentModal] = useState<MomentOriginState | null>(null);
+  const seededRecap = recap.totalSessions > 0 && recap.calendarDays.every(day =>
+    day.items.every(item => /^(?:hs-(?:seed(?:now)?|insights-)|ac-seed)\d+$/.test(item.id)),
+  );
+  const realPhotos = useMemo(() => collectRecapPhotos(recap, false), [recap]);
+  const showSamplePhotos = sampleRecap || (seededRecap && realPhotos.length === 0);
+  const photoCandidates = useMemo(
+    () => showSamplePhotos ? collectRecapPhotos(recap, true) : realPhotos,
+    [recap, realPhotos, showSamplePhotos],
+  );
+  const photoHighlights = useMemo(() => selectPhotoHighlights(photoCandidates), [photoCandidates]);
+  const monthDetail = `${recap.monthName} ${recap.year}`;
+  const durationChange = recap.durationBreakdown.previousComparison;
+  const durationPrompt = durationChange && Math.abs(durationChange.deltaSec) >= 1800 && recap.durationBreakdown.items.length > 0
+    ? 'What contributed to my training time?'
+    : null;
   const [triggered, setTriggered] = useState<Record<RecapSectionKey, boolean>>(
     makeInitialTriggeredState,
   );
@@ -202,6 +222,14 @@ export function MonthlyRecapDetail({
           onSelectDay={onSelectDay}
           onOpenWorkoutRecap={onOpenWorkoutRecap}
           onOpenMoment={setMomentModal}
+          photoHighlightCount={photoHighlights.length}
+          samplePhotoHighlights={showSamplePhotos}
+          onOpenPhotoHighlights={onOpenChat && (() => onOpenChat({
+            title: 'Photo highlights',
+            detail: monthDetail,
+            recap,
+            photos: { candidates: photoCandidates, highlights: photoHighlights, sample: showSamplePhotos },
+          }))}
         />
 
         <View style={styles.sectionDivider} />
@@ -212,6 +240,18 @@ export function MonthlyRecapDetail({
             key={`dur-${recap.monthKey}`}
             durationBreakdown={recap.durationBreakdown}
             visible={triggered.duration}
+            prompt={durationPrompt && durationChange && onOpenChat ? {
+              label: durationPrompt,
+              onPress: () => {
+                const leading = recap.durationBreakdown.items[0];
+                const delta = formatTimeTrained(Math.abs(durationChange.deltaSec)).label;
+                const [comparisonPeriod] = durationChange.label.split(':', 1);
+                onOpenChat({
+                  title: 'Training time', detail: monthDetail, recap,
+                  opening: `You logged ${delta} ${durationChange.direction === 'up' ? 'more' : 'less'} than in ${comparisonPeriod}. ${leading.label} accounted for the most time in ${recap.monthName}, at ${leading.durationLabel}.`,
+                });
+              },
+            } : undefined}
           />
         </View>
 
@@ -281,9 +321,11 @@ export function MonthlyRecapDetail({
 function DurationSection({
   durationBreakdown,
   visible,
+  prompt,
 }: {
   durationBreakdown: MonthlyRecapData['durationBreakdown'];
   visible: boolean;
+  prompt?: React.ComponentProps<typeof InsightPrompt>;
 }) {
   const durationProgress = useSharedValue(IS_JEST_ENV ? 1 : 0);
   const startedRef = useRef<boolean>(IS_JEST_ENV);
@@ -299,7 +341,7 @@ function DurationSection({
   }, [visible, durationProgress]);
 
   return (
-    <View style={styles.durationSection} accessible accessibilityRole="summary">
+    <View style={styles.durationSection}>
       <View style={styles.durationHeader}>
         <Text style={styles.durationCategoryLabel}>DURATION</Text>
         <Text style={styles.durationSubtitle}>You were physically active for</Text>
@@ -368,6 +410,7 @@ function DurationSection({
             {durationBreakdown.previousComparison.label}
           </Text>
         )}
+        {prompt && <InsightPrompt {...prompt} />}
       </View>
 
       {/* Three-column body: Flush-left sliding bands (56%) + staggered icon legend + flush-right continuation strip */}
