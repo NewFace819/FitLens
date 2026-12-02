@@ -11,6 +11,7 @@ Pick which workouts they do this week and on which days, then explain the plan i
 - Return exactly `sessions_this_week` sessions.
 - Use ONLY `id` values from `workouts`. Never invent a workout or an exercise.
 - `day_offset` is the day of the week: 0 = Monday, 1 = Tuesday … 6 = Sunday. Use each day at most once.
+- `first_day` is the first day still available (same numbering). Days before it are already over: never use them.
 - Spread sessions out. Avoid training on two days in a row when the week allows it, and avoid putting two workouts with the same main muscles on back-to-back days.
 - Prefer workouts whose `goals` include the person's `goal`, and whose `minutes` fit `minutes_per_session`.
 - Match the person's `experience`: "beginner" means start gently and keep variety low; "intermediate" and "advanced" can handle more variety and the longer workouts.

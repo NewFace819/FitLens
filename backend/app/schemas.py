@@ -39,7 +39,8 @@ class PlanAdjust(Strict):
     """What the app's rules already decided after last week's check-in (draft-model.js adjustFor)."""
 
     reason: AdjustReason | None = None
-    days_per_week: int = Field(ge=2, le=5)
+    # Sessions to place. Late in the week the app asks for fewer (only the days left), down to 1.
+    days_per_week: int = Field(ge=1, le=5)
     minutes: int = Field(ge=10, le=120)
 
 
@@ -58,6 +59,8 @@ class Candidate(Strict):
 
 class PlanRequest(Strict):
     week_start: date
+    # First day still available (0 = Monday … 6 = Sunday). Days before it are already over.
+    first_day_offset: int = Field(default=0, ge=0, le=6)
     profile: PlanProfile
     adjust: PlanAdjust
     candidates: list[Candidate] = Field(min_length=1, max_length=40)

@@ -48,9 +48,8 @@ function setsForInsightsWorkout(workoutId: string, intensityBump: number): SetRe
  * while keeping `seedHistory` itself strictly at 20 entries per history module tests.
  * Week 7 stays a 1-session deload so the consecutive-goal streak remains 6 weeks.
  */
-function extendHistoryForInsights(today: DateKey, monday: DateKey): void {
-  const workouts = ['tpl-upper', 'tpl-lower', 'tpl-full'] as const;
-  const baseEntries = getHistory().map((entry) => {
+function extendHistoryForInsights(entries: readonly HistoryEntry[], today: DateKey, monday: DateKey): HistoryEntry[] {
+  const baseEntries = entries.map((entry) => {
     const weeksAgo = Math.max(0, Math.round((Date.parse(monday) - Date.parse(entry.date)) / (7 * 86400000)));
     const bump = weeksAgo <= 2 ? 3 : weeksAgo <= 4 ? 2 : 1;
     return {
@@ -59,7 +58,12 @@ function extendHistoryForInsights(today: DateKey, monday: DateKey): void {
       sets: setsForInsightsWorkout(entry.workoutId, bump),
     };
   });
+  return [...baseEntries, ...buildInsightsSampleHistory(today, 7)];
+}
 
+export function buildInsightsSampleHistory(today: DateKey, mostRecentWeek = 1): HistoryEntry[] {
+  const monday = weekStartOf(today);
+  const workouts = ['tpl-upper', 'tpl-lower', 'tpl-full'] as const;
   const extra: HistoryEntry[] = [];
   const addExtra = (date: DateKey, workoutId: string, durationMin: number, bump: number) => {
     if (date > today) return;
@@ -74,10 +78,10 @@ function extendHistoryForInsights(today: DateKey, monday: DateKey): void {
     });
   };
 
-  for (let w = 16; w >= 7; w--) {
+  for (let w = 16; w >= mostRecentWeek; w--) {
     const start = addDays(monday, -7 * w);
-    const bump = Math.floor((16 - w) / 4);
-    const offsets = w === 7 ? [2] : w % 3 === 0 ? [0, 2, 4, 5] : [0, 2, 4];
+    const bump = Math.floor((16 - w) / 4) + (w <= 4 ? 1 : 0) + (w <= 2 ? 1 : 0);
+    const offsets = w === 7 ? [2] : w > 7 && w % 3 === 0 ? [0, 2, 4, 5] : [0, 2, 4];
     offsets.forEach((dayOffset, i) => {
       addExtra(
         addDays(start, dayOffset),
@@ -95,7 +99,7 @@ function extendHistoryForInsights(today: DateKey, monday: DateKey): void {
     });
   }
 
-  write(KEYS.history, [...baseEntries, ...extra]);
+  return extra;
 }
 
 export function seedAll(now: Date = new Date()): void {
@@ -104,7 +108,7 @@ export function seedAll(now: Date = new Date()): void {
   seedProfile();
   seedSchedule(today, monday);
   seedHistory(today, monday);
-  extendHistoryForInsights(today, monday);
+  write(KEYS.history, extendHistoryForInsights(getHistory(), today, monday));
   seedActivities(today);
   seedRhythm();
   seedReminders();

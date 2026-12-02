@@ -35,10 +35,13 @@ export function LiveCamera({
   targetReps,
   onBack,
   onFinish,
+  fromWorkout = true,
 }: {
   exerciseId: string;
   targetReps?: number;
   onBack: () => void;
+  /** Opened from a workout's set (true) or from Home's camera practice (false): changes the way-back wording. */
+  fromWorkout?: boolean;
   onFinish: (reps: number) => void;
 }) {
   const focused = useIsFocused();
@@ -241,10 +244,11 @@ export function LiveCamera({
         <View style={s.message}>
           <Text style={s.title}>Exercise not supported yet</Text>
           <Text style={s.body}>
-            This camera counter does not support {exerciseId}. Return to your
-            workout to log reps manually.
+            {fromWorkout
+              ? `This camera counter does not support ${exerciseId}. Return to your workout to log reps by hand.`
+              : `This camera counter does not support ${exerciseId} yet. Pick another exercise to practise.`}
           </Text>
-          <Button label="Back to workout" onPress={onBack} />
+          <Button label={fromWorkout ? 'Back to workout' : 'Go back'} onPress={onBack} />
         </View>
       ) : !hasNativePoseCamera ? (
         <View style={s.message}>
@@ -252,6 +256,8 @@ export function LiveCamera({
           <Text style={s.body}>
             Install the latest Android APK to enable on-device pose detection.
           </Text>
+          {/* Without this the only way out was the small back arrow at the top. */}
+          <Button label={fromWorkout ? 'Back to workout' : 'Go back'} onPress={onBack} />
         </View>
       ) : permission !== 'granted' ? (
         <View style={s.message}>

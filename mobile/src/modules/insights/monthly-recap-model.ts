@@ -83,6 +83,34 @@ export type MonthSummary = {
   activeDays: number;
 };
 
+export type RecapCarouselMonth = Pick<MonthSummary, 'monthKey' | 'monthName' | 'year'> & {
+  hasData: boolean;
+  sample?: boolean;
+};
+
+export function getRecapCarouselMonths(
+  currentMonthKey: MonthKey,
+  completedMonths: readonly MonthSummary[],
+  fixtureMonth?: MonthSummary | null,
+): RecapCarouselMonth[] {
+  const anchor = fixtureMonth?.monthKey ?? currentMonthKey;
+  const year = Number(anchor.slice(0, 4));
+  const monthIndex = Number(anchor.slice(5, 7)) - (fixtureMonth ? 1 : 2);
+  const available = new Set(completedMonths.map((month) => month.monthKey));
+  if (fixtureMonth) available.add(fixtureMonth.monthKey);
+
+  return Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date(Date.UTC(year, monthIndex - offset, 1));
+    const monthKey = date.toISOString().slice(0, 7);
+    return {
+      monthKey,
+      monthName: MONTH_NAMES[date.getUTCMonth()],
+      year: date.getUTCFullYear(),
+      hasData: available.has(monthKey),
+    };
+  });
+}
+
 export type DayWorkout = {
   id: string; // historyId
   workoutId: string;
@@ -116,7 +144,7 @@ export type DaySessionItem =
     distanceLabel: string | null;
     elevationM: number | null;
     elevationLabel: string | null;
-    effort: 'easy' | 'steady' | 'hard' | null;
+    effort: number | 'easy' | 'steady' | 'hard' | null;
     note: string;
     at?: string;
     photoUri?: string;
@@ -599,6 +627,17 @@ export function getCompletedMonths(
 export function resolveMostLoggedExercises(
   entries: readonly HistoryEntry[],
 ): ExerciseHighlights {
+  const stats = rankLoggedExercises(entries);
+  if (stats.length === 0) return { mode: 'none' };
+  const multipleCountItems = stats.filter(s => s.count >= 2);
+  if (multipleCountItems.length >= 3) {
+    const items = multipleCountItems.slice(0, 3);
+    return { mode: 'bars', items, maxCount: items[0].count };
+  }
+  return { mode: 'single', item: stats[0] };
+}
+
+export function rankLoggedExercises(entries: readonly HistoryEntry[]): ExerciseStat[] {
   const countMap = new Map<string, number>();
 
   for (const entry of entries) {
@@ -620,10 +659,6 @@ export function resolveMostLoggedExercises(
     }
   }
 
-  if (stats.length === 0) {
-    return { mode: 'none' };
-  }
-
   // Deterministic sort: count desc -> name asc -> id asc
   stats.sort((a, b) => {
     if (b.count !== a.count) return b.count - a.count;
@@ -632,21 +667,7 @@ export function resolveMostLoggedExercises(
     return a.id.localeCompare(b.id);
   });
 
-  const multipleCountItems = stats.filter((s) => s.count >= 2);
-  if (multipleCountItems.length >= 3) {
-    const topThree = multipleCountItems.slice(0, 3);
-    const maxCount = topThree[0].count;
-    return {
-      mode: 'bars',
-      items: topThree,
-      maxCount,
-    };
-  }
-
-  return {
-    mode: 'single',
-    item: stats[0],
-  };
+  return stats;
 }
 
 function formatKgClean(kg: number): string {
@@ -979,7 +1000,7 @@ const FOOD_EQUIVALENT_CATALOG: ReadonlyArray<{
     { key: 'egg', singular: 'boiled egg', plural: 'boiled eggs', kcalPerUnit: 78 },
   ];
 
-export function estimateWorkoutKcal(entry: HistoryEntry): number {
+export function estimateWorkoutKcal(entry: Pick<HistoryEntry, 'durationSec' | 'sets'>): number {
   const explicit = (entry as { caloriesKcal?: unknown }).caloriesKcal;
   if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit > 0) {
     return Math.round(explicit);
@@ -990,7 +1011,7 @@ export function estimateWorkoutKcal(entry: HistoryEntry): number {
   return Math.max(20, Math.round(mins * 6.4 + Math.min(setsCount, 36) * 2.2));
 }
 
-export function estimateActivityKcal(activity: Activity): number {
+export function estimateActivityKcal(activity: Pick<Activity, 'durationSec' | 'type' | 'effort' | 'elevationM'>): number {
   const explicit = (activity as { caloriesKcal?: unknown }).caloriesKcal;
   if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit > 0) {
     return Math.round(explicit);

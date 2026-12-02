@@ -43,6 +43,7 @@ def build_payload(req: PlanRequest, candidates: list[Candidate]) -> str:
             "goal": req.profile.goal,
             "experience": req.profile.experience,
             "sessions_this_week": req.adjust.days_per_week,
+            "first_day": req.first_day_offset,
             "minutes_per_session": req.adjust.minutes,
             "last_week": req.adjust.reason or "normal",
             "avoid_areas": req.profile.avoid_regions,
@@ -75,6 +76,8 @@ def validate(req: PlanRequest, candidates: list[Candidate], plan: LlmPlan, model
     offsets = [s.day_offset for s in plan.sessions]
     if any(o < 0 or o > 6 for o in offsets) or len(set(offsets)) != len(offsets):
         raise InvalidPlan("days must be distinct and within Monday-Sunday")
+    if any(o < req.first_day_offset for o in offsets):
+        raise InvalidPlan("a session is on a day that is already over")
     unknown = [s.workout_id for s in plan.sessions if s.workout_id not in known]
     if unknown:
         raise InvalidPlan(f"unknown workouts: {unknown}")
@@ -96,6 +99,8 @@ def validate(req: PlanRequest, candidates: list[Candidate], plan: LlmPlan, model
 
 
 def make_plan(req: PlanRequest, llm: PlanLlm, system_prompt: str) -> PlanResponse:
+    if 7 - req.first_day_offset < req.adjust.days_per_week:
+        raise InvalidPlan("not enough days left this week")
     candidates = safe_candidates(req)
     if not candidates:
         raise InvalidPlan("no safe workouts to choose from")

@@ -5,8 +5,11 @@
 import React, { useState } from 'react';
 import { InsightsOverview } from '../modules/insights/InsightsOverview';
 import { MonthlyRecapDetail } from '../modules/insights/MonthlyRecapDetail';
-import { getMonthlyRecap, type MonthSummary } from '../modules/insights/monthly-recap-model';
+import { getMonthlyRecap, getRecapCarouselMonths, type MonthSummary } from '../modules/insights/monthly-recap-model';
 import type { HistoryEntry } from '../modules/history/history';
+import { buildSampleActivities } from '../modules/activity/activity';
+import { toLocalDate } from '../shared/dates';
+import { buildInsightsSampleHistory } from '../shared/seed';
 
 export const LONG_MONTH_FIXTURE: MonthSummary = {
   monthKey: '2026-09',
@@ -287,6 +290,25 @@ export const REFERENCE_07_ACTIVITIES = [
   },
 ];
 
+export const OCTOBER_SAMPLE_CARD = {
+  monthKey: '2026-10',
+  monthName: 'October',
+  year: 2026,
+  hasData: true,
+  sample: true,
+};
+
+export function getOctoberSampleRecap() {
+  // Match the date the Android test profile was seeded, including comparison months.
+  const seedDate = '2026-11-30';
+  return getMonthlyRecap(
+    OCTOBER_SAMPLE_CARD.monthKey,
+    buildInsightsSampleHistory(seedDate),
+    buildSampleActivities(seedDate),
+    toLocalDate(seedDate, '00:00'),
+  );
+}
+
 export function InsightsLongMonthFixtureScreen({
   onSelectMonth,
 }: {
@@ -316,26 +338,8 @@ export function InsightsLongMonthFixtureScreen({
 
   return (
     <InsightsOverview
-      thisMonth={{
-        monthKey: '2026-11',
-        monthName: 'November',
-        year: 2026,
-        workoutCount: 7,
-        durationSec: 17460,
-        durationLabel: '4 h 51 min',
-      }}
-      latestMonth={LONG_MONTH_FIXTURE}
-      pastMonths={[
-        {
-          monthKey: '2026-08',
-          year: 2026,
-          month: 8,
-          monthName: 'August',
-          workoutCount: 10,
-          durationSec: 25800,
-          activeDays: 9,
-        },
-      ]}
+      year={LONG_MONTH_FIXTURE.year}
+      recapMonths={getRecapCarouselMonths('2026-10', [], LONG_MONTH_FIXTURE)}
       onSelectMonth={(mKey) => {
         if (onSelectMonth) {
           onSelectMonth(mKey);

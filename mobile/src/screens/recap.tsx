@@ -13,7 +13,7 @@ import {
   totals,
 } from '../modules/history/history-summary';
 import { getRhythm } from '../modules/rhythm/rhythm';
-import { useAppNavigation, useAppRoute } from '../navigation';
+import { goHome, useAppNavigation, useAppRoute } from '../navigation';
 import { dayLabel, shortDate } from '../shared/dates';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
 import { colors, effortColors, radius, space, type } from '../ui/theme';
@@ -59,7 +59,7 @@ export default function RecapScreen() {
         <TopBar title="Workout recap" />
         <View style={styles.stack}>
           <Text style={type.body}>We couldn’t find this session. It may have been removed.</Text>
-          <Button title="See all workouts" variant="secondary" onPress={() => nav.navigate('History')} />
+          <Button title="See all workouts" variant="secondary" onPress={() => nav.popTo('History')} />
         </View>
       </Screen>
     );
@@ -102,7 +102,7 @@ export default function RecapScreen() {
   }
 
   return (
-    <Screen>
+    <Screen footer={<Button title="Done" trailing="✓" onPress={() => goHome(nav)} />}>
       <TopBar title="Workout recap" />
       <View style={styles.stack}>
         <Text style={type.eyebrow}>{dayLabel(entry.date)}</Text>
@@ -129,7 +129,7 @@ export default function RecapScreen() {
 
       <View style={styles.tiles}>
         <StatTile
-          label="Total volume"
+          label="Total weight lifted"
           value={formatKg(session.volumeKg)}
           note={session.volumeKg > 0
             ? 'Weight × reps, added up across every set'
@@ -172,7 +172,7 @@ export default function RecapScreen() {
         style={{ marginTop: space.sm }}
         onPress={() => nav.navigate('CheckIn', { history: entry.id })}
       />
-      <Button title="All workouts" variant="text" onPress={() => nav.navigate('History')} />
+      <Button title="All workouts" variant="text" onPress={() => nav.popTo('History')} />
     </Screen>
   );
 }

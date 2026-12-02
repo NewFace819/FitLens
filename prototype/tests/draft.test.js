@@ -60,7 +60,7 @@ test('bad input: junk profile falls back to defaults; bad week or workouts gives
  assert.equal(Dr.generateDraft({},WEEK,null),null);
  assert.equal(Dr.generateDraft({},WEEK,[]),null);
  const p=Dr.cleanProfile({goal:'x',daysPerWeek:9,minutes:-1,equipment:['ghost','mat','mat'],avoidRegions:['elbow','knees']});
- assert.deepEqual(p,{goal:'habit',daysPerWeek:3,minutes:30,equipment:['mat'],avoidRegions:['knees']});
+ assert.deepEqual(p,{goal:'habit',experience:'beginner',daysPerWeek:3,minutes:30,equipment:['mat'],avoidRegions:['knees']});
 });
 test('legacy onboarding form converts to a profile (gym means all equipment; body=no means no avoid)',()=>{
  const gym=Dr.profileFromLegacyForm({goal:'strength',experience:'regular',frequency:4,duration:45,place:'gym',equipment:[],body:'yes',regions:['back','x']});
@@ -130,4 +130,48 @@ test('SAFETY holds for every loadAdjust (avoided regions and missing equipment n
    for(const r of W.regionsOf(w))assert.ok(!avoid.includes(r));
    for(const e of W.equipmentOf(w))assert.ok(equipment.includes(e));}
  }
+});
+
+test('experience changes the pick: beginners start shorter, intermediate/advanced take the longest that fits',()=>{
+ const base={goal:'strength',daysPerWeek:3,minutes:60,equipment:['dumbbells','bands','mat','bench'],avoidRegions:[]};
+ const mins=d=>d.sessions.map(s=>W.estimateMinutes(byId[s.workoutId]));
+ const avg=a=>a.reduce((n,x)=>n+x,0)/a.length;
+ const beginner=Dr.generateDraft({...base,experience:'beginner'},WEEK,all());
+ const advanced=Dr.generateDraft({...base,experience:'advanced'},WEEK,all());
+ assert.ok(avg(mins(advanced))>avg(mins(beginner)),`advanced ${mins(advanced)} vs beginner ${mins(beginner)}`);
+ for(const m of mins(advanced))assert.ok(m<=60);
+ // A hard week keeps everyone on shorter workouts.
+ const hardAdvanced=Dr.generateDraft({...base,experience:'advanced'},WEEK,all(),-0.2);
+ assert.ok(avg(mins(hardAdvanced))<=avg(mins(advanced)));
+});
+test('old onboarding experience values still map to a level',()=>{
+ assert.equal(Dr.cleanProfile({experience:'regular'}).experience,'intermediate');
+ assert.equal(Dr.cleanProfile({experience:'new'}).experience,'beginner');
+ assert.equal(Dr.cleanProfile({}).experience,'beginner');
+});
+
+test('fromDate: no session is planned on a day that is already over',()=>{
+ const base={goal:'habit',daysPerWeek:3,minutes:30,equipment:[],avoidRegions:[]};
+ // Monday: the usual Mon/Wed/Fri pattern still fits.
+ assert.deepEqual(Dr.generateDraft(base,WEEK,all(),0,{fromDate:'2026-11-09'}).sessions.map(s=>s.date),['2026-11-09','2026-11-11','2026-11-13']);
+ // Thursday: spread over Thu..Sun, starting today.
+ const thu=Dr.generateDraft(base,WEEK,all(),0,{fromDate:'2026-11-12'});
+ assert.deepEqual(thu.sessions.map(s=>s.date),['2026-11-12','2026-11-14','2026-11-15']);
+ assert.equal(thu.missedDays,0);
+ // Saturday: only two days left, so two sessions and one missed.
+ const sat=Dr.generateDraft(base,WEEK,all(),0,{fromDate:'2026-11-14'});
+ assert.deepEqual(sat.sessions.map(s=>s.date),['2026-11-14','2026-11-15']);
+ assert.equal(sat.missedDays,1);
+ // A week that is over gets nothing.
+ const past=Dr.generateDraft(base,WEEK,all(),0,{fromDate:'2026-11-20'});
+ assert.equal(past.sessions.length,0);assert.equal(past.missedDays,3);
+ // Without fromDate nothing changes.
+ assert.equal(Dr.generateDraft(base,WEEK,all()).missedDays,0);
+});
+
+test('time: every session gets the usual training time; invalid or missing means no set time',()=>{
+ const base={goal:'habit',daysPerWeek:3,minutes:30,equipment:[],avoidRegions:[]};
+ assert.deepEqual(Dr.generateDraft(base,WEEK,all(),0,{time:'07:00'}).sessions.map(s=>s.time),['07:00','07:00','07:00']);
+ assert.ok(Dr.generateDraft(base,WEEK,all(),0,{time:'25:00'}).sessions.every(s=>s.time===null));
+ assert.ok(Dr.generateDraft(base,WEEK,all()).sessions.every(s=>s.time===null));
 });

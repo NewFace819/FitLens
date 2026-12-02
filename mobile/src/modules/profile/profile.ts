@@ -18,6 +18,8 @@ export type Profile = {
   equipment: Equipment[];
   avoidRegions: Region[];
   trainingPlanConfigured?: true;
+  /** Usual training time (HH:MM) given to every session Build my week adds; null = no set time. Unset = never asked. */
+  trainingTime?: string | null;
 };
 
 export const DEFAULT_PROFILE: Profile = {
@@ -39,7 +41,10 @@ export type ProfilePreferencesPatch = {
   equipment?: Equipment[];
   avoidRegions?: Region[];
   trainingPlanConfigured?: true;
+  trainingTime?: string | null;
 };
+
+const isTime = (t: unknown): t is string => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 
 export const GOAL_OPTIONS: readonly { value: Goal; title: string; subtitle: string }[] = [
   { value: 'habit', title: 'Build a habit', subtitle: 'Consistency and regular movement' },
@@ -87,6 +92,7 @@ function parse(data: unknown): Profile {
     equipment: Array.isArray(p.equipment) ? p.equipment.filter((e) => isOneOf(EQUIPMENT, e)) : [],
     avoidRegions: Array.isArray(p.avoidRegions) ? p.avoidRegions.filter((r) => isOneOf(REGIONS, r)) : [],
     ...(p.trainingPlanConfigured === true ? {} : { trainingPlanConfigured: undefined }),
+    trainingTime: p.trainingTime === null || isTime(p.trainingTime) ? p.trainingTime : undefined,
   };
 }
 
@@ -154,6 +160,9 @@ export function isValidProfilePreferences(patch: ProfilePreferencesPatch): boole
       return false;
     }
   }
+  if (patch.trainingTime !== undefined && patch.trainingTime !== null && !isTime(patch.trainingTime)) {
+    return false;
+  }
   return true;
 }
 
@@ -177,6 +186,7 @@ export async function saveProfilePreferences(patch: ProfilePreferencesPatch): Pr
     ...(patch.equipment !== undefined ? { equipment: [...patch.equipment] } : {}),
     ...(patch.avoidRegions !== undefined ? { avoidRegions: [...patch.avoidRegions] } : {}),
     ...(patch.trainingPlanConfigured === true ? { trainingPlanConfigured: true } : {}),
+    ...(patch.trainingTime !== undefined ? { trainingTime: patch.trainingTime } : {}),
   };
   return writeConfirmed(KEYS.profile, updated);
 }

@@ -54,11 +54,13 @@ test('invalid numeric edits reject rather than silently clamp', () => {
   assert.equal(edit(state, 2.75, 8).exercises[0].sets[0].kg, 2.75);
 });
 
-test('cannot complete a blank or partially entered set; zero kg is explicit bodyweight', () => {
-  for (const state of [start(), edit(start(), null, 10), edit(start(), 0, null)]) {
+test('cannot complete a blank set or one without reps; an empty kg counts as bodyweight', () => {
+  for (const state of [start(), edit(start(), 0, null)]) {
     assert.equal(transitionTraining(state, { type: 'completeSet', setIndex: 0 }).ok, false);
   }
   assert.equal(complete(edit(start())).exercises[0].sets[0].done, true);
+  // Reps without kg: completes as 0 kg (bodyweight) instead of being refused.
+  assert.deepEqual(complete(edit(start(), null, 10)).exercises[0].sets[0], { kg: 0, reps: 10, done: true });
 });
 
 test('completing a set starts rest only when another set remains', () => {
@@ -173,9 +175,11 @@ test('adding a set preserves existing results, other exercises and the current p
     const index = state.exerciseIndex;
     assert.equal(next.phase, state.phase);
     assert.equal(next.exerciseIndex, index);
-    assert.deepEqual(next.exercises[index].sets, [
-      ...state.exercises[index].sets, { kg: null, reps: null, done: false },
-    ]);
+    const latest = [...state.exercises[index].sets].reverse().find(row => row.kg != null || row.reps != null);
+    const copied = latest
+      ? { kg: latest.kg, reps: latest.reps, done: false }
+      : { kg: null, reps: null, done: false };
+    assert.deepEqual(next.exercises[index].sets, [...state.exercises[index].sets, copied]);
     assert.deepEqual(next.exercises[1 - index], state.exercises[1 - index]);
     assert.deepEqual(completedSets(next), completedSets(state));
     assert.deepEqual(state, before);
@@ -194,12 +198,12 @@ test('adding a set is locked during pause and after finish or pain stop', () => 
   }
 });
 
-test('an added set needs explicit values and joins history only after completion', () => {
+test('an added set copies the set above it and joins history only after completion', () => {
   let state = createTraining([{ exerciseId: 'push-up', setCount: 1, restSec: 60 }]);
   state = complete(edit(state));
   state = step(state, { type: 'addSet' });
-  assert.equal(transitionTraining(state, { type: 'completeSet', setIndex: 1 }).ok, false);
-  assert.equal(completedSets(state).length, 1);
+  assert.deepEqual(state.exercises[0].sets[1], { kg: 0, reps: 10, done: false });
+  assert.equal(completedSets(state).length, 1); // copied values are not saved until completed
   state = step(state, { type: 'addSet' });
   state = complete(edit(state, 0, 7, 1), 1);
   assert.equal(state.phase, 'rest');
@@ -208,4 +212,31 @@ test('an added set needs explicit values and joins history only after completion
     { exerciseId: 'push-up', kg: 0, reps: 10 },
     { exerciseId: 'push-up', kg: 0, reps: 7 },
   ]);
+});
+
+test('a set with reps but no kg completes as bodyweight (0 kg)', () => {
+  let state = createTraining([{ exerciseId: 'push-up', setCount: 2, restSec: 0 }]);
+  state = step(state, { type: 'editSet', setIndex: 0, kg: null, reps: 12 });
+  state = complete(state);
+  assert.deepEqual(state.exercises[0].sets[0], { kg: 0, reps: 12, done: true });
+  assert.deepEqual(completedSets(state), [{ exerciseId: 'push-up', kg: 0, reps: 12 }]);
+});
+
+test('reps are still required: no reps, or kg without reps, cannot complete', () => {
+  let state = createTraining([{ exerciseId: 'push-up', setCount: 1, restSec: 0 }]);
+  assert.equal(transitionTraining(state, { type: 'completeSet', setIndex: 0 }).ok, false);
+  state = step(state, { type: 'editSet', setIndex: 0, kg: 20, reps: null });
+  const result = transitionTraining(state, { type: 'completeSet', setIndex: 0 });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'invalidValues');
+});
+
+test('an added set after an empty set stays empty, and timed sets copy the duration', () => {
+  let state = createTraining([{ exerciseId: 'push-up', setCount: 1, restSec: 0 }]);
+  state = step(state, { type: 'addSet' });
+  assert.deepEqual(state.exercises[0].sets[1], { kg: null, reps: null, done: false });
+  let walk = createTraining([{ exerciseId: 'walk', setCount: 1, restSec: 0, targetReps: '5 min' }]);
+  walk = step(walk, { type: 'editSet', setIndex: 0, durationSec: 300 });
+  walk = step(walk, { type: 'addSet' });
+  assert.deepEqual(walk.exercises[0].sets[1], { durationSec: 300, done: false });
 });

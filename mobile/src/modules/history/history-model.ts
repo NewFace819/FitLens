@@ -131,11 +131,15 @@ export function selectHistory(
     .map(copyEntry);
 }
 
+/** Camera practice saves (Camera screen, `camera:<exercise>`) record kg 0, or a duration when no
+ * rep was counted, because the camera cannot see the load. They are not a "last time" to reuse. */
+const isCameraPractice = (entry: HistoryEntry) => entry.workoutId.startsWith('camera:');
+
 export function selectLastSets(
   entries: readonly HistoryEntry[],
   exerciseId: string,
 ): SetRecord[] {
   if (!exerciseId) return [];
-  const latest = selectHistory(entries, { exerciseId })[0];
+  const latest = selectHistory(entries, { exerciseId }).find(entry => !isCameraPractice(entry));
   return latest ? latest.sets.filter(set => set.exerciseId === exerciseId) : [];
 }

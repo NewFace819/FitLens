@@ -8,9 +8,10 @@ import { appendReviewDurable, saveHistory } from '../src/modules/history/history
 import { buildReview } from '../src/modules/checkin/review-model';
 
 const mockNavigate = jest.fn();
+const mockPopTo = jest.fn();
 let mockRecapId: string | undefined;
 jest.mock('../src/navigation', () => ({
-  useAppNavigation: () => ({ navigate: mockNavigate, replace: jest.fn() }),
+  useAppNavigation: () => ({ navigate: mockNavigate, popTo: mockPopTo, replace: jest.fn() }),
   useAppRoute: () => ({ params: mockRecapId ? { history: mockRecapId } : undefined }),
   goBackOrHome: jest.fn(),
 }));
@@ -33,6 +34,7 @@ beforeEach(async () => {
   jest.useFakeTimers();
   jest.setSystemTime(new Date('2026-11-28T03:00:00Z')); // Saturday
   mockNavigate.mockClear();
+  mockPopTo.mockClear();
   mockRecapId = undefined;
   const disk = new Map<string, string>();
   const persistence: Persistence = {
@@ -94,7 +96,8 @@ test('a new user sees a clear empty state with a way to start', async () => {
   expect(shows('No workouts yet')).toBe(true);
   expect(shows('Your month in motion')).toBe(false);
   await press('Start a workout');
-  expect(mockNavigate).toHaveBeenCalledWith('Workout');
+  // Back to an existing Workout screen rather than a second copy of it.
+  expect(mockPopTo).toHaveBeenCalledWith('Workout');
 });
 
 test('history groups by week with month numbers, duration, volume, effort and pain stops', async () => {
@@ -153,7 +156,7 @@ test('a pain-stopped recap says so, and a missing recap offers the history list'
   await render(<RecapScreen />);
   expect(shows('We couldn’t find this session.')).toBe(true);
   await press('See all workouts');
-  expect(mockNavigate).toHaveBeenCalledWith('History');
+  expect(mockPopTo).toHaveBeenCalledWith('History');
 });
 
 test('recap lets the user share a past workout card to Facebook', async () => {

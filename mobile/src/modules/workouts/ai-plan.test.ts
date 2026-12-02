@@ -5,7 +5,7 @@ import { aiUsesLeft, getInstallId, recordAiUse, safeCandidates, suggestWeek } fr
 import type { Draft } from './types';
 
 const WEEK = '2026-11-09';
-const TODAY = '2026-11-11'; // Wednesday of WEEK
+const TODAY = '2026-11-09'; // Monday of WEEK: every day is still open
 
 function ruleDraft(avoidRegions: Draft['profile']['avoidRegions'] = [], equipment: Draft['profile']['equipment'] = []) {
   const draft = getStore().generateDraft({ goal: 'habit', daysPerWeek: 3, minutes: 45, equipment, avoidRegions }, WEEK, 0);
@@ -156,4 +156,41 @@ describe('weekly allowance (3 AI weeks per calendar week)', () => {
     expect(id).toMatch(/^[a-z0-9]{20}$/);
     expect(calls.map(c => c.headers['X-FitLens-Install'])).toEqual([id, id]);
   });
+});
+
+test('midweek the server is told which days are over, past days are rejected, and the training time is kept', async () => {
+  const wed = '2026-11-11';
+  const draft = getStore().generateDraft({ goal: 'habit', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] }, WEEK, 0, { fromDate: wed, time: '07:00' })!;
+  const ids = safeCandidates(getStore(), draft).map(c => c.id);
+  const ok = fakeFetch(200, {
+    summary: 'Three sessions from today.',
+    sessions: [
+      { workout_id: ids[0], date: '2026-11-11', reason: 'Today.' },
+      { workout_id: ids[0], date: '2026-11-13', reason: 'Friday.' },
+      { workout_id: ids[0], date: '2026-11-15', reason: 'Sunday.' },
+    ],
+  });
+  const result = await suggestWeek({ today: wed, baseUrl: 'https://api.test', store: getStore(), draft, fetchImpl: ok.impl });
+  expect(ok.calls[0].body.first_day_offset).toBe(2);
+  expect(ok.calls[0].body.adjust.days_per_week).toBe(3);
+  expect(result!.draft.sessions.map(s => s.time)).toEqual(['07:00', '07:00', '07:00']);
+
+  const past = fakeFetch(200, {
+    summary: 'x',
+    sessions: [
+      { workout_id: ids[0], date: '2026-11-09', reason: 'Monday is over.' },
+      { workout_id: ids[0], date: '2026-11-13', reason: 'x' },
+      { workout_id: ids[0], date: '2026-11-15', reason: 'x' },
+    ],
+  });
+  expect(await suggestWeek({ today: wed, baseUrl: 'https://api.test', store: getStore(), draft, fetchImpl: past.impl })).toBeNull();
+});
+
+test('late in the week only the sessions that fit are asked for', async () => {
+  const sat = '2026-11-14';
+  const draft = getStore().generateDraft({ goal: 'habit', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] }, WEEK, 0, { fromDate: sat })!;
+  const { impl, calls } = fakeFetch(503, { detail: 'busy' });
+  await suggestWeek({ today: sat, baseUrl: 'https://api.test', store: getStore(), draft, fetchImpl: impl });
+  expect(calls[0].body.first_day_offset).toBe(5);
+  expect(calls[0].body.adjust.days_per_week).toBe(2);
 });

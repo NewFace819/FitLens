@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   Modal,
   ScrollView,
   Text,
@@ -42,6 +43,8 @@ import ExerciseGuideButton from '../ui/exercise-guide';
 import { ConfirmDialog } from '../ui/parts';
 import { useStore } from '../ui/use-store';
 import { getActiveTraining } from '../modules/training/training-service';
+import { nativeHealthConnectAdapter, type HealthConnectAdapter } from '../modules/health/health-connect';
+import { readTodaySteps, type TodaySteps } from '../modules/health/today-steps';
 import type { ActiveTraining } from '../modules/training/session-model';
 import { exerciseCaution } from './WorkoutsScreen';
 
@@ -55,9 +58,30 @@ function inProgressCard(active: ActiveTraining) {
     : `${done} of ${sets.length} sets done · ${minutes} min${active.training.phase === 'paused' ? ' · Paused' : ''}`;
   return { title: active.title, detail };
 }
-export default function HomeScreen() {
+export default function HomeScreen({
+  healthAdapter = nativeHealthConnectAdapter,
+}: { healthAdapter?: HealthConnectAdapter } = {}) {
   useStore();
   const nav = useAppNavigation();
+  // Real steps for today from Health Connect, re-read when the app comes back to the front
+  // (for example after connecting Health Connect in its own settings).
+  const [steps, setSteps] = useState<TodaySteps>({ status: 'loading' });
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      readTodaySteps(healthAdapter).then(next => {
+        if (alive) setSteps(next);
+      });
+    };
+    refresh();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, [healthAdapter]);
   const activitySaveLock = useRef(false);
   const [activitySaving, setActivitySaving] = useState(false);
   const [date, setDate] = useState(toDateKey(new Date())),
@@ -116,7 +140,7 @@ export default function HomeScreen() {
     else if (action.type === 'resume') nav.navigate('Workout');
     else if (action.type === 'start') nav.navigate('Workout', { session: action.sessionId });
     else if (action.type === 'recap') nav.navigate('Recap', { history: action.historyId });
-    else nav.navigate('Plan');
+    else nav.navigate('Plan', action.build ? { build: true } : undefined);
   }
   const records: Activity[] = [
     ...activities,
@@ -182,6 +206,8 @@ export default function HomeScreen() {
           onDateChange={setDate}
           inProgress={inProgress}
           onPracticeCamera={() => setOverlay('camera')}
+          steps={steps}
+          onConnectSteps={() => nav.navigate('Profile')}
           strength={{
             level: strength.level,
             name: strength.name,
@@ -250,7 +276,7 @@ export default function HomeScreen() {
                   enabled
                 />
               ) : overlay === 'steps' ? (
-                <StepsScreen />
+                <StepsScreen today={steps} />
               ) : overlay === 'camera' ? (
                 <>
                   <Text style={s.title}>Practice with camera</Text>

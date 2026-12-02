@@ -29,6 +29,12 @@ import { useAppFocusEffect, useAppNavigation, useScopedBackHandler } from '../na
 import { Mascot } from '../ui/components';
 import SafetyNotice from '../ui/safety-notice';
 
+/** Where onboarding ends: Home, with Plan open on the Build my week questions. */
+export const AFTER_ONBOARDING = {
+  index: 1,
+  routes: [{ name: 'Home' as const }, { name: 'Plan' as const, params: { build: true } }],
+};
+
 export interface NotificationsIntroScreenProps {
   adapter?: NotificationPermissionAdapter;
   onGlassPipelineReady?: (info: GlassPipelineInfo) => void;
@@ -302,7 +308,7 @@ export default function NotificationsIntroScreen({
     }
   }, [isSubmitting, nav]);
 
-  // Completes onboarding milestone and navigates to Home (Continue or Maybe later)
+  // Completes onboarding milestone and opens the plan questions over Home (Continue or Maybe later)
   const handleComplete = async () => {
     if (isSubmitting || submittingRef.current) return;
 
@@ -315,10 +321,9 @@ export default function NotificationsIntroScreen({
       const ok = await saveOnboardingStep('completed');
       if (ok) {
         const rootNav = (nav as any).getParent?.() ?? nav;
-        rootNav.reset({
-          index: 0,
-          routes: [{ name: 'Home' }],
-        });
+        // Onboarding never asked about goals or equipment: finish on the plan questions,
+        // with Home underneath so Back (or closing the questions) lands on Home.
+        rootNav.reset(AFTER_ONBOARDING);
       } else {
         setErrorMessage('Could not save progress. Please try again.');
         requestingRef.current = false;

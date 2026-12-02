@@ -4,7 +4,7 @@ const today = '2026-12-02'; // a Wednesday
 const base = { date: today, today, week: { done: 0, goal: 3 } };
 
 test('a brand-new user is asked to plan the week', () => {
-  expect(nextStep(base)).toEqual({ label: 'Plan your week', hint: 'Takes about a minute', action: { type: 'plan' } });
+  expect(nextStep(base)).toEqual({ label: 'Plan your week', hint: 'Takes about a minute', action: { type: 'plan', build: true } });
 });
 
 test('a planned session today is named on the button', () => {

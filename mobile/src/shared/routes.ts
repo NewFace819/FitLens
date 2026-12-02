@@ -30,7 +30,8 @@ export type RootStackParamList = {
   Reminders: undefined;
   CheckIn: { history: string; fromWorkout?: boolean };
   Workouts: undefined;
-  Plan: undefined;
+  // `build: true` opens the Build my week questions straight away (end of onboarding, Home's "Plan your week").
+  Plan: { build?: boolean } | undefined;
   // Hải — one workout (contract §12 param `workout`), e.g. opened from Home.
   WorkoutDetail: { workout: string };
   // Thông
@@ -45,4 +46,5 @@ export type RootStackParamList = {
   // Đỗ Huy — rep counter for one exercise. When done it returns the count with
   // nav.navigate({ name: 'Workout', params: { cameraReps }, merge: true }).
   Camera: { exerciseId: string; targetReps?: number };
+  MascotPreview: undefined;
 };

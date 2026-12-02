@@ -1,8 +1,16 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { days, SAMPLE_STEPS_DAY } from './stepsData';
+import type { TodaySteps } from '../health/today-steps';
 
-export function StepsScreen() {
+/**
+ * today: real steps from Health Connect. When it has a count, it leads the screen and the rest
+ * (history, usual level, movement flow) is shown below as a labelled preview: FitLens can only read today so far.
+ */
+export function StepsScreen({ today }: { today?: TodaySteps } = {}) {
+  const real = today && (today.status === 'steps' || today.status === 'no-data')
+    ? (today.status === 'steps' ? today.steps : 0)
+    : null;
   const [selected, setSelected] = useState<keyof typeof days>(SAMPLE_STEPS_DAY);
   const [info, setInfo] = useState(false);
   const day = days[selected];
@@ -21,6 +29,19 @@ export function StepsScreen() {
           <Text style={s.body}>ⓘ</Text>
         </Pressable>
       </View>
+      {real !== null && (
+        <View style={s.hero} testID="steps-real">
+          <Text style={s.caption}>TODAY’S STEPS · HEALTH CONNECT</Text>
+          <View style={s.sun}>
+            <Text style={s.count}>{real.toLocaleString('en')}</Text>
+            <Text style={s.body}>steps so far today</Text>
+          </View>
+          <Text style={s.body}>
+            Past days, your usual level and the movement flow come later. Below is a preview with sample data.
+          </Text>
+        </View>
+      )}
+      {real !== null && <Text style={s.heading}>Preview · sample data</Text>}
       <View style={s.hero}>
         <Text style={s.sampleLabel}>Sample data</Text>
         <View style={s.row}>

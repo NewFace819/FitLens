@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { AppStore, Draft, ExerciseInfo, GOALS, Goal, REGIONS, Region, Session } from '../modules/workouts/types';
@@ -6,7 +6,11 @@ import type { AiSuggestion } from '../modules/workouts/ai-plan';
 import { DEFAULT_PROFILE, DURATION_OPTIONS, EQUIPMENT_OPTIONS, EXPERIENCE_OPTIONS, SESSIONS_PER_WEEK_OPTIONS, type ProfilePreferencesPatch } from '../modules/profile/profile';
 import { EQUIPMENT, EXPERIENCES, isOneOf, type Equipment, type Experience } from '../shared/constants';
 import { SAFETY_NOTICE } from '../shared/safety';
-import { Button, Chip, ConfirmDialog, Heading, Sheet } from '../ui/parts';
+import { Button, Chip, ConfirmDialog, Sheet } from '../ui/parts';
+import { BodyMap } from '../ui/body-map';
+import { bodyAreas, plainLabels, weekMuscles, workoutMuscles } from '../modules/workouts/plan-muscles';
+import type { BodyGender } from '../modules/insights/anatomy-paths';
+import { read } from '../shared/storage';
 import ExerciseGuideButton from '../ui/exercise-guide';
 import { colors } from '../ui/theme';
 import { exerciseCaution, type ExerciseCautionRegions } from './WorkoutsScreen';
@@ -25,9 +29,9 @@ const LABEL: Record<string, string> = {
   ankles: 'Ankles',
   hips: 'Hips',
   dumbbells: 'Dumbbells',
-  bands: 'Bands',
-  mat: 'Mat',
-  bench: 'Bench',
+  bands: 'Resistance Bands',
+  mat: 'Exercise Mat',
+  bench: 'Workout Bench',
 };
 // Plain string formatting: no dependence on the device's Intl support or language.
 const fmt = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
@@ -40,6 +44,8 @@ const PRESETS = [
 ] as const;
 const pad = (n: number) => String(n).padStart(2, '0');
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
+// Same body figure the user picked in Insights > Training Focus (key owned by insights/TrainingFocusView.tsx).
+const bodyGender = (): BodyGender => (read<string>('fitlens.insights.bodyModel', 'male') === 'female' ? 'female' : 'male');
 
 type PlanProps = {
   store: AppStore;
@@ -59,6 +65,12 @@ type PlanProps = {
   suggest?: (draft: Draft, experience: Experience) => Promise<AiSuggestion | null>;
   /** Weekly allowance for `suggest`: how many are left now, and the weekly total. */
   aiLimit?: { left: () => number; perWeek: number };
+  /** Open the Build my week questions right away (end of onboarding, Home's "Plan your week"). */
+  openBuilder?: boolean;
+  /** Called once the questions were opened, so the request is not repeated. */
+  onBuilderOpened?: () => void;
+  /** Called after Build my week adds timed sessions, so their reminders can be switched on. */
+  onTimedPlan?: () => void;
 };
 
 /** AI state for the draft preview: off, waiting, arranged by AI, or kept on the on-device rules. */
@@ -75,7 +87,12 @@ type SavedProfile = {
   equipment?: readonly string[];
   avoidRegions?: readonly string[];
   trainingPlanConfigured?: true;
+  trainingTime?: string | null;
 };
+
+/** Build my week's time when the user never picked one: a time is needed for reminders to fire. */
+const DEFAULT_TRAINING_TIME = '19:00';
+const isTime = (t: unknown): t is string => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 
 /** The parts of Tu's NextWeekAdjustment Plan reads. */
 export type WeekAdjustment = {
@@ -105,12 +122,22 @@ export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): 
   return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
 }
 
-export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit }: PlanProps) {
+export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit, openBuilder, onBuilderOpened, onTimedPlan }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState('');
+  // Status messages are short-lived, like a toast.
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(''), 4000);
+    return () => clearTimeout(t);
+  }, [message]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [gender] = useState<BodyGender>(bodyGender);
+  // Planned sessions already in next week; set while asking whether to replace them.
+  const [replaceCount, setReplaceCount] = useState<number | null>(null);
   const [addDate, setAddDate] = useState<string | null>(null);
   const [selected, setSelected] = useState<Session | null>(null);
   const [editDate, setEditDate] = useState('');
@@ -135,6 +162,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const [painAvoid, setPainAvoid] = useState<Region[]>([]);
   const [adjustMessage, setAdjustMessage] = useState<string | undefined>();
   const [minutes, setMinutes] = useState(30);
+  // Usual training time for every session the builder adds (null = no set time, so no reminders).
+  const [trainTime, setTrainTime] = useState<string | null>(DEFAULT_TRAINING_TIME);
   const [savedMinutes, setSavedMinutes] = useState<number>(DEFAULT_PROFILE.minutes);
   const [applyError, setApplyError] = useState('');
   const [isApplying, setIsApplying] = useState(false);
@@ -202,18 +231,19 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setEditError('');
   };
   // Android clock dialog in 24-hour mode, so the result never depends on the phone's 12/24-hour setting.
-  const pickOtherTime = () => {
+  const pickTime = (current: string | null, onPick: (time: string) => void) => {
     const base = new Date();
-    if (editTime) base.setHours(Number(editTime.slice(0, 2)), Number(editTime.slice(3)), 0, 0);
+    if (current) base.setHours(Number(current.slice(0, 2)), Number(current.slice(3)), 0, 0);
     DateTimePickerAndroid.open({
       value: base,
       mode: 'time',
       is24Hour: true,
       onChange: (event, date) => {
-        if (event.type === 'set' && date) setEditTime(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
+        if (event.type === 'set' && date) onPick(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
       },
     });
   };
+  const pickOtherTime = () => pickTime(editTime, setEditTime);
   const closeAdd = () => {
     setAddDate(null);
     setAddTab('saved');
@@ -273,15 +303,27 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     bump();
   };
 
-  const copy = () => {
-    const r = store.copyWeek(week, store.addDays(week, 7) as string);
+  const nextWeek = store.addDays(week, 7) as string;
+  /** Copy this week onto next week. Next week ends up matching this one: its planned sessions are replaced. */
+  const runCopy = () => {
+    setReplaceCount(null);
+    const r = store.copyWeek(week, nextWeek, { replace: true });
+    if (!r.ok) {
+      setMessage('Couldn’t copy this week.');
+      return;
+    }
+    bump();
+    const n = r.created.length;
     setMessage(
-      !r.ok
-        ? 'Couldn’t copy this week.'
-        : r.created.length
-          ? `Copied ${r.created.length} ${r.created.length === 1 ? 'session' : 'sessions'} to next week.`
-          : 'Nothing new to copy.',
+      n
+        ? `Copied ${n} ${n === 1 ? 'session' : 'sessions'} to next week${r.removed ? `, replacing ${r.removed} planned` : ''}.`
+        : 'Nothing to copy.',
     );
+  };
+  const copy = () => {
+    const planned = store.getWeekSchedule(nextWeek).filter(s => s.status === 'planned').length;
+    if (planned > 0) setReplaceCount(planned);
+    else runCopy();
   };
 
   const startFromProfile = () => {
@@ -312,12 +354,15 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setAvoid(locked);
     setMinutes(duration);
     setSavedMinutes(duration);
+    const savedTime = p.trainingTime === null ? null : isTime(p.trainingTime) ? p.trainingTime : DEFAULT_TRAINING_TIME;
+    setTrainTime(savedTime);
     setApplyError('');
     showDraft(p.trainingPlanConfigured === true
       ? store.generateDraft(
-        { goal: savedGoal, daysPerWeek: savedDays, minutes: duration, equipment: savedEquipment, avoidRegions: locked },
+        { goal: savedGoal, experience: savedExperience, daysPerWeek: savedDays, minutes: duration, equipment: savedEquipment, avoidRegions: locked },
         week,
         adjustment?.loadAdjust ?? 0,
+        { fromDate: todayStr, time: savedTime },
       )
       : undefined, savedExperience);
   };
@@ -326,17 +371,26 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
       setAvoid(toggle(avoid, r));
     }
   };
-  const preview = () => {
-    const adjustment = getAdjustment?.(week);
+  /** Days already over are never planned (fromDate), so a plan built midweek starts today, not last Monday. */
+  const preview = (target: string = week) => {
+    const adjustment = getAdjustment?.(target);
     setAdjustMessage(adjustment?.message);
     showDraft(
       store.generateDraft(
-        { goal, daysPerWeek: days, minutes, equipment, avoidRegions: [...new Set([...lockedAvoid, ...avoid])] },
-        week,
+        { goal, experience, daysPerWeek: days, minutes, equipment, avoidRegions: [...new Set([...lockedAvoid, ...avoid])] },
+        target,
         adjustment?.loadAdjust ?? 0,
+        { fromDate: todayStr, time: trainTime },
       ),
       experience,
     );
+  };
+  /** Late in the week only a few days are left: build next week instead, with the same answers. */
+  const planNextWeekInstead = () => {
+    const target = store.addDays(week, 7) as string;
+    setApplyError('');
+    setWeek(target);
+    preview(target);
   };
   const apply = async () => {
     if (!draft || applying.current) {
@@ -347,12 +401,16 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setIsApplying(true);
     setApplyError('');
     try {
+      // The suggested week replaces what is still planned in that week (done sessions stay), like Copy week.
+      const replaced = store.getWeekSchedule(draft.weekStart).filter(s => s.status === 'planned');
+      replaced.forEach(s => store.removeSession(s.id));
       const result = store.applyDraft(draft);
       if (!result.ok) {
         setApplyError('Couldn’t apply this plan. Please try again.');
         return;
       }
       bump();
+      if (draft.sessions.some(s => s.time)) onTimedPlan?.();
       if (savePreferences && !(await savePreferences({
         goal,
         experience,
@@ -361,13 +419,14 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         equipment,
         avoidRegions: avoid.filter(region => !painAvoid.includes(region)),
         trainingPlanConfigured: true,
+        trainingTime: trainTime,
       }))) {
         setApplyError('Your plan was applied, but your preferences couldn’t be saved. Please try again.');
         return;
       }
       setBuild(false);
       setMessage(result.added
-        ? `Added ${result.added} ${result.added === 1 ? 'session' : 'sessions'} to your week.`
+        ? `Added ${result.added} ${result.added === 1 ? 'session' : 'sessions'} to your week${replaced.length ? `, replacing ${replaced.length} planned` : ''}.`
         : 'Those sessions are already in your plan.');
     } finally {
       applying.current = false;
@@ -378,114 +437,234 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const workouts = store.listWorkouts();
   const ordered = [...workouts.filter(w => w.source === 'custom'), ...workouts.filter(w => w.source === 'template')];
 
+  const counted = sessions.filter(s => s.status !== 'skipped');
+  const doneCount = counted.filter(s => s.status === 'done').length;
+  const minutesOf = (workoutId: string) => {
+    const w = store.getWorkout(workoutId);
+    return w ? store.estimateMinutes(w) : 0;
+  };
+  const plannedMinutes = counted.reduce((n, s) => n + minutesOf(s.workoutId), 0);
+  const weekFocus = weekMuscles(store, sessions);
+  const lastWeek = store.addDays(week, -7) as string;
+  const lastWeekHasPlan = store.getWeekSchedule(lastWeek).length > 0;
+  const plannedInWeek = sessions.filter(s => s.status === 'planned').length;
+  const selectedMuscles = selected ? workoutMuscles(store, selected.workoutId) : null;
+  const openBuilderNow = () => {
+    setMenuOpen(false);
+    startFromProfile();
+    setBuild(true);
+  };
+  useEffect(() => {
+    if (!openBuilder) return;
+    openBuilderNow();
+    onBuilderOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openBuilder]);
+  const copyLastWeek = () => {
+    const r = store.copyWeek(lastWeek, week, { replace: true });
+    bump();
+    setMessage(
+      !r.ok
+        ? 'Couldn’t copy last week.'
+        : r.created.length
+          ? `Copied ${r.created.length} ${r.created.length === 1 ? 'session' : 'sessions'} from last week.`
+          : 'Nothing to copy.',
+    );
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.page}>
-      <Heading eyebrow="FITLENS / PLAN" title="Your week" />
       <View style={styles.weekNav}>
-        <Pressable
-          testID="prev-week"
-          accessibilityRole="button"
-          accessibilityLabel="Previous week"
-          style={styles.arrow}
-          onPress={() => setWeek(store.addDays(week, -7) as string)}>
-          <Text style={styles.arrowText}>‹</Text>
-        </Pressable>
-        <View style={styles.weekMid}>
+        <View style={styles.weekLeft}>
+          <Pressable
+            testID="prev-week"
+            accessibilityRole="button"
+            accessibilityLabel="Previous week"
+            hitSlop={8}
+            onPress={() => setWeek(store.addDays(week, -7) as string)}>
+            <Text style={styles.arrowText}>‹</Text>
+          </Pressable>
           <Text style={styles.weekLabel} testID="week-label">
             {label}
           </Text>
-          <Text style={styles.weekRange}>
-            {fmt(dates[0])} – {fmt(dates[6])}
-          </Text>
+          <Pressable
+            testID="next-week"
+            accessibilityRole="button"
+            accessibilityLabel="Next week"
+            hitSlop={8}
+            onPress={() => setWeek(store.addDays(week, 7) as string)}>
+            <Text style={styles.arrowText}>›</Text>
+          </Pressable>
         </View>
         <Pressable
-          testID="next-week"
+          testID="week-menu"
           accessibilityRole="button"
-          accessibilityLabel="Next week"
-          style={styles.arrow}
-          onPress={() => setWeek(store.addDays(week, 7) as string)}>
-          <Text style={styles.arrowText}>›</Text>
+          accessibilityLabel="Week options"
+          hitSlop={8}
+          onPress={() => setMenuOpen(true)}>
+          <Text style={styles.menuDots}>•••</Text>
         </Pressable>
       </View>
-      <View style={styles.actions}>
-        <View style={styles.flex}>
-          <Button
-            label="Build my week"
-            onPress={() => {
-              startFromProfile();
-              setBuild(true);
-            }}
-            testID="build-week"
-          />
-        </View>
-        <View style={styles.flex}>
-          <Button
-            kind="secondary"
-            label="Copy to next week"
-            onPress={copy}
-            disabled={sessions.length === 0}
-            testID="copy-week"
-          />
-        </View>
-      </View>
-      <Text style={styles.status} accessibilityLiveRegion="polite" testID="plan-status">
-        {message}
+      <Text style={styles.weekRange} testID="week-summary">
+        {`${fmt(dates[0])} – ${fmt(dates[6])} · ${
+          counted.length ? `${doneCount} of ${counted.length} done · ${plannedMinutes} min planned` : 'nothing planned yet'
+        }`}
       </Text>
-      {sessions.length === 0 && (
-        <View style={styles.emptyWeek} testID="plan-empty">
-          <Text style={styles.emptyWeekTitle}>Nothing planned for this week yet</Text>
-          <Text style={styles.emptyWeekText}>
-            Tap Build my week for a suggested week based on your profile, or use + to add a workout on a day.
-          </Text>
+      {counted.length > 0 && (
+        <View style={styles.progress}>
+          {counted.map((s, i) => (
+            <View key={s.id} style={[styles.progressSeg, i < doneCount && styles.progressOn]} />
+          ))}
+        </View>
+      )}
+      {message !== '' && (
+        <Text style={styles.status} accessibilityLiveRegion="polite" testID="plan-status">
+          {message}
+        </Text>
+      )}
+
+      {sessions.length === 0 ? (
+        <View style={styles.hero} testID="plan-empty">
+          <Text style={styles.heroTitle}>Plan this week in a minute</Text>
+          <Text style={styles.heroText}>Answer a few questions and get workouts that fit your goal and time.</Text>
+          <Button label="Build my week" onPress={openBuilderNow} testID="build-week" />
+          {lastWeekHasPlan && (
+            <Pressable testID="copy-last-week" accessibilityRole="button" onPress={copyLastWeek} style={styles.heroLink}>
+              <Text style={styles.link}>Copy last week instead</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : (
+        <View style={styles.focus} testID="week-muscles">
+          <Text style={styles.focusTitle}>This week works</Text>
+          <Text style={styles.focusHint}>Darker = more sets planned for that muscle</Text>
+          <BodyMap levels={weekFocus.levels} height={170} gender={gender} untrained={weekFocus.untouched} />
+          {weekFocus.untouched.length > 0 && (
+            <Text style={styles.untouched} testID="week-untouched">
+              {`Blue areas get no work this week: ${bodyAreas(weekFocus.untouched).join(', ')}.`}
+            </Text>
+          )}
         </View>
       )}
 
       {dates.map((date, i) => {
         const mine = sessions.filter(s => s.date === date);
-        return (
-          <View key={date} style={[styles.day, date === todayStr && styles.dayToday]} testID={`day-${date}`}>
-            <View style={styles.dayHead}>
-              <View style={styles.dayTitleRow}>
-                <Text style={styles.dayTitle}>
-                  {DAYS[i]} <Text style={styles.dayDate}>{fmt(date)}</Text>
+        const isToday = date === todayStr;
+        const addButton = (
+          <Pressable
+            testID={`add-${date}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Add a workout on ${DAYS[i]} ${fmt(date)}`}
+            hitSlop={8}
+            style={styles.add}
+            onPress={() => setAddDate(date)}>
+            <Text style={styles.addText}>+</Text>
+          </Pressable>
+        );
+        if (mine.length === 0) {
+          return (
+            <View key={date} style={styles.restRow} testID={`day-${date}`}>
+              <Text style={[styles.restDay, isToday && styles.restToday]}>
+                {DAYS[i]} {Number(date.slice(8, 10))}
+              </Text>
+              <Text style={styles.restText}>{isToday ? 'Today · Rest' : 'Rest'}</Text>
+              {isToday && (
+                <Text testID="today-badge" style={styles.srOnly}>
+                  Today
                 </Text>
-                {date === todayStr && (
-                  <View style={styles.todayPill} testID="today-badge">
-                    <Text style={styles.todayPillText}>Today</Text>
-                  </View>
-                )}
-              </View>
-              <Pressable
-                testID={`add-${date}`}
-                accessibilityRole="button"
-                accessibilityLabel={`Add a workout on ${DAYS[i]} ${fmt(date)}`}
-                style={styles.add}
-                onPress={() => setAddDate(date)}>
-                <Text style={styles.addText}>+</Text>
-              </Pressable>
+              )}
+              {addButton}
             </View>
-            {mine.length === 0 && <Text style={styles.empty}>Rest day. Add something if you feel like it.</Text>}
-            {mine.map(s => (
-              <Pressable
-                key={s.id}
-                testID={`session-${s.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={`Edit ${titleOf(s.workoutId)} on ${DAYS[i]}`}
-                style={[styles.session, s.status === 'done' && styles.done]}
-                onPress={() => openSession(s)}>
-                <View>
-                  <Text style={styles.sessionTitle}>{titleOf(s.workoutId)}</Text>
-                  <Text style={styles.sessionMeta}>
-                    {s.time ? `${s.time} · ` : 'No time set · '}
-                    {s.status === 'done' ? 'Done' : 'Planned'}
-                  </Text>
-                </View>
-                <Text style={styles.sessionMeta}>›</Text>
-              </Pressable>
-            ))}
+          );
+        }
+        return (
+          <View key={date} style={styles.dayGroup} testID={`day-${date}`}>
+            {mine.map((s, k) => {
+              const m = workoutMuscles(store, s.workoutId);
+              const mainNames = plainLabels(m.main);
+              const extra = Math.max(0, mainNames.length - 2) + plainLabels(m.support).filter(n => !mainNames.includes(n)).length;
+              const canStart = isToday && s.status === 'planned' && !!onStart && !!store.getWorkout(s.workoutId);
+              const mins = minutesOf(s.workoutId);
+              return (
+                <Pressable
+                  key={s.id}
+                  testID={`session-${s.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${titleOf(s.workoutId)} on ${DAYS[i]}`}
+                  style={[styles.card, isToday && s.status === 'planned' && styles.cardToday]}
+                  onPress={() => openSession(s)}>
+                  <View style={styles.dateCol}>
+                    {k === 0 && (
+                      <>
+                        <Text style={styles.dateDay}>{DAYS[i]}</Text>
+                        <Text style={styles.dateSub}>{isToday ? 'Today' : fmt(date)}</Text>
+                        {isToday && (
+                          <Text testID="today-badge" style={styles.srOnly}>
+                            Today
+                          </Text>
+                        )}
+                        <View style={styles.cardAdd}>{addButton}</View>
+                      </>
+                    )}
+                  </View>
+                  <View style={styles.cardBody}>
+                    <Text style={[styles.sessionTitle, s.status === 'done' && styles.doneTitle]} numberOfLines={1}>
+                      {titleOf(s.workoutId)}
+                    </Text>
+                    <Text style={styles.sessionMeta}>
+                      {[mins ? `${mins} min` : null, s.time ?? 'No time'].filter(Boolean).join(' · ')}
+                    </Text>
+                    {m.main.length > 0 && (
+                      <View style={styles.chipRow} testID={`muscles-${s.id}`}>
+                        {mainNames.slice(0, 2).map(name => (
+                          <Text key={name} style={styles.muscleChip}>
+                            {name}
+                          </Text>
+                        ))}
+                        {extra > 0 && <Text style={styles.moreChip}>+{extra}</Text>}
+                      </View>
+                    )}
+                  </View>
+                  {s.status === 'done' ? (
+                    <Text style={styles.doneMark}>✓ Done</Text>
+                  ) : canStart ? (
+                    <Pressable
+                      testID={`start-${s.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Start ${titleOf(s.workoutId)}`}
+                      style={styles.startBtn}
+                      onPress={() => onStart?.(s.id)}>
+                      <Text style={styles.startText}>Start</Text>
+                    </Pressable>
+                  ) : (
+                    <Text style={styles.chevron}>›</Text>
+                  )}
+                </Pressable>
+              );
+            })}
           </View>
         );
       })}
+
+      <Sheet visible={menuOpen} title={label} onClose={() => setMenuOpen(false)}>
+        <View style={styles.stack}>
+          <Button
+            label={sessions.length ? 'Rebuild this week' : 'Build my week'}
+            onPress={openBuilderNow}
+            testID="menu-build-week"
+          />
+          <Button
+            kind="secondary"
+            label="Copy to next week"
+            onPress={() => {
+              setMenuOpen(false);
+              copy();
+            }}
+            disabled={sessions.length === 0}
+            testID="menu-copy-week"
+          />
+        </View>
+      </Sheet>
 
       <Sheet visible={addDate !== null} title="Add a workout" onClose={closeAdd}>
         <View style={[styles.chips, styles.tabs]}>
@@ -610,6 +789,19 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
       </Sheet>
 
       <ConfirmDialog
+        visible={replaceCount !== null}
+        eyebrow="COPY WEEK"
+        title="Replace next week?"
+        message={`Next week already has ${replaceCount ?? 0} planned ${replaceCount === 1 ? 'workout' : 'workouts'}. Copying replaces ${replaceCount === 1 ? 'it' : 'them'} with this week's plan. Finished workouts stay.`}
+        cancelLabel="Keep next week"
+        confirmLabel="Replace"
+        tone="danger"
+        cancelTestID="copy-replace-cancel"
+        confirmTestID="copy-replace-confirm"
+        onCancel={() => setReplaceCount(null)}
+        onConfirm={runCopy}
+      />
+      <ConfirmDialog
         visible={pendingExercise !== null}
         eyebrow="HEADS UP"
         title="Heads up for your body"
@@ -644,6 +836,28 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         title={selected ? titleOf(selected.workoutId) : ''}
         onClose={() => setSelected(null)}>
         <ScrollView contentContainerStyle={styles.stack}>
+          {selectedMuscles && selectedMuscles.main.length > 0 && (
+            <View style={styles.sessionMuscles} testID="session-muscles">
+              <BodyMap levels={selectedMuscles.levels} height={210} gender={gender} />
+              <View style={styles.muscleRow}>
+                <Text style={styles.muscleRowText}>
+                  <Text style={styles.bold}>Main · </Text>
+                  {plainLabels(selectedMuscles.main).join(', ')}
+                </Text>
+                <Text style={styles.sessionMeta}>
+                  {[...new Set(selectedMuscles.main.flatMap(id => selectedMuscles.exercisesFor[id] ?? []))].join(', ')}
+                </Text>
+              </View>
+              {selectedMuscles.support.length > 0 && (
+                <View style={styles.muscleRow}>
+                  <Text style={styles.muscleRowText}>
+                    <Text style={styles.bold}>Also works · </Text>
+                    {plainLabels(selectedMuscles.support).filter(n => !plainLabels(selectedMuscles.main).includes(n)).join(', ')}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
           <Text style={styles.group}>Day</Text>
           <View style={styles.chips}>
             {dates.map((d, i) => (
@@ -749,7 +963,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   ))}
                 </View>
               )}
-              <Text style={styles.group}>Days per week</Text>
+              <Text style={styles.group}>Sessions per week</Text>
               <View style={styles.chips}>
                 {SESSIONS_PER_WEEK_OPTIONS.map(n => (
                   <Chip key={n} testID={`days-${n}`} label={String(n)} selected={days === n} onPress={() => setDays(n)} />
@@ -767,8 +981,39 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   />
                 ))}
               </View>
+              <Text style={styles.group}>When do you usually train?</Text>
+              <View style={styles.chips}>
+                {PRESETS.map(t => (
+                  <Chip
+                    key={t.time}
+                    testID={`train-time-${t.time}`}
+                    label={`${t.label} ${t.time}`}
+                    selected={trainTime === t.time}
+                    onPress={() => setTrainTime(t.time)}
+                  />
+                ))}
+                <Chip
+                  testID="train-time-other"
+                  label={trainTime !== null && !PRESETS.some(t => t.time === trainTime) ? `${trainTime} · Change` : 'Other time…'}
+                  selected={trainTime !== null && !PRESETS.some(t => t.time === trainTime)}
+                  onPress={() => pickTime(trainTime, setTrainTime)}
+                />
+                <Chip testID="train-time-none" label="No set time" selected={trainTime === null} onPress={() => setTrainTime(null)} />
+              </View>
+              <Text style={styles.sessionMeta} testID="train-time-note">
+                {trainTime === null
+                  ? 'Without a time, FitLens can’t remind you before a session. You can add one to each session later.'
+                  : 'Every session gets this time, so your reminders know when to nudge you. You can change any session later.'}
+              </Text>
               <Text style={styles.group}>Equipment you have</Text>
               <View style={styles.chips}>
+                {/* Nothing ticked already meant bodyweight only; say so, so nobody ticks "Mat" just to answer. */}
+                <Chip
+                  testID="equip-none"
+                  label="No equipment"
+                  selected={equipment.length === 0}
+                  onPress={() => setEquipment([])}
+                />
                 {EQUIPMENT_OPTIONS.map(({ value: e }) => (
                   <Chip
                     key={e}
@@ -779,7 +1024,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   />
                 ))}
               </View>
-              <Text style={styles.group}>Areas to go easy on</Text>
+              <Text style={styles.group}>Areas to avoid</Text>
               <View style={styles.chips}>
                 {REGIONS.map(r => (
                   <Chip
@@ -809,7 +1054,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                     : 'This week’s AI suggestions are used up. Preview still builds a week with FitLens’s own rules. AI is back on Monday.'}
                 </Text>
               )}
-              <Button label="Preview" onPress={preview} testID="preview-draft" />
+              <Button label="Preview" onPress={() => preview()} testID="preview-draft" />
             </View>
           ) : (
             <View style={styles.stack}>
@@ -818,6 +1063,22 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                 <Text style={styles.sessionMeta} testID="draft-adjust-note">
                   {adjustNote(draft.adjust.reason, adjustMessage)}
                 </Text>
+              )}
+              {draft !== null && plannedInWeek > 0 && (
+                <Text style={styles.sessionMeta} testID="draft-replace-note">
+                  Using this plan replaces the {plannedInWeek} planned {plannedInWeek === 1 ? 'workout' : 'workouts'} already in this week. Finished workouts stay.
+                </Text>
+              )}
+              {draft && (draft.missedDays ?? 0) > 0 && (
+                <View style={styles.stack}>
+                  <Text style={styles.sessionMeta} testID="draft-missed-note">
+                    {draft.sessions.length === 0
+                      ? 'The days of this week are already over.'
+                      : `Only ${draft.sessions.length} ${draft.sessions.length === 1 ? 'day fits' : 'days fit'} before the week ends, so this week has ${draft.sessions.length} of your ${draft.adjust.daysPerWeek} sessions.`}{' '}
+                    You can plan next week instead.
+                  </Text>
+                  <Button kind="secondary" label="Plan next week instead" onPress={planNextWeekInstead} disabled={isApplying} testID="plan-next-week" />
+                </View>
               )}
               {ai.status === 'loading' && (
                 <Text style={styles.sessionMeta} testID="draft-ai-loading">
@@ -842,8 +1103,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               ) : (
                 draft.sessions.map(s => (
                   <View key={s.date} style={styles.pick}>
-                    <Text style={styles.sessionTitle}>
-                      {DAYS[dates.indexOf(s.date)]} · {fmt(s.date)}
+                    <Text style={styles.sessionTitle} testID="draft-day">
+                      {s.date === todayStr ? 'Today' : DAYS[dates.indexOf(s.date)]} · {fmt(s.date)}{s.time ? ` · ${s.time}` : ''}
                     </Text>
                     <Text style={styles.sessionMeta} testID="draft-row">
                       {titleOf(s.workoutId)}
@@ -855,7 +1116,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                 ))
               )}
               {applyError ? <Text accessibilityRole="alert" style={styles.error}>{applyError}</Text> : null}
-              {draft !== null && <Button label="Use this plan" onPress={apply} disabled={isApplying} testID="apply-draft" />}
+              {draft != null && draft.sessions.length > 0 && <Button label="Use this plan" onPress={apply} disabled={isApplying} testID="apply-draft" />}
               <Button
                 kind="secondary"
                 label="Change answers"
@@ -875,11 +1136,49 @@ const styles = StyleSheet.create({
   aiNote: { gap: 4, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   aiLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2, color: colors.accent },
   aiReason: { fontSize: 12, color: colors.muted, fontStyle: 'italic' },
-  page: { padding: 20, paddingBottom: 40, gap: 10 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 40, gap: 10 },
   weekNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  weekMid: { alignItems: 'center' },
-  weekLabel: { fontSize: 17, fontWeight: '900', color: colors.ink },
-  weekRange: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  weekLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  weekLabel: { fontSize: 22, fontWeight: '900', color: colors.ink },
+  weekRange: { fontSize: 13, fontWeight: '600', color: colors.muted, marginTop: -4 },
+  menuDots: { fontSize: 18, fontWeight: '900', color: colors.muted, letterSpacing: 1 },
+  progress: { flexDirection: 'row', gap: 5 },
+  progressSeg: { flex: 1, height: 6, borderRadius: 3, backgroundColor: '#DCE2D4' },
+  progressOn: { backgroundColor: '#739067' },
+  hero: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 16, gap: 8 },
+  heroTitle: { fontSize: 17, fontWeight: '900', color: colors.ink },
+  heroText: { fontSize: 13, fontWeight: '600', color: colors.muted, lineHeight: 18 },
+  heroLink: { alignItems: 'center', paddingVertical: 6 },
+  link: { fontSize: 13, fontWeight: '800', color: colors.accent },
+  focus: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 14, gap: 6 },
+  focusTitle: { fontSize: 15, fontWeight: '900', color: colors.ink },
+  focusHint: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  untouched: { fontSize: 12, fontWeight: '700', color: '#3F6378', backgroundColor: '#E3EDF3', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
+  restRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: colors.line },
+  restDay: { width: 64, fontSize: 13, fontWeight: '800', color: colors.muted },
+  restToday: { color: colors.accent },
+  restText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.faint },
+  srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+  dayGroup: { gap: 6 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 12 },
+  cardToday: { borderColor: colors.accent, borderWidth: 2, backgroundColor: '#EEF3EA' },
+  dateCol: { width: 44, alignSelf: 'stretch' },
+  dateDay: { fontSize: 15, fontWeight: '900', color: colors.ink },
+  dateSub: { fontSize: 11, fontWeight: '600', color: colors.muted },
+  cardAdd: { marginTop: 'auto', paddingTop: 6 },
+  cardBody: { flex: 1, minWidth: 0, gap: 2 },
+  doneTitle: { color: colors.muted },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
+  muscleChip: { fontSize: 11, fontWeight: '800', color: '#A8321F', backgroundColor: '#FFE3DC', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  moreChip: { fontSize: 11, fontWeight: '800', color: colors.muted, backgroundColor: colors.card, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  doneMark: { fontSize: 12, fontWeight: '900', color: colors.accent },
+  startBtn: { backgroundColor: colors.accent, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  startText: { fontSize: 13, fontWeight: '900', color: colors.white },
+  chevron: { fontSize: 20, color: colors.faint },
+  sessionMuscles: { gap: 8, marginBottom: 6 },
+  muscleRow: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 10, gap: 2 },
+  muscleRowText: { fontSize: 13, fontWeight: '600', color: colors.ink },
+  bold: { fontWeight: '900' },
   arrow: {
     width: 40,
     height: 40,
@@ -893,7 +1192,7 @@ const styles = StyleSheet.create({
   arrowText: { fontSize: 22, fontWeight: '900', color: colors.ink },
   actions: { flexDirection: 'row', gap: 8 },
   flex: { flex: 1 },
-  status: { minHeight: 20, fontSize: 13, fontWeight: '700', color: '#51705f' },
+  status: { alignSelf: 'flex-start', fontSize: 13, fontWeight: '800', color: colors.accent, backgroundColor: colors.accentSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden' },
   day: { backgroundColor: colors.card, borderWidth: 1, borderColor: '#e0e6d6', borderRadius: 20, padding: 12, gap: 6 },
   dayToday: { borderColor: colors.accent, borderWidth: 2, backgroundColor: '#f3f7ee' },
   dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -903,9 +1202,9 @@ const styles = StyleSheet.create({
   todayPill: { backgroundColor: colors.accent, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   todayPillText: { fontSize: 11, fontWeight: '800', color: colors.white },
   add: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: '#9db7a6',

@@ -32,11 +32,17 @@ import {
 } from '@shopify/react-native-skia';
 import { LiquidGlassView } from 'react-native-liquid-glassmorphism';
 import type { FlipbookMomentFrame } from './sample-moments';
+import { YearlyRecapIntro } from './YearlyRecapIntro';
+import type { collectYearlyEnergy } from './yearly-activity-chapters';
 import {
   getPhotoSourceKey,
+  resolveSkiaImageSource,
   SkiaPhotoPreloader,
   UNIT_SQUIRCLE_PATH,
 } from './squircle-geometry';
+
+import type { RecapMoment } from './yearly-moments';
+import type { WorkoutStory } from './yearly-workout-story';
 
 const MIN_FLIPBOOK_PHOTOS = 4;
 const DEFAULT_FRAME_MS = 380;
@@ -47,17 +53,32 @@ export function YearlyFlipbookModal({
   frames,
   onClose,
   frameIntervalMs = DEFAULT_FRAME_MS,
+  demoIntro = false,
+  activityTotal,
+  moments,
+  energy,
+  workouts,
 }: {
   visible: boolean;
   year: number;
   frames: FlipbookMomentFrame[];
   onClose: () => void;
   frameIntervalMs?: number;
+  demoIntro?: boolean;
+  activityTotal: number;
+  moments: RecapMoment[];
+  energy?: ReturnType<typeof collectYearlyEnergy>;
+  workouts?: { personal: WorkoutStory; sample: WorkoutStory };
 }) {
   const { width, height } = useWindowDimensions();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [loadedImages, setLoadedImages] = useState<Record<string, SkImage>>({});
+  const sampleRecap = demoIntro;
+  const showIntro = visible && (sampleRecap || activityTotal > 0);
+  const useDemoPhotos = sampleRecap || !frames.some(
+    frame => typeof resolveSkiaImageSource(frame.photoSource) === 'string',
+  );
 
   const cardScale = useSharedValue(1);
 
@@ -84,12 +105,12 @@ export function YearlyFlipbookModal({
   }, [visible]);
 
   useEffect(() => {
-    if (!visible || paused || frames.length < MIN_FLIPBOOK_PHOTOS) return;
+    if (!visible || showIntro || paused || frames.length < MIN_FLIPBOOK_PHOTOS) return;
     const timer = setInterval(() => {
       setIndex((prev) => (prev + 1) % frames.length);
     }, frameIntervalMs);
     return () => clearInterval(timer);
-  }, [visible, paused, frames.length, frameIntervalMs]);
+  }, [visible, showIntro, paused, frames.length, frameIntervalMs]);
 
   useEffect(() => {
     if (!visible || frames.length === 0) return;
@@ -116,7 +137,20 @@ export function YearlyFlipbookModal({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.root}>
+      {showIntro ? (
+        <YearlyRecapIntro
+          year={year}
+          frames={frames}
+          demo={useDemoPhotos}
+          activityTotal={activityTotal}
+          sampleRecap={sampleRecap}
+          moments={moments}
+          energy={energy}
+          workouts={workouts}
+          onClose={onClose}
+        />
+      ) : (
+        <View style={styles.root}>
         {/* Preload all Flipbook images once for instant zero-flicker 380ms stepping */}
         {uniquePhotoEntries.map(([key, source]) => (
           <SkiaPhotoPreloader
@@ -154,7 +188,7 @@ export function YearlyFlipbookModal({
               <Text style={styles.eyebrow}>{`${year} YEAR IN MOTION`}</Text>
               <Text style={styles.counterText}>
                 {frames.length >= MIN_FLIPBOOK_PHOTOS
-                  ? `${index + 1} / ${frames.length} · ${paused ? 'Paused' : 'Flipbook'}`
+                  ? `${index + 1} / ${frames.length}`
                   : 'Flipbook Locked'}
               </Text>
             </View>
@@ -229,7 +263,7 @@ export function YearlyFlipbookModal({
                   intensity={55}
                 >
                   <Text style={styles.timeGlassText}>
-                    {`${current.timeLabel} · ${current.durationLabel}`}
+                    {`${current.durationLabel} at ${current.timeLabel}`}
                   </Text>
                 </LiquidGlassView>
 
@@ -286,12 +320,13 @@ export function YearlyFlipbookModal({
               </View>
 
               <Text style={styles.hintText}>
-                Hold card to pause · Tap edges to step through days
+                Hold to pause. Tap either edge to change days.
               </Text>
             </View>
           )}
         </SafeAreaView>
-      </View>
+        </View>
+      )}
     </Modal>
   );
 }

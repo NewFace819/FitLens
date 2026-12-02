@@ -19,6 +19,9 @@ function fakePhone() {
   return { scheduler, scheduled };
 }
 const settle = () => new Promise<void>((r) => setTimeout(r, 20));
+// Smart nudges (ids "nudge:…") share the pending list and can come first depending on the day and
+// time; these tests are about session reminders, so take the first one that belongs to a session.
+const firstSessionReminder = () => pendingNotifications().find((n) => !n.sessionId.startsWith('nudge:'))!;
 
 let stop: () => void = () => {};
 beforeEach(async () => {
@@ -32,7 +35,7 @@ test('moving a session re-schedules its reminder at the new time', async () => {
   stop = startDeviceReminders(phone.scheduler, 0);
   setReminder(null, { enabled: true, minutesBefore: 15 });
   await settle();
-  const first = pendingNotifications()[0];
+  const first = firstSessionReminder();
   expect(phone.scheduled.get(first.sessionId)?.at.getTime()).toBe(first.at.getTime());
 
   expect(updateSession(first.sessionId, { time: '20:30' }).ok).toBe(true);
@@ -46,7 +49,7 @@ test('a session marked done early is no longer reminded', async () => {
   stop = startDeviceReminders(phone.scheduler, 0);
   setReminder(null, { enabled: true, minutesBefore: 15 });
   await settle();
-  const id = pendingNotifications()[0].sessionId;
+  const id = firstSessionReminder().sessionId;
   expect(phone.scheduled.has(id)).toBe(true);
 
   markSessionDone(id);

@@ -7,7 +7,7 @@ import Renderer, {
 import { getStore } from '../src/modules/workouts/store';
 import TrainingScreen from '../src/screens/workout';
 import { hydrate, KEYS, type Persistence } from '../src/shared/storage';
-import { getHistory } from '../src/modules/history/history';
+import { getHistory, saveHistory } from '../src/modules/history/history';
 import { getActiveTraining } from '../src/modules/training/training-service';
 import type { RootStackParamList } from '../src/shared/routes';
 import { usePreventRemove } from '@react-navigation/native';
@@ -367,7 +367,8 @@ test('the exercise timer keeps running across sets and restarts on Next exercise
   await act(async () => { jest.advanceTimersByTime(20000); });
   expect(text()).toContain('This exercise 1:50');
   expect(text()).toContain('Total 1:50');
-  expect(button('Skip rest')).toBeUndefined();
+  // Completing a set starts the rest countdown; the exercise timer keeps running through it.
+  expect(button('Skip rest')).toBeDefined();
   await click('Done exercise');
   await act(async () => { jest.advanceTimersByTime(15000); });
   expect(text()).toContain('This exercise 0:15');
@@ -431,7 +432,8 @@ test('shows Done exercise and End workout dialog before the last exercise, and D
   }
   expect(button('Done workout')).toBeDefined();
   expect(button('Done exercise')).toBeUndefined();
-  expect(button('End workout')).toBeUndefined();
+  // The top bar's close (End workout) stays available on the last exercise too.
+  expect(button('End workout')).toBeDefined();
   expect(button('Stop — I feel pain')).toBeUndefined();
 
   await click('Done workout');
@@ -440,4 +442,221 @@ test('shows Done exercise and End workout dialog before the last exercise, and D
     history: getHistory()[0].id,
     fromWorkout: true,
   });
+});
+
+// Typed-but-not-completed sets are never saved, so leaving them behind needs an explicit choice.
+const pressTestId = async (testID: string) => {
+  const target = app.root.findAll(n => n.props.testID === testID && typeof n.props.onPress === 'function')[0];
+  expect(target).toBeDefined();
+  await act(async () => { await target.props.onPress(); });
+};
+const unfinishedDialogOpen = () =>
+  app.root.findAll(n => n.props.testID === 'unfinished-confirm').length > 0 &&
+  JSON.stringify(app.toJSON()).includes('UNFINISHED SETS');
+
+test('Done workout with typed but uncompleted sets asks first and loses nothing on Go back', async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await enter('Set 1 weight in kg', '12');
+  await enter('Set 1 repetitions', '10');
+  await click('Done workout');
+  expect(unfinishedDialogOpen()).toBe(true);
+  expect(JSON.stringify(app.toJSON())).toContain('1 set is not completed');
+  expect(getHistory()).toHaveLength(0);
+
+  await pressTestId('unfinished-cancel');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ kg: 12, reps: 10, done: false });
+
+  await click('Complete set');
+  await click('Done workout');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getHistory()[0].sets).toEqual([{ exerciseId: 'goblet-squat', kg: 12, reps: 10 }]);
+});
+
+test('Finish without them saves only completed sets', async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await enter('Set 1 weight in kg', '12');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  await enter('Set 2 repetitions', '9');
+  await click('Done workout');
+  await pressTestId('unfinished-confirm');
+  expect(getHistory()[0].sets).toEqual([{ exerciseId: 'goblet-squat', kg: 12, reps: 10 }]);
+  expect(mockNav.replace).toHaveBeenCalledWith('CheckIn', { history: getHistory()[0].id, fromWorkout: true });
+});
+
+test('Done exercise and End & save ask about typed sets; pain stop never asks', async () => {
+  const upper = getStore().getWorkout('tpl-upper')!;
+  await click(upper.title);
+  await enter('Set 1 repetitions', '10');
+  await click('Done exercise');
+  expect(unfinishedDialogOpen()).toBe(true);
+  expect(getActiveTraining()?.training.exerciseIndex).toBe(0);
+  await pressTestId('unfinished-confirm');
+  expect(getActiveTraining()?.training.exerciseIndex).toBe(1);
+
+  await click('End workout');
+  await click('End & save');
+  expect(unfinishedDialogOpen()).toBe(true);
+  await pressTestId('unfinished-cancel');
+  expect(getHistory()).toHaveLength(0);
+
+  await click('End workout');
+  await click('Stop — I feel pain');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getHistory()[0].stoppedByPain).toBe(true);
+});
+
+test('empty sets move on without a question', async () => {
+  await click(getStore().getWorkout('tpl-upper')!.title);
+  await click('Done exercise');
+  expect(unfinishedDialogOpen()).toBe(false);
+  expect(getActiveTraining()?.training.exerciseIndex).toBe(1);
+});
+
+// Camera practice (Home → Camera → Check in) saves kg 0, or a duration when no rep was
+// counted, because the camera cannot see the load. "Use last time" must keep using the
+// last real workout for that exercise.
+const cameraPractice = (sets: any[], completedAt: string) => saveHistory({
+  id: `hs-cam-${completedAt}`,
+  sessionId: null,
+  workoutId: 'camera:goblet-squat',
+  workoutTitle: 'Squat (Camera)',
+  date: completedAt.slice(0, 10),
+  durationSec: 60,
+  stoppedByPain: false,
+  sets,
+  completedAt,
+});
+const realGobletWorkout = async () => {
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await enter('Set 1 weight in kg', '12');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  await click('Done workout');
+};
+
+test.each([
+  ['counted reps', [{ exerciseId: 'goblet-squat', kg: 0, reps: 15 }]],
+  ['no reps counted', [{ exerciseId: 'goblet-squat', durationSec: 40 }]],
+])('Use last time ignores a later camera practice (%s)', async (_label, sets) => {
+  await realGobletWorkout();
+  expect(getHistory()).toHaveLength(1);
+  jest.setSystemTime(new Date('2026-11-19T05:00:00Z'));
+  await act(async () => { await cameraPractice(sets, '2026-11-19T05:00:00.000Z'); });
+  await reopenTraining({ exercise: 'goblet-squat' });
+  await click('Use last time');
+  expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ kg: 12, reps: 10, done: false });
+});
+
+// A walk targets "5 min". Typing "5" means 5 seconds; the field must show that once the user
+// leaves it, instead of keeping "5" on screen until the Recap says 0:05.
+test('a duration typed as plain seconds shows as m:ss after leaving the field', async () => {
+  await click('A fresh-air walk');
+  const field = () =>
+    app.root.findAll(n => n.props.accessibilityLabel === 'Set 1 duration' && typeof n.props.onChangeText === 'function')[0];
+  await enter('Set 1 duration', '5');
+  await act(async () => { field().props.onEndEditing(); });
+  expect(field().props.value).toBe('0:05');
+  expect(getActiveTraining()?.training.exercises[0].sets[0]).toEqual({ durationSec: 5, done: false });
+  await enter('Set 1 duration', '300');
+  await act(async () => { field().props.onEndEditing(); });
+  expect(field().props.value).toBe('5:00');
+});
+
+describe('workout redesign', () => {
+  const text = () => JSON.stringify(app.toJSON());
+  const completeFirstSet = async () => {
+    await enter('Set 1 weight in kg', '20');
+    await enter('Set 1 repetitions', '10');
+    await click('Complete set');
+  };
+
+  test('rest counts down after a set, +15 s adds time, Skip rest ends it', async () => {
+    const upper = getStore().getWorkout('tpl-upper')!;
+    await click(upper.title);
+    const restSec = getActiveTraining()!.training.exercises[0].restSec;
+    await completeFirstSet();
+    expect(text()).toContain('Rest before set 2');
+    await act(async () => { jest.advanceTimersByTime(10000); });
+    const left = () => getActiveTraining() && app.root.findAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Rest ') && n.props.accessibilityLabel.endsWith(' left'))[0]?.props.accessibilityLabel;
+    const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    expect(left()).toBe(`Rest ${mmss(restSec - 10)} left`);
+    await click('+15 s');
+    expect(left()).toBe(`Rest ${mmss(restSec + 5)} left`);
+    await click('Skip rest');
+    expect(button('Skip rest')).toBeUndefined();
+    expect(getActiveTraining()!.training.phase).toBe('working');
+  });
+
+  test('I feel pain in the footer stops the workout in one tap and saves it as stopped by pain', async () => {
+    await click(getStore().getWorkout('tpl-upper')!.title);
+    await completeFirstSet();
+    await click('I feel pain');
+    expect(getHistory()).toHaveLength(1);
+    expect(getHistory()[0].stoppedByPain).toBe(true);
+    expect(mockNav.replace).toHaveBeenCalledWith('CheckIn', { history: getHistory()[0].id, fromWorkout: true });
+  });
+
+  test('Discard lives in the End workout dialog and still asks first', async () => {
+    await click(getStore().getWorkout('tpl-upper')!.title);
+    expect(button('Discard workout')).toBeUndefined();
+    await click('End workout');
+    await click('Discard workout');
+    expect(app.root.findAll(n => n.props.testID === 'discard-confirm').length).toBeGreaterThan(0);
+    expect(getActiveTraining()).not.toBeNull();
+  });
+
+  test('the exercise card shows progress, the muscles it works, and last time per set', async () => {
+    const upper = getStore().getWorkout('tpl-upper')!;
+    await click(upper.title);
+    expect(text()).toContain(`EXERCISE 1 OF ${upper.items.length}`);
+    expect(text()).toContain('Chest');
+    expect(text()).toContain('LAST TIME');
+    await completeFirstSet();
+    expect(text()).toMatch(/1 of \d+ · 1 set done/);
+  });
+});
+
+test('a bodyweight set completes with reps only and is saved as 0 kg', async () => {
+  await click(getStore().getWorkout('tpl-upper')!.title);
+  await enter('Set 1 repetitions', '12');
+  expect(button('Complete set').props.disabled).not.toBe(true);
+  await click('Complete set');
+  expect(getActiveTraining()!.training.exercises[0].sets[0]).toEqual({ kg: 0, reps: 12, done: true });
+  await click('End workout');
+  await click('End & save');
+  expect(getHistory()[0].sets[0]).toEqual({ exerciseId: getStore().getWorkout('tpl-upper')!.items[0].exerciseId, kg: 0, reps: 12 });
+});
+
+test('after a camera count the set can be completed without typing a weight', async () => {
+  await click(getStore().getWorkout('tpl-lower')!.title);
+  await act(async () => { cameraButtons()[0].props.onPress(); });
+  await returnFromCamera(9);
+  expect(getActiveTraining()!.training.exercises[0].sets[0]).toEqual({ kg: null, reps: 9, done: false });
+  await click('Complete set');
+  expect(getActiveTraining()!.training.exercises[0].sets[0]).toEqual({ kg: 0, reps: 9, done: true });
+});
+
+test('Add set starts from the values of the set above it, not completed', async () => {
+  await click(getStore().getWorkout('tpl-upper')!.title);
+  await enter('Set 1 weight in kg', '20');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  const before = getActiveTraining()!.training.exercises[0].sets.length;
+  await click('Add set');
+  const sets = getActiveTraining()!.training.exercises[0].sets;
+  expect(sets).toHaveLength(before + 1);
+  // Sets 2 and 3 are still empty; the new set copies set 1, the latest one with numbers.
+  expect(sets[sets.length - 1]).toEqual({ kg: 20, reps: 10, done: false });
+});
+
+test('the exercise card speaks plain English: "3 sets of 8–12 reps", everyday muscle names', async () => {
+  await click(getStore().getWorkout('tpl-lower')!.title);
+  const t = JSON.stringify(app.toJSON());
+  expect(t).toMatch(/\d+ sets? of [^"]+ reps/);
+  expect(t).toContain('s rest between sets');
+  expect(t).not.toMatch(/\d+ × \d/);
+  expect(t).not.toContain('Quads');
+  expect(t).toContain('Front thighs');
 });

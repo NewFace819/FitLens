@@ -23,7 +23,8 @@ import { REGIONS, REGION_LABELS, type ExerciseFeedback, type Region } from '../s
 import { shortDate } from '../shared/dates';
 import { PAIN_ADVICE } from '../shared/safety';
 import { goBackOrHome, goHome, useAppNavigation, useAppRoute } from '../navigation';
-import { Button, Chip, Divider, IconButton, Mascot, Screen, Sheet } from '../ui/components';
+import { Button, Chip, Divider, IconButton, Screen, Sheet } from '../ui/components';
+import { Mascot } from '../ui/Mascot';
 import SafetyNotice from '../ui/safety-notice';
 import { colors, effortColors, radius, space, type } from '../ui/theme';
 
@@ -64,7 +65,8 @@ function CheckInForm({ ctx, fromWorkout }: {
   const [scores, setScores] = useState<Record<string, number>>(
     Object.fromEntries((existing?.exerciseFeedback ?? []).map((f) => [f.exerciseId, f.score])),
   );
-  const [showBody, setShowBody] = useState(discomfort.length > 0);
+  // After a pain stop the body question is open from the start: where it hurts matters most.
+  const [showBody, setShowBody] = useState(discomfort.length > 0 || stoppedByPain);
   const [showExercises, setShowExercises] = useState(Object.keys(scores).length > 0);
   const [note, setNote] = useState(existing?.note ?? '');
   const [photoUri, setPhotoUri] = useState<string | null>(existing?.photoUri ?? null);
@@ -160,6 +162,55 @@ function CheckInForm({ ctx, fromWorkout }: {
     else goHome(nav);
   };
 
+  const bodySection = (
+    <>
+      {/* Body */}
+      <Text style={type.h2}>{stoppedByPain ? 'Where does it hurt?' : 'How does your body feel?'}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showBody }} onPress={() => setShowBody((v) => !v)} style={styles.bodyPrompt}>
+        <Text style={styles.bandage}>🩹</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={type.h3}>{stoppedByPain ? 'Tap the area that hurt' : 'Anything feeling uncomfortable?'}</Text>
+          <Text style={styles.bodyAction}>
+            {discomfort.length ? `${discomfort.length} ${discomfort.length === 1 ? 'area' : 'areas'} noted · Edit` : 'Add an area'}
+          </Text>
+        </View>
+      </Pressable>
+      {showBody ? (
+        <View style={styles.wrap}>
+          {REGIONS.map((r) => (
+            <Chip key={r} tone="blush" label={REGION_LABELS[r]} selected={discomfort.some((d) => d.region === r)} onPress={() => toggleRegion(r)} />
+          ))}
+        </View>
+      ) : null}
+      {discomfort.map((d) => (
+        <View key={d.region} style={styles.areaCard}>
+          <Text style={type.h3}>{REGION_LABELS[d.region]}</Text>
+          <Text style={type.caption}>Choose all that apply</Text>
+          <View style={styles.wrap}>
+            {SENSATIONS.map((s: Sensation) => (
+              <Chip key={s} tone="blush" label={SENSATION_LABELS[s]} selected={d.sensations.includes(s)} onPress={() => updateRegion({ ...d, sensations: d.sensations.includes(s) ? d.sensations.filter((x) => x !== s) : [...d.sensations, s] })} />
+            ))}
+          </View>
+          <Text style={[type.caption, { marginTop: space.md }]}>Related exercise · optional</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            {ctx.discomfortExercises.map((e) => (
+              <Chip key={e.id} tone="blush" label={e.name} selected={d.exerciseId === e.id} onPress={() => updateRegion({ ...d, exerciseId: d.exerciseId === e.id ? null : e.id })} />
+            ))}
+          </ScrollView>
+        </View>
+      ))}
+
+      {pain || stoppedByPain ? (
+        <View style={styles.safety} accessibilityLiveRegion="polite">
+          <Text style={type.h3}>Listen to your body.</Text>
+          <Text style={[type.caption, { color: colors.ink }]}>{PAIN_ADVICE}</Text>
+          <SafetyNotice style={{ color: colors.ink }} />
+        </View>
+      ) : null}
+
+    </>
+  );
+
   return (
     <Screen
       footer={
@@ -182,8 +233,8 @@ function CheckInForm({ ctx, fromWorkout }: {
         </Pressable>
       </View>
 
-      <View style={[styles.face, { backgroundColor: effortColors[rpe - 1] + '55' }]}>
-        <Mascot mood={mood} size={160} />
+      <View style={styles.face}>
+        <Mascot mood={mood} size={160} context="check-in" />
       </View>
 
       <Text style={[type.title, { marginTop: space.lg }]} accessibilityRole="header">
@@ -192,6 +243,13 @@ function CheckInForm({ ctx, fromWorkout }: {
       <Text style={type.caption}>
         {stoppedByPain ? 'Stopping was the right call. A few notes help next time.' : 'Take a breath. Let’s check in.'}
       </Text>
+
+      {stoppedByPain ? (
+        <View testID="pain-first">
+          {bodySection}
+          <Divider />
+        </View>
+      ) : null}
 
       <View style={styles.recap}>
         <Text style={type.eyebrow}>Today’s little big things · {shortDate(entry.date)}</Text>
@@ -235,49 +293,7 @@ function CheckInForm({ ctx, fromWorkout }: {
 
       <Divider />
 
-      {/* Body */}
-      <Text style={type.h2}>How does your body feel?</Text>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showBody }} onPress={() => setShowBody((v) => !v)} style={styles.bodyPrompt}>
-        <Text style={styles.bandage}>🩹</Text>
-        <View style={{ flex: 1 }}>
-          <Text style={type.h3}>Anything feeling uncomfortable?</Text>
-          <Text style={styles.bodyAction}>
-            {discomfort.length ? `${discomfort.length} ${discomfort.length === 1 ? 'area' : 'areas'} noted · Edit` : 'Add an area'}
-          </Text>
-        </View>
-      </Pressable>
-      {showBody ? (
-        <View style={styles.wrap}>
-          {REGIONS.map((r) => (
-            <Chip key={r} tone="blush" label={REGION_LABELS[r]} selected={discomfort.some((d) => d.region === r)} onPress={() => toggleRegion(r)} />
-          ))}
-        </View>
-      ) : null}
-      {discomfort.map((d) => (
-        <View key={d.region} style={styles.areaCard}>
-          <Text style={type.h3}>{REGION_LABELS[d.region]}</Text>
-          <Text style={type.caption}>Choose all that apply</Text>
-          <View style={styles.wrap}>
-            {SENSATIONS.map((s: Sensation) => (
-              <Chip key={s} tone="blush" label={SENSATION_LABELS[s]} selected={d.sensations.includes(s)} onPress={() => updateRegion({ ...d, sensations: d.sensations.includes(s) ? d.sensations.filter((x) => x !== s) : [...d.sensations, s] })} />
-            ))}
-          </View>
-          <Text style={[type.caption, { marginTop: space.md }]}>Related exercise · optional</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {ctx.discomfortExercises.map((e) => (
-              <Chip key={e.id} tone="blush" label={e.name} selected={d.exerciseId === e.id} onPress={() => updateRegion({ ...d, exerciseId: d.exerciseId === e.id ? null : e.id })} />
-            ))}
-          </ScrollView>
-        </View>
-      ))}
-
-      {pain ? (
-        <View style={styles.safety} accessibilityLiveRegion="polite">
-          <Text style={type.h3}>Listen to your body.</Text>
-          <Text style={[type.caption, { color: colors.ink }]}>{PAIN_ADVICE}</Text>
-          <SafetyNotice style={{ color: colors.ink }} />
-        </View>
-      ) : null}
+      {stoppedByPain ? null : bodySection}
 
       <Divider />
 
@@ -386,17 +402,32 @@ function CheckInForm({ ctx, fromWorkout }: {
         <Text style={[type.caption, { marginTop: space.md }]}>Pain is a separate check-in. Tell us about it under “How does your body feel?”</Text>
       </Sheet>
 
-      <Sheet visible={sheet === 'skip'} onClose={() => setSheet(null)} title="Skip the check-in?">
+      <Sheet
+        visible={sheet === 'skip'}
+        onClose={() => setSheet(null)}
+        title={stoppedByPain && discomfort.length === 0 ? 'Skip without saying where it hurt?' : 'Skip the check-in?'}>
         <Text style={[type.body, { marginBottom: space.lg }]}>
-          Your session is already saved. Without a check-in, next week’s plan can’t adjust to how this one felt.
+          {stoppedByPain && discomfort.length === 0
+            ? 'If you tell us where it hurt, that area stays out of your next workouts until you turn it off in Profile.'
+            : 'Your session is already saved. Without a check-in, next week’s plan can’t adjust to how this one felt.'}
         </Text>
+        {stoppedByPain && discomfort.length === 0 ? (
+          <Button
+            title="Add where it hurt"
+            onPress={() => {
+              setSheet(null);
+              setShowBody(true);
+            }}
+            style={{ marginBottom: space.sm }}
+          />
+        ) : null}
         <Button title="Skip for now" variant="secondary" onPress={leaveCheckIn} />
         <Button title="Keep checking in" variant="text" onPress={() => setSheet(null)} style={{ marginTop: space.sm }} />
       </Sheet>
 
       <Sheet visible={sheet === 'saved'} onClose={() => setSheet(null)} title="A moment well spent.">
         <View style={{ alignItems: 'center', marginBottom: space.lg }}>
-          <Mascot mood={mood} size={120} />
+          <Mascot mood={mood} size={120} context="check-in" />
         </View>
         <Text style={[type.body, { marginBottom: space.lg }]}>
           {ctx.title} · {level.name} effort.{' '}
@@ -408,11 +439,15 @@ function CheckInForm({ ctx, fromWorkout }: {
         {saved && painRegionsForReview(saved, stoppedByPain).length > 0 ? (
           <View style={styles.avoidNotice}>
             <Text style={[type.caption, { color: colors.ink }]}>
-              {`Added ${regionList(painRegionsForReview(saved, stoppedByPain))} to Areas to Avoid — you can turn this off in Profile when you feel better.`}
+              {`Added ${regionList(painRegionsForReview(saved, stoppedByPain))} to your areas to avoid — you can turn this off in Profile when you feel better.`}
             </Text>
           </View>
         ) : null}
-        <Button title={fromWorkout ? 'View recap' : 'Back to Today'} trailing="↗" onPress={leaveCheckIn} />
+        {/* Done always leads out; after a workout the recap is an extra, not the only way on. */}
+        <Button title="Done" trailing="✓" onPress={() => goHome(nav)} />
+        {fromWorkout ? (
+          <Button title="View recap" variant="secondary" trailing="↗" onPress={leaveCheckIn} style={{ marginTop: space.sm }} />
+        ) : null}
         <Button
           title={sharing ? 'Preparing card…' : 'Share to Facebook'}
           trailing="↗"

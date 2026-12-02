@@ -223,3 +223,22 @@ def test_daily_budget_counts_every_gemini_call():
     c = quota_client(llm, daily=2)
     codes = [c.post("/v1/plan", json=body(), headers=h).status_code for h in (A, B, A)]
     assert codes == [502, 502, 503]
+
+
+def test_midweek_the_llm_is_told_the_first_day_and_past_days_are_rejected():
+    llm = FakeLlm(plan(("tpl-upper", 2), ("tpl-lower", 4), ("tpl-full", 6)))
+    r = client(llm).post("/v1/plan", json=body(first_day_offset=2))
+    assert r.status_code == 200
+    assert '"first_day": 2' in llm.payloads[0]
+    past = FakeLlm(plan(("tpl-upper", 0), ("tpl-lower", 4), ("tpl-full", 6)))
+    assert client(past).post("/v1/plan", json=body(first_day_offset=2)).status_code == 502
+
+
+def test_late_in_the_week_one_session_is_allowed_but_not_more_than_the_days_left():
+    one = FakeLlm(plan(("tpl-full", 6)))
+    req = body(first_day_offset=6, adjust={"reason": None, "days_per_week": 1, "minutes": 30})
+    assert client(one).post("/v1/plan", json=req).status_code == 200
+    too_many = FakeLlm(plan(("tpl-full", 5), ("tpl-upper", 6)))
+    req = body(first_day_offset=6, adjust={"reason": None, "days_per_week": 2, "minutes": 30})
+    r = client(too_many).post("/v1/plan", json=req)
+    assert r.status_code == 502 and too_many.payloads == []

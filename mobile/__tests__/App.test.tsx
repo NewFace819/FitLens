@@ -184,7 +184,7 @@ test('Complete via skip path: resets root stack to Home, and subsequent restart 
 
   // Root stack reset to the current Home screen
   expect(isOnboardingCompleted()).toBe(true);
-  expect(findPressableByLabel(activeRenderer!.root, 'Open Account')).toBeDefined();
+  expect(findPressableByLabel(activeRenderer!.root, 'Open Profile and Settings')).toBeDefined();
   expect(findTexts(activeRenderer!)).not.toContain('Welcome to\nFitLens.');
 
   // 2. Unmount and simulate restart
@@ -199,6 +199,6 @@ test('Complete via skip path: resets root stack to Home, and subsequent restart 
   });
 
   // Confirmed completed step routes directly to Home on startup
-  expect(findPressableByLabel(activeRenderer!.root, 'Open Account')).toBeDefined();
+  expect(findPressableByLabel(activeRenderer!.root, 'Open Profile and Settings')).toBeDefined();
   expect(findTexts(activeRenderer!)).not.toContain('Welcome to\nFitLens.');
 });

@@ -1,35 +1,249 @@
-import React from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, Path, Text as SvgText } from 'react-native-svg';
+import { TrainingGuides } from './TrainingGuides';
+import { GeminiSpark } from './InsightsChatEffects';
 import { insightsRounded, insightsText } from './insights-fonts';
-import { formatTimeTrained, type MonthSummary } from './monthly-recap-model';
+import type { RecapCarouselMonth } from './monthly-recap-model';
+import { FOCUS_CORAL_PALETTE } from './training-focus-model';
 import { SQUIRCLE_PATH } from './year-paths';
+import { YearlyRecapCover } from './YearlyRecapCover';
+
+const SIDE_INSET = 20;
+const CARD_GAP = 12;
+const NEXT_CARD_PEEK = 16;
+const MONTH_CARD_WIDTH = 352;
+const MONTH_CARD_HEIGHT = 180;
+const YEARLY_CARD_EXTRA_HEIGHT = 12;
+const MONTH_COVER_SOURCE_HEIGHT = 200;
+const MONTH_COVER_CORNER_WIDTH = 45;
+const MONTH_COVER_CORNER_HEIGHT = 40;
+const FOCUS_CARD_TITLE = 'Muscle Map';
+// January through December. The decorative year uses a deeper shade of the cover.
+const MONTH_CARD_PALETTE = [
+  ['#B7D9FA', '#8DBDEC'],
+  ['#CCC0F6', '#B1A0E9'],
+  ['#ADE6D3', '#85CDB6'],
+  ['#C4E6A3', '#A5CF7C'],
+  ['#F8E78D', '#E7CE65'],
+  ['#FFD37E', '#F2B85A'],
+  ['#FFB984', '#F29861'],
+  ['#F6ADAF', '#E88D90'],
+  ['#EDC797', '#DAA877'],
+  ['#E5B79D', '#D39A7F'],
+  ['#DCC2E9', '#C8A2DC'],
+  ['#AEE0E6', '#86CBD5'],
+] as const;
+
+// Contours from the Training Focus prototype, drawn in a 400 by 160 view box.
+const FOCUS_ARTWORK_LAYERS = [
+  {
+    fill: '#FDEEE9',
+    d: 'M321 0C329 27 291 34 288 65C285 97 229 101 201 122C179 140 101 151 48 160L136 160C188 150 248 132 270 113C295 96 308 87 311 65C315 43 333 26 336 0Z',
+  },
+  {
+    fill: '#FFE5DF',
+    d: 'M336 0C333 26 315 43 311 65C308 87 295 96 270 113C248 132 188 150 136 160L222 160C262 148 309 135 315 113C320 96 341 82 337 63C332 41 350 25 351 0Z',
+  },
+  {
+    fill: FOCUS_CORAL_PALETTE[1],
+    d: 'M351 0C350 25 332 41 337 63C341 82 320 96 315 113C309 135 262 148 222 160L302 160C338 145 331 131 346 112C364 90 356 80 360 61C365 39 369 21 366 0Z',
+  },
+  {
+    fill: FOCUS_CORAL_PALETTE[2],
+    d: 'M366 0C369 21 365 39 360 61C356 80 364 90 346 112C331 131 338 145 302 160L375 160C366 142 384 131 380 111C375 90 391 76 385 59C378 39 385 20 381 0Z',
+  },
+  {
+    fill: FOCUS_CORAL_PALETTE[3],
+    d: 'M381 0C385 20 378 39 385 59C391 76 375 90 380 111C384 131 366 142 375 160H400V0Z',
+  },
+];
+
+function resizeCoverCoordinate(value: number, sourceLength: number, length: number, edge: number) {
+  if (value <= edge) return value;
+  const farEdge = sourceLength - edge;
+  if (value >= farEdge) return value + (length - sourceLength);
+
+  return edge + (value - edge) * (length - 2 * edge) / (sourceLength - 2 * edge);
+}
+
+function RecapCardBackground({
+  fill,
+  outline,
+  coverScale,
+  showFocusArtwork = false,
+}: {
+  fill: string;
+  outline?: string;
+  coverScale: number;
+  showFocusArtwork?: boolean;
+}) {
+  const [size, setSize] = useState({ width: MONTH_CARD_WIDTH, height: MONTH_CARD_HEIGHT });
+  const { width, height } = size;
+  const verticalRatio = MONTH_CARD_HEIGHT / MONTH_COVER_SOURCE_HEIGHT;
+  const scale = Math.min(
+    coverScale,
+    width / (2 * MONTH_COVER_CORNER_WIDTH),
+    height / (2 * MONTH_COVER_CORNER_HEIGHT * verticalRatio),
+  );
+  const verticalScale = scale * verticalRatio;
+  const coverWidth = width / scale;
+  const coverHeight = height / verticalScale;
+
+  // The cover path uses absolute x,y pairs. Resize its middle spans while preserving each corner.
+  const path = SQUIRCLE_PATH.replace(/([\d.]+),([\d.]+)/g, (_, x: string, y: string) => {
+    const cardX = resizeCoverCoordinate(Number(x), MONTH_CARD_WIDTH, coverWidth, MONTH_COVER_CORNER_WIDTH);
+    const cardY = resizeCoverCoordinate(Number(y), MONTH_COVER_SOURCE_HEIGHT, coverHeight, MONTH_COVER_CORNER_HEIGHT);
+    return `${cardX * scale},${cardY * verticalScale}`;
+  });
+
+  return (
+    <View
+      style={StyleSheet.absoluteFill}
+      onLayout={({ nativeEvent: { layout } }) => {
+        if (layout.width > 0 && layout.height > 0) {
+          setSize((previous) =>
+            previous.width === layout.width && previous.height === layout.height
+              ? previous
+              : { width: layout.width, height: layout.height },
+          );
+        }
+      }}
+      aria-hidden={true}
+      importantForAccessibility="no"
+      pointerEvents="none"
+    >
+      <Svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`}>
+        <Path d={path} fill={fill} />
+        {showFocusArtwork ? (
+          <>
+            <Defs>
+              <ClipPath id="training-focus-cover">
+                <Path d={path} />
+              </ClipPath>
+            </Defs>
+            <G clipPath="url(#training-focus-cover)">
+              <G transform={`scale(${width / 400}, ${height / 160})`}>
+                {FOCUS_ARTWORK_LAYERS.map((layer) => (
+                  <Path key={layer.fill} d={layer.d} fill={layer.fill} />
+                ))}
+              </G>
+            </G>
+          </>
+        ) : null}
+        {outline ? <Path d={path} fill="none" stroke={outline} /> : null}
+      </Svg>
+    </View>
+  );
+}
+
+function MonthlyCard({
+  month,
+  width,
+  onSelectMonth,
+}: {
+  month: RecapCarouselMonth;
+  width: number;
+  onSelectMonth: (monthKey: string) => void;
+}) {
+  const label = `${month.monthName} ${month.year} Monthly`;
+  const clipId = `recap-${month.monthKey}`;
+  const [coverColor, yearColor] = MONTH_CARD_PALETTE[Number(month.monthKey.slice(5, 7)) - 1];
+  const coverTransform = `scale(1, ${MONTH_CARD_HEIGHT / MONTH_COVER_SOURCE_HEIGHT})`;
+  const contents = (
+    <>
+      <View
+        style={StyleSheet.absoluteFill}
+        aria-hidden={true}
+        importantForAccessibility="no"
+        pointerEvents="none"
+      >
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox={`0 0 ${MONTH_CARD_WIDTH} ${MONTH_CARD_HEIGHT}`}
+          preserveAspectRatio="none"
+        >
+          <Defs>
+            <ClipPath id={clipId}>
+              <Path d={SQUIRCLE_PATH} transform={coverTransform} />
+            </ClipPath>
+          </Defs>
+          {!month.hasData && <Path d={SQUIRCLE_PATH} transform={coverTransform} fill="#FFFFFF" />}
+          <Path
+            d={SQUIRCLE_PATH}
+            transform={coverTransform}
+            fill={coverColor}
+            fillOpacity={month.hasData ? 1 : 0.56}
+          />
+          <G clipPath={`url(#${clipId})`}>
+            <SvgText
+              x={164}
+              y={182}
+              fill={yearColor}
+              fillOpacity={month.hasData ? 1 : 0.45}
+              fontSize={174}
+              fontFamily="SFProRounded-Bold"
+              fontWeight={Platform.OS === 'android' ? undefined : 'bold'}
+              letterSpacing={-3}
+            >
+              {String(month.year).slice(-2)}
+            </SvgText>
+          </G>
+        </Svg>
+      </View>
+      <Text style={styles.monthTopLabel}>
+        {month.sample ? 'Sample recap' : month.hasData ? 'Monthly' : 'No activity'}
+      </Text>
+      <Text
+        style={styles.monthName}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
+        {month.monthName}
+      </Text>
+    </>
+  );
+  const layout = [styles.monthCard, { width }];
+
+  return month.hasData ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={month.sample ? `${label}, sample recap` : label}
+      onPress={() => onSelectMonth(month.monthKey)}
+      style={({ pressed }) => [layout, pressed && styles.pressed]}
+    >
+      {contents}
+    </Pressable>
+  ) : (
+    <View accessible accessibilityLabel={`${label}, no activity`} style={layout}>
+      {contents}
+    </View>
+  );
+}
 
 export function InsightsOverview({
-  thisMonth,
-  latestMonth,
-  pastMonths,
+  year,
+  recapMonths,
   onSelectMonth,
-  onToggleFixture,
   onOpenFlipbook,
-  flipbookCount = 0,
+  onOpenTrainingFocus,
+  onOpenChat,
 }: {
-  thisMonth: {
-    monthKey: string;
-    monthName: string;
-    year: number;
-    workoutCount: number;
-    durationSec: number;
-    durationLabel: string;
-  };
-  latestMonth: MonthSummary | null;
-  pastMonths: MonthSummary[];
+  year: number;
+  recapMonths: RecapCarouselMonth[];
   onSelectMonth: (monthKey: string) => void;
-  onToggleFixture?: () => void;
   onOpenFlipbook?: () => void;
-  flipbookCount?: number;
+  onOpenTrainingFocus?: () => void;
+  onOpenChat?: () => void;
 }) {
+  const { width: windowWidth } = useWindowDimensions();
+  const cardWidth = Math.max(1, windowWidth - SIDE_INSET - CARD_GAP - NEXT_CARD_PEEK);
+  const coverScale = cardWidth / MONTH_CARD_WIDTH;
+  const yearlyCardHeight = MONTH_CARD_HEIGHT * coverScale + YEARLY_CARD_EXTRA_HEIGHT;
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
@@ -37,192 +251,67 @@ export function InsightsOverview({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="FITLENS / INSIGHTS"
-            onPress={onToggleFixture}
-          >
-            <Text style={styles.eyebrow}>FITLENS / INSIGHTS</Text>
-          </Pressable>
-          <Text style={styles.title}>
-            {'Your activity,\nin perspective.'}
-          </Text>
-          <Text style={styles.subtitle}>
-            Your movement. Your milestones. Your story.
-          </Text>
-        </View>
-
-        {/* This Month Compact Summary */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>This month</Text>
-            <Text style={styles.sectionNote}>So far</Text>
-          </View>
-
-          <View style={styles.thisMonthCard} accessible accessibilityRole="summary">
-            <View style={styles.thisMonthCol}>
-              <Text style={styles.thisMonthNum}>{thisMonth.workoutCount}</Text>
-              <Text style={styles.thisMonthLabel}>workouts</Text>
-            </View>
-
-            <View style={styles.thisMonthDivider} />
-
-            <View style={styles.thisMonthCol}>
-              <Text style={styles.thisMonthNum}>{thisMonth.durationLabel}</Text>
-              <Text style={styles.thisMonthLabel}>total training</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* My Activity Recaps Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.recapsSectionTitle}>My Activity Recaps</Text>
-          </View>
-
-          {latestMonth ? (
-            <>
-              {/* Featured Latest Completed Month Card */}
-              {(() => {
-                const twoDigitYear = String(latestMonth.year).slice(-2);
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${latestMonth.monthName} ${latestMonth.year} Monthly`}
-                    onPress={() => onSelectMonth(latestMonth.monthKey)}
-                    style={({ pressed }) => [
-                      styles.featuredCard,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    {/* SVG Squircle background and oversized pure font year artwork */}
-                    <View
-                      style={StyleSheet.absoluteFill}
-                      aria-hidden={true}
-                      importantForAccessibility="no"
-                      pointerEvents="none"
-                    >
-                      <Svg width="100%" height="100%" viewBox="0 0 352 200">
-                        <Defs>
-                          <ClipPath id="cardSquircle">
-                            <Path d={SQUIRCLE_PATH} />
-                          </ClipPath>
-                        </Defs>
-                        <G clipPath="url(#cardSquircle)">
-                          <Rect width={352} height={200} fill="#FB8C3C" />
-                          <SvgText
-                            x={152}
-                            y={202}
-                            fill="#DF7328"
-                            fontSize={190}
-                            fontFamily="SFProRounded-Bold"
-                            fontWeight={Platform.OS === 'android' ? undefined : 'bold'}
-                            letterSpacing={-3}
-                          >
-                            {twoDigitYear}
-                          </SvgText>
-                        </G>
-                      </Svg>
-                    </View>
-
-                    {/* Top Label */}
-                    <Text style={styles.featuredTopLabel}>Monthly</Text>
-
-                    {/* Dominant month name near bottom */}
-                    <Text
-                      style={styles.featuredMonthName}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.75}
-                    >
-                      {latestMonth.monthName}
-                    </Text>
-                  </Pressable>
-                );
-              })()}
-
-              {/* Past Recaps Archive */}
-              <View style={styles.archiveSection}>
-                <Text style={styles.archiveTitle}>Past recaps</Text>
-
-                {pastMonths.length > 0 ? (
-                  <View style={styles.archiveList}>
-                    {pastMonths.map((m) => (
-                      <Pressable
-                        key={m.monthKey}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${m.monthName} ${m.year} Monthly Recap, ${m.workoutCount} workouts`}
-                        onPress={() => onSelectMonth(m.monthKey)}
-                        style={({ pressed }) => [
-                          styles.archiveCard,
-                          pressed && styles.archiveCardPressed,
-                        ]}
-                      >
-                        <View style={styles.archiveCardLeft}>
-                          <Text style={styles.archiveMonthName}>
-                            {`${m.monthName} ${m.year}`}
-                          </Text>
-                          <Text style={styles.archiveStatsText}>
-                            {`${m.workoutCount} workouts · ${formatTimeTrained(m.durationSec).label}`}
-                          </Text>
-                        </View>
-                        <Text style={styles.archiveChevron}>›</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                ) : (
-                  <Text style={styles.archiveEmptyText}>
-                    Earlier completed months with logged workouts will appear here.
-                  </Text>
-                )}
-              </View>
-            </>
-          ) : (
-            /* Concise Empty State */
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>No monthly recaps yet</Text>
-              <Text style={styles.emptyDesc}>
-                Complete workouts this month to unlock your monthly recap next month.
-              </Text>
-            </View>
+        <View style={styles.heading}>
+          <Text accessibilityRole="header" style={styles.title}>Insights</Text>
+          {onOpenChat && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ask FitLens"
+              onPress={onOpenChat}
+              style={({ pressed }) => [styles.chatButton, pressed && styles.pressed]}
+            >
+              <GeminiSpark size={24} />
+            </Pressable>
           )}
         </View>
 
-        {/* Yearly Flipbook Entry */}
-        {onOpenFlipbook ? (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Yearly Recap</Text>
-              <Text style={styles.sectionNote}>Flipbook</Text>
-            </View>
+        {onOpenTrainingFocus ? (
+          <View style={styles.insetSection}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Training Focus</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${thisMonth.year} Workout Flipbook`}
-              onPress={onOpenFlipbook}
-              style={({ pressed }) => [
-                styles.flipbookCard,
-                pressed && styles.pressed,
-              ]}
+              accessibilityLabel={FOCUS_CARD_TITLE}
+              onPress={onOpenTrainingFocus}
+              style={({ pressed }) => [styles.focusCard, pressed && styles.pressed]}
             >
-              <View style={styles.flipbookTextCol}>
-                <Text style={styles.flipbookEyebrow}>YEAR IN MOTION</Text>
-                <Text style={styles.flipbookTitle}>{`${thisMonth.year} Flipbook`}</Text>
-                <Text style={styles.flipbookSub}>
-                  {flipbookCount >= 4
-                    ? `${flipbookCount} workout moments ready to play`
-                    : 'Tap to preview Locket-style yearly rewind'}
-                </Text>
-              </View>
-              <View style={styles.flipbookPlayBadge}>
-                <Text style={styles.flipbookPlayIcon}>▶</Text>
-              </View>
+              <RecapCardBackground
+                fill="#FFFAF8"
+                outline="#FADFD7"
+                coverScale={coverScale}
+                showFocusArtwork
+              />
+              <Text style={styles.focusTitle}>{FOCUS_CARD_TITLE}</Text>
             </Pressable>
           </View>
         ) : null}
 
-        <Text style={styles.sampleNote}>Workout history data</Text>
+        <View>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, styles.carouselTitle]}>
+            My Activity Recaps
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={cardWidth + CARD_GAP}
+            contentContainerStyle={styles.carouselContent}
+          >
+            {onOpenFlipbook && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Thong’s Activity Recap ${year}`}
+                onPress={onOpenFlipbook}
+                style={({ pressed }) => [{ width: cardWidth, height: yearlyCardHeight }, pressed && styles.pressed]}
+              >
+                <YearlyRecapCover year={year} width={MONTH_CARD_WIDTH} height={MONTH_CARD_HEIGHT + YEARLY_CARD_EXTRA_HEIGHT} />
+              </Pressable>
+            )}
+            {recapMonths.map((month) => (
+              <MonthlyCard key={month.monthKey} month={month} width={cardWidth} onSelectMonth={onSelectMonth} />
+            ))}
+          </ScrollView>
+        </View>
+        <TrainingGuides />
       </ScrollView>
     </SafeAreaView>
   );
@@ -231,263 +320,91 @@ export function InsightsOverview({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F0F2EB', // Home/DevHub background
+    backgroundColor: '#F0F2EB',
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    gap: 22,
     paddingTop: 16,
     paddingBottom: 20,
   },
-  header: {
-    marginBottom: 20,
-  },
-  eyebrow: {
-    ...insightsText('bold'),
-    fontSize: 10,
-    color: '#6E7C69',
-    letterSpacing: 2,
-    marginBottom: 10,
-  },
   title: {
-    ...insightsRounded('heavy'),
-    fontSize: 32,
+    ...insightsRounded('bold'),
     color: '#27362D',
+    fontSize: 32,
     lineHeight: 38,
-    letterSpacing: -0.8,
+    letterSpacing: 0.1,
   },
-  subtitle: {
-    ...insightsText('regular'),
-    fontSize: 13.5,
-    color: '#6A7764',
-    marginTop: 6,
-    lineHeight: 18,
-  },
-  section: {
-    marginTop: 18,
-  },
-  sectionHeader: {
+  heading: {
+    marginHorizontal: SIDE_INSET,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+  },
+  chatButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: '#E5EBDD',
+  },
+  insetSection: {
+    marginHorizontal: SIDE_INSET,
   },
   sectionTitle: {
-    ...insightsRounded('bold'),
-    fontSize: 16.5,
-    color: '#27362D',
-    letterSpacing: -0.2,
-  },
-  recapsSectionTitle: {
-    ...insightsRounded('bold'),
-    fontSize: 21,
-    color: '#1C231E',
-    letterSpacing: -0.3,
-  },
-  sectionNote: {
-    ...insightsText('semibold'),
-    fontSize: 11.5,
-    color: '#74806E',
-  },
-  thisMonthCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    borderWidth: 1,
-    borderColor: '#E2E8DC',
-    elevation: 1,
-  },
-  thisMonthCol: {
-    alignItems: 'center',
-  },
-  thisMonthNum: {
-    ...insightsRounded('heavy'),
-    fontSize: 25,
-    color: '#27362D',
-    letterSpacing: -0.4,
-  },
-  thisMonthLabel: {
-    ...insightsText('semibold'),
-    fontSize: 11.5,
-    color: '#6E7C69',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 2,
-  },
-  thisMonthDivider: {
-    width: 1,
-    height: 38,
-    backgroundColor: '#E6ECE0',
-  },
-  featuredCard: {
-    aspectRatio: 352 / 200,
-    width: '100%',
-    borderRadius: 32,
-    position: 'relative',
-    overflow: 'hidden',
-    marginBottom: 20,
-  },
-  yearArtworkContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 0,
-    pointerEvents: 'none',
-  },
-  featuredTopLabel: {
     ...insightsRounded('semibold'),
-    fontSize: 17,
-    color: '#000000',
-    position: 'absolute',
-    top: 20,
-    left: 22,
-    zIndex: 2,
-    includeFontPadding: false,
-  },
-  featuredMonthName: {
-    ...insightsRounded('bold'),
-    fontSize: 48,
-    lineHeight: 54,
-    color: '#000000',
-    letterSpacing: 0.4,
-    position: 'absolute',
-    bottom: 18,
-    left: 22,
-    zIndex: 2,
-    maxWidth: '85%',
-    includeFontPadding: false,
-  },
-  archiveSection: {
-    marginTop: 18,
-  },
-  archiveTitle: {
-    ...insightsText('bold'),
-    fontSize: 13,
-    color: '#505B70',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: 8,
-  },
-  archiveList: {
-    gap: 8,
-  },
-  archiveEmptyText: {
-    fontSize: 13,
-    color: '#6E7C69',
-    fontStyle: 'italic',
-    paddingVertical: 8,
-  },
-  archiveCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: '#E4EAE0',
-    elevation: 1,
-  },
-  archiveCardPressed: {
-    backgroundColor: '#F5F7F2',
-  },
-  archiveCardLeft: {
-    gap: 2,
-  },
-  archiveMonthName: {
-    ...insightsRounded('bold'),
-    fontSize: 16,
+    fontSize: 16.5,
+    letterSpacing: 0.3,
     color: '#27362D',
-  },
-  archiveStatsText: {
-    ...insightsText('regular'),
-    fontSize: 12.5,
-    color: '#6E7C69',
-  },
-  archiveChevron: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#4F68D5',
-  },
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E4EAE0',
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#27362D',
-    marginBottom: 6,
-  },
-  emptyDesc: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#6E7C69',
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  sampleNote: {
-    textAlign: 'center',
-    fontSize: 11,
-    color: '#7B8574',
-    marginTop: 22,
     marginBottom: 10,
+  },
+  carouselTitle: {
+    marginHorizontal: SIDE_INSET,
+  },
+  carouselContent: {
+    alignItems: 'flex-end',
+    paddingHorizontal: SIDE_INSET,
+    gap: CARD_GAP,
+  },
+  monthCard: {
+    aspectRatio: MONTH_CARD_WIDTH / MONTH_CARD_HEIGHT,
+  },
+  monthTopLabel: {
+    ...insightsText('medium'),
+    position: 'absolute',
+    top: 17,
+    left: 21,
+    color: '#26302A',
+    fontSize: 15,
+    includeFontPadding: false,
+  },
+  monthName: {
+    ...insightsRounded('bold'),
+    position: 'absolute',
+    bottom: 15,
+    left: 21,
+    maxWidth: '85%',
+    color: '#000000',
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: 0.4,
+    includeFontPadding: false,
   },
   pressed: {
     opacity: 0.88,
   },
-  flipbookCard: {
-    backgroundColor: '#161B26',
-    borderRadius: 22,
-    paddingVertical: 18,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 14,
-  },
-  flipbookTextCol: {
-    flex: 1,
-    gap: 3,
-  },
-  flipbookEyebrow: {
-    ...insightsText('bold'),
-    fontSize: 10,
-    letterSpacing: 1.4,
-    color: '#A5B4FC',
-  },
-  flipbookTitle: {
-    ...insightsRounded('bold'),
-    fontSize: 20,
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
-  },
-  flipbookSub: {
-    ...insightsText('regular'),
-    fontSize: 12.5,
-    color: '#9CA3AF',
-  },
-  flipbookPlayBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center',
+  focusCard: {
+    minHeight: 94,
     justifyContent: 'center',
+    paddingHorizontal: 19,
+    paddingVertical: 15,
   },
-  flipbookPlayIcon: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    marginLeft: 2,
+  focusTitle: {
+    ...insightsRounded('semibold'),
+    color: '#1C231E',
+    fontSize: 19,
+    letterSpacing: 0.2,
+    maxWidth: '72%',
+    transform: [{ translateY: -4 }],
   },
 });

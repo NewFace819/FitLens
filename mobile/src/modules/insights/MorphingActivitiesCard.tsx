@@ -1,9 +1,9 @@
 /**
- * MorphingActivitiesCard — High-FPS (120Hz) Locket Calendar Grid <-> Gentler Streak Activities.
+ * MorphingActivitiesCard — Locket Calendar Grid <-> Gentler Streak Activities.
  *
  * Performance Architecture:
  * - Single Skia <Canvas> draws all 28-31 cells (rest circles + morphing superellipse active cells
- *   + clipped photo thumbnails) in 1 GPU pass with zero per-frame JS allocations.
+ *   + clipped photo thumbnails) without resizing the drawing surface during the morph.
  * - Precomputed UNIT_CIRCLE_PATH <-> UNIT_SQUIRCLE_PATH performs 1 C++ interpolate() per frame.
  * - Single composed Gesture.Exclusive(pan, tap) handles both horizontal morph scrubbing and cell taps.
  */
@@ -201,6 +201,9 @@ export function MorphingActivitiesCard({
   onSelectDay,
   onOpenWorkoutRecap,
   onOpenMoment,
+  photoHighlightCount = 0,
+  samplePhotoHighlights = false,
+  onOpenPhotoHighlights,
 }: {
   recap: MonthlyRecapData;
   visible?: boolean;
@@ -208,6 +211,9 @@ export function MorphingActivitiesCard({
   onSelectDay?: (day: number) => void;
   onOpenWorkoutRecap?: (historyId: string) => void;
   onOpenMoment?: (moment: MomentOriginState) => void;
+  photoHighlightCount?: number;
+  samplePhotoHighlights?: boolean;
+  onOpenPhotoHighlights?: () => void;
 }) {
   const stageRef = useRef<ComponentRef<typeof View>>(null);
   const [containerWidth, setContainerWidth] = useState(295);
@@ -217,6 +223,8 @@ export function MorphingActivitiesCard({
 
   const progress = useSharedValue(0);
   const startProgress = useSharedValue(0);
+  const startTranslationX = useSharedValue(0);
+  const targetMode = useSharedValue<0 | 1>(0);
   const revealProgress = useSharedValue(IS_JEST_ENV ? 1 : 0);
   const hasRevealedRef = useRef<boolean>(IS_JEST_ENV);
 
@@ -304,10 +312,11 @@ export function MorphingActivitiesCard({
 
   const snapToMode = useCallback(
     (target: 0 | 1) => {
+      targetMode.value = target;
       progress.value = withSpring(target, SPRING_CONFIG);
       setActiveMode(target === 1 ? 'gentler' : 'locket');
     },
-    [progress],
+    [progress, targetMode],
   );
 
   const handleTapCoordinates = useCallback(
@@ -360,16 +369,21 @@ export function MorphingActivitiesCard({
     const pan = Gesture.Pan()
       .activeOffsetX([-8, 8])
       .failOffsetY([-10, 10])
-      .onBegin(() => {
+      .onStart((e) => {
         cancelAnimation(progress);
         startProgress.value = progress.value;
+        startTranslationX.value = e.translationX;
       })
       .onUpdate((e) => {
         const span = Math.max(120, bounds.safeW * 0.45);
-        const next = startProgress.value - e.translationX / span;
+        const next = startProgress.value - (e.translationX - startTranslationX.value) / span;
         progress.value = Math.max(0, Math.min(1, next));
       })
-      .onEnd((e) => {
+      .onEnd((e, success) => {
+        if (!success) {
+          progress.value = withSpring(targetMode.value, SPRING_CONFIG);
+          return;
+        }
         let target: 0 | 1;
         if (e.velocityX < -280) {
           target = 1;
@@ -379,7 +393,10 @@ export function MorphingActivitiesCard({
           target = progress.value >= 0.42 ? 1 : 0;
         }
         progress.value = withSpring(target, SPRING_CONFIG);
-        runOnJS(setActiveMode)(target === 1 ? 'gentler' : 'locket');
+        if (target !== targetMode.value) {
+          targetMode.value = target;
+          runOnJS(setActiveMode)(target === 1 ? 'gentler' : 'locket');
+        }
       });
 
     const tap = Gesture.Tap().onEnd((e, success) => {
@@ -389,17 +406,17 @@ export function MorphingActivitiesCard({
     });
 
     return Gesture.Exclusive(pan, tap);
-  }, [bounds.safeW, handleTapCoordinates, progress, startProgress]);
+  }, [bounds.safeW, handleTapCoordinates, progress, startProgress, startTranslationX, targetMode]);
 
-  const stageStyle = useAnimatedStyle(() => {
-    const h = interpolate(
+  const stageHeight = useDerivedValue(() =>
+    interpolate(
       progress.value,
       [0, 1],
       [bounds.height0, bounds.height1],
       Extrapolation.CLAMP,
-    );
-    return { height: h };
-  });
+    ),
+  );
+  const stageStyle = useAnimatedStyle(() => ({ height: stageHeight.value }));
 
   const locketSubStyle = useAnimatedStyle(() => ({
     opacity: interpolate(progress.value, [0, 0.48], [1, 0], Extrapolation.CLAMP),
@@ -420,6 +437,7 @@ export function MorphingActivitiesCard({
           Extrapolation.CLAMP,
         ),
       },
+      { translateY: (stageHeight.value - bounds.height1) / 2 },
     ],
   }));
 
@@ -452,12 +470,11 @@ export function MorphingActivitiesCard({
     capturedMomentsCount > 0
       ? `${capturedMomentsCount} captured moment${capturedMomentsCount !== 1 ? 's' : ''}`
       : recap.activityMix.subCountLabel;
+  const showPhotoLink = activeMode === 'locket' && photoHighlightCount > 0 && onOpenPhotoHighlights;
 
   return (
     <View
       style={styles.card}
-      accessible
-      accessibilityRole="summary"
     >
       {/* Preload unique Skia photo textures once into memory */}
       {uniquePhotoEntries.map(([key, source]) => (
@@ -486,29 +503,41 @@ export function MorphingActivitiesCard({
       />
 
       <View style={styles.subCountWrap}>
-        <Animated.Text
-          style={[styles.subCountText, styles.subCountLayer, locketSubStyle]}
-          numberOfLines={1}
-        >
-          {locketSubLabel}
-        </Animated.Text>
-        <Animated.Text
-          style={[styles.subCountText, styles.subCountLayer, gentlerSubStyle]}
-          numberOfLines={1}
-        >
-          {recap.activityMix.subCountLabel}
-        </Animated.Text>
+        <Animated.View style={[styles.subCountLayer, gentlerSubStyle]} pointerEvents="none">
+          <Text style={styles.subCountText} importantForAccessibility={activeMode === 'gentler' ? 'auto' : 'no'} numberOfLines={1}>
+            {recap.activityMix.subCountLabel}
+          </Text>
+        </Animated.View>
+        {showPhotoLink ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open photo highlights"
+            onPress={onOpenPhotoHighlights}
+            hitSlop={9}
+            style={styles.photoHighlightsTarget}
+          >
+            <Animated.Text style={[styles.subCountText, styles.photoHighlightsLink, locketSubStyle]} numberOfLines={1}>
+              {samplePhotoHighlights
+                ? 'See sample photo highlights ›'
+                : `See ${photoHighlightCount} photo highlight${photoHighlightCount === 1 ? '' : 's'} ›`}
+            </Animated.Text>
+          </Pressable>
+        ) : (
+          <Animated.Text style={[styles.subCountText, styles.subCountLayer, locketSubStyle]} importantForAccessibility={activeMode === 'locket' ? 'auto' : 'no'} numberOfLines={1}>
+            {locketSubLabel}
+          </Animated.Text>
+        )}
       </View>
 
       {/* Single-Canvas Interactive Morph Stage */}
       <View ref={stageRef} collapsable={false}>
         <GestureDetector gesture={composedGesture}>
           <Animated.View
-            testID="morphing-activities-stage"
             onLayout={handleLayout}
+            testID="morphing-activities-stage"
             style={[styles.stage, stageStyle]}
           >
-            <Canvas style={StyleSheet.absoluteFill}>
+            <Canvas style={[styles.canvas, { height: Math.max(bounds.height0, bounds.height1) }]}>
               {restCells.map((cell) => (
                 <SkiaRestDot
                   key={cell.key}
@@ -543,7 +572,11 @@ export function MorphingActivitiesCard({
               pointerEvents="none"
               style={[
                 styles.legendColumn,
-                { left: bounds.gridW1 + 26, width: Math.max(76, bounds.safeW - bounds.gridW1 - 26) },
+                {
+                  left: bounds.gridW1 + 26,
+                  width: Math.max(76, bounds.safeW - bounds.gridW1 - 26),
+                  height: bounds.height1,
+                },
                 legendContainerStyle,
               ]}
             >
@@ -643,15 +676,26 @@ const styles = StyleSheet.create({
     color: '#88888A',
     includeFontPadding: false,
   },
+  photoHighlightsLink: {
+    color: '#365C47',
+  },
+  photoHighlightsTarget: {
+    flex: 1,
+  },
   stage: {
     width: '100%',
     position: 'relative',
     overflow: 'hidden',
   },
+  canvas: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
   legendColumn: {
     position: 'absolute',
     top: 0,
-    bottom: 0,
     justifyContent: 'center',
     gap: 10,
   },

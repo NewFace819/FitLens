@@ -115,9 +115,17 @@ export function safeCandidates(store: Pick<AppStore, 'listWorkouts' | 'estimateM
 }
 
 
-export function buildRequest(draft: Draft, experience: string | undefined, candidates: Candidate[]) {
+/** First weekday (0 = Monday) still open in the draft's week: days before today are over. */
+export function firstDayOffset(weekDates: string[], today: string): number {
+  if (!weekDates.length || today <= weekDates[0]) return 0;
+  const i = weekDates.indexOf(today);
+  return i < 0 ? 6 : i;
+}
+
+export function buildRequest(draft: Draft, experience: string | undefined, candidates: Candidate[], firstDay = 0) {
   return {
     week_start: draft.weekStart,
+    first_day_offset: firstDay,
     profile: {
       goal: draft.profile.goal,
       experience: (EXPERIENCES as readonly string[]).includes(experience ?? '') ? experience : 'beginner',
@@ -128,7 +136,8 @@ export function buildRequest(draft: Draft, experience: string | undefined, candi
     },
     adjust: {
       reason: draft.adjust.reason,
-      days_per_week: draft.adjust.daysPerWeek,
+      // Only as many sessions as the on-device draft could fit (fewer late in the week).
+      days_per_week: draft.sessions.length,
       minutes: Math.min(120, Math.max(10, Math.round(draft.adjust.minutes))),
     },
     candidates,
@@ -136,7 +145,7 @@ export function buildRequest(draft: Draft, experience: string | undefined, candi
 }
 
 /** Checks the server answer against the request again; returns null if anything is off. */
-export function readResponse(body: unknown, draft: Draft, candidates: Candidate[], weekDates: string[]): AiSuggestion | null {
+export function readResponse(body: unknown, draft: Draft, candidates: Candidate[], weekDates: string[], firstDay = 0): AiSuggestion | null {
   if (!body || typeof body !== 'object') return null;
   const b = body as { summary?: unknown; model?: unknown; sessions?: unknown };
   if (typeof b.summary !== 'string' || !b.summary.trim() || !Array.isArray(b.sessions)) return null;
@@ -146,11 +155,12 @@ export function readResponse(body: unknown, draft: Draft, candidates: Candidate[
   for (const raw of b.sessions) {
     const s = raw as { workout_id?: unknown; date?: unknown; reason?: unknown };
     if (typeof s.workout_id !== 'string' || !ids.has(s.workout_id)) return null;
-    if (typeof s.date !== 'string' || !weekDates.includes(s.date) || reasons[s.date] !== undefined) return null;
+    if (typeof s.date !== 'string' || !weekDates.slice(firstDay).includes(s.date) || reasons[s.date] !== undefined) return null;
     reasons[s.date] = typeof s.reason === 'string' ? s.reason.trim().slice(0, 120) : '';
-    sessions.push({ workoutId: s.workout_id, date: s.date, time: null });
+    // Same training time as the on-device draft (Build my week's "When do you usually train?").
+    sessions.push({ workoutId: s.workout_id, date: s.date, time: draft.sessions[0]?.time ?? null });
   }
-  if (sessions.length !== draft.adjust.daysPerWeek) return null;
+  if (sessions.length !== draft.sessions.length) return null;
   sessions.sort((a, z) => (a.date < z.date ? -1 : 1));
   return {
     draft: { ...draft, sessions },
@@ -188,13 +198,15 @@ export async function suggestWeek(opts: SuggestOptions): Promise<AiSuggestion | 
   if (!baseUrl || !draft.sessions.length || aiUsesLeft(today) <= 0) return null;
   const candidates = safeCandidates(store, draft);
   if (!candidates.length) return null;
+  const weekDates = store.weekDates(draft.weekStart);
+  const firstDay = firstDayOffset(weekDates, today);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/v1/plan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-FitLens-Install': getInstallId() },
-      body: JSON.stringify(buildRequest(draft, experience, candidates)),
+      body: JSON.stringify(buildRequest(draft, experience, candidates, firstDay)),
       signal: controller.signal,
     });
     if (!res.ok) {
@@ -205,7 +217,7 @@ export async function suggestWeek(opts: SuggestOptions): Promise<AiSuggestion | 
       return null;
     }
     const body = (await res.json()) as { left_this_week?: unknown };
-    const result = readResponse(body, draft, candidates, store.weekDates(draft.weekStart));
+    const result = readResponse(body, draft, candidates, weekDates, firstDay);
     if (!result) return null;
     const serverLeft = typeof body.left_this_week === 'number' ? body.left_this_week : null;
     return { ...result, left: recordAiUse(today, serverLeft) };

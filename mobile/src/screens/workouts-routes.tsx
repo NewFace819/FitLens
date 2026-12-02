@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getNextWeekAdjustment } from '../modules/checkin/next-week';
 import { getProfile, saveProfilePreferences } from '../modules/profile/profile';
+import { enableDefaultReminderIfUnset } from '../modules/reminders/reminders';
 import { getStore } from '../modules/workouts/store';
 import { aiUsesLeft, suggestWeek, wakeBackend } from '../modules/workouts/ai-plan';
 import { AI_WEEKLY_LIMIT, PLAN_API_URL } from '../shared/config';
@@ -72,6 +73,7 @@ export function PlanRoute() {
   useStore();
   const nav = useAppNavigation();
   useEffect(() => wakeBackend(PLAN_API_URL), []);
+  const build = useAppRoute<'Plan'>().params?.build === true;
   return (
     <SafeAreaView style={style} edges={['top', 'bottom']}>
       <TopBar title="Plan" />
@@ -86,6 +88,9 @@ export function PlanRoute() {
           ? (draft, experience) => suggestWeek({ baseUrl: PLAN_API_URL, store: getStore(), draft, experience, today: getStore().todayStr() })
           : undefined}
         aiLimit={PLAN_API_URL ? { left: () => aiUsesLeft(getStore().todayStr()), perWeek: AI_WEEKLY_LIMIT } : undefined}
+        openBuilder={build}
+        onBuilderOpened={() => nav.setParams({ build: undefined })}
+        onTimedPlan={enableDefaultReminderIfUnset}
       />
     </SafeAreaView>
   );

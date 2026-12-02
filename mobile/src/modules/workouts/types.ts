@@ -20,6 +20,8 @@ export type Session = { id: string; workoutId: string; date: string; time: strin
 
 export type Profile = {
   goal: Goal;
+  /** beginner → shortest suitable workouts first; intermediate/advanced → the longest that fit. */
+  experience?: 'beginner' | 'intermediate' | 'advanced';
   daysPerWeek: 2 | 3 | 4 | 5;
   minutes: number;
   equipment: Equipment[];
@@ -32,7 +34,10 @@ export type Draft = {
   profile: Profile;
   adjust: DraftAdjust;
   sessions: { workoutId: string; date: string; time: string | null }[];
+  /** Sessions wanted that didn't fit because those days of the week are already over. */
+  missedDays?: number;
 };
+export type DraftOptions = { fromDate?: string; /** HH:MM for every session; null = no set time. */ time?: string | null };
 
 export type MutationResult<T> = { ok: true } & T | { ok: false; reason: string };
 
@@ -50,7 +55,8 @@ export type AppStore = {
   addSession(data: { workoutId: string; date: string; time?: string | null }): { ok: true; session: Session } | { ok: false; reason: string };
   removeSession(id: string): boolean;
   markSessionDone(id: string): Session | null;
-  copyWeek(from: string, to: string): { ok: true; created: Session[]; skipped: number } | { ok: false; reason: string };
+  /** replace: remove the target week's planned sessions first (done ones stay). `removed` counts them. */
+  copyWeek(from: string, to: string, options?: { replace?: boolean }): { ok: true; created: Session[]; skipped: number; removed: number } | { ok: false; reason: string };
   estimateMinutes(w: Pick<Workout, 'items'>): number;
   weekStartOf(date: string): string | null;
   weekDates(weekStart: string): string[];
@@ -58,7 +64,8 @@ export type AppStore = {
   exerciseName(id: string): string;
   todayStr(now?: Date): string;
   /** loadAdjust: Tu's getLoadAdjustForWeek(weekStart), -0.3 … +0.1 (0 = no change). */
-  generateDraft(profile: Partial<Profile>, weekStart: string, loadAdjust?: number): Draft | null;
+  /** options.fromDate: never plan a session before this day (today). */
+  generateDraft(profile: Partial<Profile>, weekStart: string, loadAdjust?: number, options?: DraftOptions): Draft | null;
   applyDraft(draft: Draft): { ok: boolean; added?: number; skipped?: number; reason?: string };
 };
 

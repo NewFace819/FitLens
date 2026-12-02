@@ -11,6 +11,16 @@ import {
 import { Activity as Entry, activityTypes, validateActivity } from './activity';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { Button } from '../home/primitives';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { addDays, toDateKey } from '../../shared/dates';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** "Mon, Dec 1" without depending on the phone's language settings. */
+const dayText = (key: string) => {
+  const d = new Date(key + 'T12:00:00');
+  return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+};
 export function ActivityScreen({
   date,
   save,
@@ -95,12 +105,7 @@ export function ActivityScreen({
           onChange={setName}
           placeholder={activityTypes[type]}
         />
-        <Field
-          label="Date · YYYY-MM-DD"
-          value={day}
-          onChange={setDay}
-          placeholder="YYYY-MM-DD"
-        />
+        <DayPicker value={day} onChange={setDay} />
         <View style={f.row}>
           <View style={{ flex: 1 }}>
             <Field
@@ -195,6 +200,44 @@ export function ActivityScreen({
     </View>
   );
 }
+/** Today / Yesterday / Other day… instead of typing YYYY-MM-DD. Future days can't be picked. */
+function DayPicker({ value, onChange }: { value: string; onChange: (day: string) => void }) {
+  const today = toDateKey(new Date());
+  const yesterday = addDays(today, -1);
+  const other = value !== today && value !== yesterday;
+  const pickOther = () => {
+    DateTimePickerAndroid.open({
+      value: new Date(value + 'T12:00:00'),
+      mode: 'date',
+      maximumDate: new Date(),
+      onChange: (event, date) => {
+        if (event.type === 'set' && date) onChange(toDateKey(date));
+      },
+    });
+  };
+  const chip = (label: string, selected: boolean, onPress: () => void, testID: string) => (
+    <Pressable
+      key={testID}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[f.dayChip, selected && f.dayChipOn]}>
+      <Text style={[f.dayChipText, selected && f.dayChipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: 7 }}>
+      <Text style={f.label}>When</Text>
+      <View style={f.dayRow}>
+        {chip('Today', value === today, () => onChange(today), 'activity-day-today')}
+        {chip('Yesterday', value === yesterday, () => onChange(yesterday), 'activity-day-yesterday')}
+        {chip(other ? dayText(value) : 'Other day…', other, pickOther, 'activity-day-other')}
+      </View>
+    </View>
+  );
+}
+
 function Field({
   label,
   value,
@@ -271,6 +314,11 @@ function ActivityGlyph({ type, color }: { type: string; color: string }) {
   );
 }
 const f = StyleSheet.create({
+  dayRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  dayChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: '#cdd6c5', backgroundColor: '#fffdf7' },
+  dayChipOn: { backgroundColor: '#29483b', borderColor: '#29483b' },
+  dayChipText: { fontSize: 14, fontWeight: '700', color: '#294638' },
+  dayChipTextOn: { color: '#fff9ec' },
   page: { gap: 20 },
   eyebrow: {
     fontSize: 10,
