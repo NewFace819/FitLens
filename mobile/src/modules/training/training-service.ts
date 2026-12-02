@@ -1,4 +1,4 @@
-import { toDateKey } from '../../shared/dates';
+import { toDateKey, weekStartOf } from '../../shared/dates';
 import { newId } from '../../shared/ids';
 import { KEYS, read, updateDurable } from '../../shared/storage';
 import { saveHistory, type HistoryEntry } from '../history/history';
@@ -6,6 +6,7 @@ import { getExercise } from '../workouts/exercises';
 import {
   getWorkout,
   getSession,
+  getWeekSchedule,
   markSessionDoneDurable,
 } from '../workouts/schedule';
 import { completedSets } from './training-model';
@@ -52,6 +53,17 @@ export async function saveActiveTraining(
   });
 }
 
+/**
+ * Today's planned session for this workout, if any. A workout started from the Workouts tab
+ * (not from the plan) still counts for the plan: finishing it marks that session done.
+ */
+export function plannedTodayFor(workoutId: string, nowMs = Date.now()) {
+  const today = toDateKey(new Date(nowMs));
+  return getWeekSchedule(weekStartOf(today))
+    .filter(s => s.date === today && s.status === 'planned' && s.workoutId === workoutId)
+    .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))[0] ?? null;
+}
+
 export async function beginWorkout(
   params: { workout?: string; session?: string; exercise?: string },
   restSec?: number,
@@ -84,7 +96,11 @@ export async function beginWorkout(
       ],
     };
   } else {
-    const scheduled = params.session ? getSession(params.session) : null;
+    const scheduled = params.session
+      ? getSession(params.session)
+      : params.workout
+        ? plannedTodayFor(params.workout, nowMs)
+        : null;
     if (params.session && !scheduled)
       throw new Error('Scheduled session no longer exists.');
     if (scheduled && params.workout && params.workout !== scheduled.workoutId)
