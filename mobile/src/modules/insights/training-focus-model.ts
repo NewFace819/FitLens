@@ -139,7 +139,7 @@ export interface TrainingFocusSummary {
   story: FocusStory;
 }
 
-interface MuscleMapping {
+export interface MuscleMapping {
   name: string;
   main: MuscleGroupId[];
   support: MuscleGroupId[];
@@ -369,7 +369,8 @@ export function getIntensityDescriptor(level: HeatLevel): string {
   return 'Rested';
 }
 
-function resolveMapping(exerciseId: string): MuscleMapping | null {
+/** Which muscles an exercise works (main and support). Also used by Plan (workouts/plan-muscles.ts). */
+export function resolveMapping(exerciseId: string): MuscleMapping | null {
   const direct = EXERCISE_MUSCLE_MAP[exerciseId];
   if (direct) return direct;
   const normalized = exerciseId.trim().toLowerCase();

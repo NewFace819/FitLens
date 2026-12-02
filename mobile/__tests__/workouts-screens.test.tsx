@@ -70,7 +70,16 @@ async function render() {
 const byId = (tree: ReactTestRenderer.ReactTestRenderer, id: string): ReactTestInstance =>
   tree.root.findByProps({ testID: id });
 const has = (tree: ReactTestRenderer.ReactTestRenderer, id: string) => tree.root.findAllByProps({ testID: id }).length > 0;
+// "Build my week" and "Copy to next week" live in the week menu (•••) once a week has sessions;
+// an empty week shows "Build my week" on its own card. Tests keep using the old ids.
+const MENU_ITEMS: Record<string, string> = { 'build-week': 'menu-build-week', 'copy-week': 'menu-copy-week' };
 const press = async (tree: ReactTestRenderer.ReactTestRenderer, id: string) => {
+  if (MENU_ITEMS[id] && !tree.root.findAllByProps({ testID: id }).length && tree.root.findAllByProps({ testID: 'week-menu' }).length) {
+    await ReactTestRenderer.act(async () => {
+      await byId(tree, 'week-menu').props.onPress();
+    });
+    id = MENU_ITEMS[id];
+  }
   await ReactTestRenderer.act(async () => {
     await byId(tree, id).props.onPress();
   });
@@ -289,7 +298,7 @@ test('Plan: set a time and move a session to another day; a clash is refused', a
   await press(tree, 'time-other'); // Android clock dialog
   expect(clock.open).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'time', is24Hour: true }));
   await press(tree, 'save-session');
-  expect(text(tree)).toContain('18:30 · ');
+  expect(text(tree)).toContain('· 18:30');
 
   await press(tree, ids[1]);
   await press(tree, 'day-chip-2026-11-10'); // same day as the first one
@@ -299,7 +308,7 @@ test('Plan: set a time and move a session to another day; a clash is refused', a
 
   await press(tree, 'time-19:00'); // a quick pick: a different time on that day is fine
   await press(tree, 'save-session');
-  expect(text(tree)).toContain('19:00 · ');
+  expect(text(tree)).toContain('· 19:00');
   expect(byId(tree, 'plan-status').props.children).toBe('Saved.');
 
   // Cancelling the clock keeps the time that was there.
@@ -307,7 +316,7 @@ test('Plan: set a time and move a session to another day; a clash is refused', a
   clock.nextTime = 'dismiss';
   await press(tree, 'time-other');
   await press(tree, 'save-session');
-  expect(text(tree)).toContain('19:00 · ');
+  expect(text(tree)).toContain('· 19:00');
 });
 
 test('Start: a workout opens the workout screen with its id; an empty workout cannot start', async () => {
@@ -652,4 +661,79 @@ test('areas with pain last week are ticked and locked for this week only, with a
 test('adjustNote falls back to a general reason when none comes with the adjustment', () => {
   expect(adjustNote('hard')).toBe('Last week felt hard. This week’s workouts are a bit shorter.');
   expect(adjustNote('easy', '  ')).toBe('Last week felt easy. This week’s workouts are a bit longer.');
+});
+
+describe('Plan redesign: muscles, compact days, menu', () => {
+  const hostCount = (tree: ReactTestRenderer.ReactTestRenderer, id: string) =>
+    tree.root.findAllByProps({ testID: id }).filter(n => typeof n.type === 'string').length;
+
+  test('an empty week shows one build card and compact rest rows, no muscle map', async () => {
+    const { tree } = await render();
+    await press(tree, 'tab-plan');
+    expect(hostCount(tree, 'plan-empty')).toBe(1);
+    expect(has(tree, 'week-muscles')).toBe(false);
+    expect(text(tree)).toContain('nothing planned yet');
+    expect(text(tree)).not.toContain('Add something if you feel like it');
+    expect(text(tree)).toContain('"Rest"');
+  });
+
+  test('a planned week shows the summary, the week heatmap and muscle chips on each card', async () => {
+    const { tree } = await render();
+    await press(tree, 'tab-plan');
+    await press(tree, 'add-2026-11-10');
+    await press(tree, 'pick-tpl-upper');
+    expect(has(tree, 'week-muscles')).toBe(true);
+    expect(text(tree)).toMatch(/0 of 1 done · \d+ min planned/);
+    const id = getStore().getWeekSchedule('2026-11-09')[0].id;
+    const chips = JSON.stringify(byId(tree, `muscles-${id}`).findAllByType(Text).map(t => t.props.children));
+    expect(chips).toContain('Shoulders'); // the two most-worked main muscles, then "+N"
+    expect(chips).toContain('"+"');
+    // An upper-body week leaves the legs untouched, and says so.
+    expect(JSON.stringify(byId(tree, 'week-untouched').props.children)).toContain('Quads');
+  });
+
+  test('tapping a session shows what it works, with the exercises behind it', async () => {
+    const { tree } = await render();
+    await press(tree, 'tab-plan');
+    await press(tree, 'add-2026-11-10');
+    await press(tree, 'pick-tpl-upper');
+    const id = getStore().getWeekSchedule('2026-11-09')[0].id;
+    await press(tree, `session-${id}`);
+    const sheet = JSON.stringify(tree.toJSON()).slice(JSON.stringify(tree.toJSON()).indexOf('session-muscles'));
+    expect(sheet).toContain('Main · ');
+    expect(sheet).toContain('Chest');
+    expect(sheet).toContain('Bench Press');
+  });
+
+  test("today's planned session has a Start button right on the card", async () => {
+    const { tree } = await render();
+    await press(tree, 'tab-plan');
+    await press(tree, `add-${TODAY}`);
+    await press(tree, 'pick-tpl-core');
+    const id = getStore().getWeekSchedule('2026-11-09')[0].id;
+    await press(tree, `start-${id}`);
+    expect(onStartSession).toHaveBeenCalledWith(id);
+  });
+
+  test('Rebuild this week replaces planned sessions instead of adding to them, and says so first', async () => {
+    const { tree } = await render();
+    await press(tree, 'tab-plan');
+    await press(tree, 'add-2026-11-14');
+    await press(tree, 'pick-tpl-core');
+    await press(tree, 'build-week'); // via the week menu now
+    await press(tree, 'preview-draft');
+    expect(has(tree, 'draft-replace-note')).toBe(true);
+    await press(tree, 'apply-draft');
+    const planned = getStore().getWeekSchedule('2026-11-09').filter(s => s.status === 'planned');
+    expect(planned).toHaveLength(3); // the suggested 3, not 3 + the old one
+    expect(byId(tree, 'plan-status').props.children).toContain('replacing 1 planned');
+  });
+
+  test('an empty week can copy last week in one tap', async () => {
+    const { tree } = await render();
+    getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-03', time: null });
+    await press(tree, 'tab-plan');
+    await press(tree, 'copy-last-week');
+    expect(getStore().getWeekSchedule('2026-11-09').map(s => s.date)).toEqual(['2026-11-10']);
+  });
 });
