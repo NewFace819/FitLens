@@ -34,7 +34,6 @@ import {
   INTRO_FPS,
   keys,
   ramp,
-  smooth,
   stripPosition,
   titleZoom,
   TUNNEL_TILE_COUNT,

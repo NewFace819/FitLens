@@ -20,9 +20,10 @@ import { buildYearlyMoments } from '../modules/insights/yearly-moments';
 import { collectYearlyEnergy } from '../modules/insights/yearly-activity-chapters';
 import { summarizeYearlyWorkouts } from '../modules/insights/yearly-workout-story';
 import { getHistory } from '../modules/history/history';
+import { getActivities } from '../modules/activity/activity';
 import { getProfile } from '../modules/profile/profile';
 import { buildFlipbookMoments } from '../modules/insights/sample-moments';
-import { toDateKey } from '../shared/dates';
+import { toDateKey, toLocalDate } from '../shared/dates';
 import { useStore } from '../ui/use-store';
 import {
   SAMPLE_DEC_HISTORY,
@@ -70,7 +71,18 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
   const todayKey = toDateKey(new Date());
   const currentMonthKey = todayKey.slice(0, 7);
   const currentYear = Number(todayKey.slice(0, 4));
-  const completedMonths = useMemo(() => getCompletedMonths(), [todayKey, storageVersion]);
+  const now = useMemo(() => toLocalDate(todayKey, '00:00'), [todayKey]);
+  // The synchronous getters read the shared store. Its revision invalidates this snapshot.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { history, activities } = useMemo(() => ({ history: getHistory(), activities: getActivities() }), [storageVersion]);
+  const completedMonths = useMemo(
+    () => getCompletedMonths(history, activities, now),
+    [history, activities, now],
+  );
+  const readMonthlyRecap = useCallback(
+    (monthKey: string) => getMonthlyRecap(monthKey, history, activities, now),
+    [history, activities, now],
+  );
   const recapMonths = useMemo(
     () => getRecapCarouselMonths(currentMonthKey, completedMonths, fixtureMonth),
     [currentMonthKey, completedMonths, fixtureMonth],
@@ -92,15 +104,15 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     if (!selectedMonthKey) return null;
     if (selectedMonthKey === fixtureMonth?.monthKey) {
       if (useReferenceFixture) {
-        return getMonthlyRecap(selectedMonthKey, REFERENCE_07_WORKOUTS, REFERENCE_07_ACTIVITIES);
+        return getMonthlyRecap(selectedMonthKey, REFERENCE_07_WORKOUTS, REFERENCE_07_ACTIVITIES, now);
       }
       if (selectedMonthKey === '2025-12') {
-        return getMonthlyRecap(selectedMonthKey, SAMPLE_DEC_HISTORY);
+        return getMonthlyRecap(selectedMonthKey, SAMPLE_DEC_HISTORY, activities, now);
       }
-      return getMonthlyRecap(selectedMonthKey, SAMPLE_SEP_HISTORY);
+      return getMonthlyRecap(selectedMonthKey, SAMPLE_SEP_HISTORY, activities, now);
     }
-    return getMonthlyRecap(selectedMonthKey);
-  }, [selectedMonthKey, fixtureMonth, useReferenceFixture, storageVersion]);
+    return readMonthlyRecap(selectedMonthKey);
+  }, [selectedMonthKey, fixtureMonth, useReferenceFixture, readMonthlyRecap, activities, now]);
 
   const { flipbookFrames, activityTotal, yearlyMoments, yearlyEnergy } = useMemo(() => {
     const keys = new Set<string>([
@@ -112,9 +124,9 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     const recaps = Array.from(keys)
       .map((k) => {
         if (useReferenceFixture && k === '2026-09') {
-          return getMonthlyRecap(k, REFERENCE_07_WORKOUTS, REFERENCE_07_ACTIVITIES);
+          return getMonthlyRecap(k, REFERENCE_07_WORKOUTS, REFERENCE_07_ACTIVITIES, now);
         }
-        return getMonthlyRecap(k);
+        return readMonthlyRecap(k);
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
     return {
@@ -123,7 +135,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
       yearlyEnergy: collectYearlyEnergy(recaps),
       activityTotal: recaps.reduce((total, recap) => total + recap.totalSessions, 0),
     };
-  }, [currentMonthKey, currentYear, completedMonths, useReferenceFixture, storageVersion]);
+  }, [currentMonthKey, currentYear, completedMonths, useReferenceFixture, readMonthlyRecap, now]);
 
   const yearlyWorkouts = useMemo(() => {
     if (!flipbookVisible) return undefined;
@@ -131,19 +143,19 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     const sample = [...REFERENCE_07_WORKOUTS, ...SAMPLE_SEP_HISTORY, ...SAMPLE_DEC_HISTORY]
       .map(entry => ({ ...entry, date: `${currentYear}${entry.date.slice(4)}` }));
     return {
-      personal: summarizeYearlyWorkouts(getHistory({ from: `${currentYear}-01-01`, to: todayKey }), currentYear),
+      personal: summarizeYearlyWorkouts(history.filter(entry => entry.date >= `${currentYear}-01-01` && entry.date <= todayKey), currentYear),
       sample: summarizeYearlyWorkouts(sample, currentYear),
     };
-  }, [currentYear, todayKey, storageVersion, flipbookVisible]);
+  }, [currentYear, todayKey, history, flipbookVisible]);
 
   const chatRecaps = useMemo(() => {
     if (!chat) return [];
     const available = new Set([currentMonthKey, ...completedMonths.map(month => month.monthKey)]);
     const contextRecap = chat.context?.recap;
     if (contextRecap) available.add(contextRecap.monthKey);
-    return Array.from(available).map(key => key === contextRecap?.monthKey ? contextRecap : getMonthlyRecap(key))
+    return Array.from(available).map(key => key === contextRecap?.monthKey ? contextRecap : readMonthlyRecap(key))
       .filter((recap): recap is NonNullable<typeof recap> => recap !== null);
-  }, [chat, completedMonths, currentMonthKey, storageVersion]);
+  }, [chat, completedMonths, currentMonthKey, readMonthlyRecap]);
 
   const chatModal = chat ? (
     <InsightsChat
