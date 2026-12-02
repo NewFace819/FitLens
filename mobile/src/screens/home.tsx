@@ -274,6 +274,16 @@ export default function HomeScreen({
                   date={logDate}
                   save={save}
                   enabled
+                  stepsForDate={dayKey =>
+                    dayKey === toDateKey(new Date()) && steps.status === 'steps'
+                      ? steps.steps
+                      : null
+                  }
+                  readCurrentSteps={async () => {
+                    const next = await readTodaySteps(healthAdapter);
+                    setSteps(next);
+                    return next.status === 'steps' ? next.steps : null;
+                  }}
                 />
               ) : overlay === 'steps' ? (
                 <StepsScreen today={steps} />

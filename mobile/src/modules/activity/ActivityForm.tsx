@@ -1,5 +1,5 @@
 import { newId } from '../../shared/ids';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Activity as Entry, activityTypes, validateActivity } from './activity';
+import { estimateMinutesFromSteps, stepsToDistanceKm } from './steps-distance';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { Button } from '../home/primitives';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -21,14 +22,23 @@ const dayText = (key: string) => {
   const d = new Date(key + 'T12:00:00');
   return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
 };
+const formatClock = (sec: number) =>
+  `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+
 export function ActivityScreen({
   date,
   save,
   enabled,
+  stepsForDate,
+  readCurrentSteps,
 }: {
   date: string;
   save: (e: Entry) => Promise<boolean>;
   enabled: boolean;
+  /** Optional known step count for a given YYYY-MM-DD (from Health Connect / local cache). */
+  stepsForDate?: (dayKey: string) => number | null;
+  /** Optional live Health Connect reader for today's total steps. */
+  readCurrentSteps?: () => Promise<number | null>;
 }) {
   const [type, setType] = useState<Entry['type']>('walk'),
     [name, setName] = useState(''),
@@ -38,9 +48,123 @@ export function ActivityScreen({
     [ascent, setAscent] = useState(''),
     [note, setNote] = useState(''),
     [effort, setEffort] = useState<Entry['effort']>(null),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [liveRun, setLiveRun] = useState<{ startedAt: number; baseSteps: number; currentSteps: number } | null>(null),
+    [liveSec, setLiveSec] = useState(0),
+    [syncNotice, setSyncNotice] = useState(''),
+    [syncing, setSyncing] = useState(false);
   const lock = useRef(false);
   const entryId = useRef<string | null>(null);
+  const todayKey = toDateKey(new Date());
+  const isStepActivity = type === 'run' || type === 'walk';
+  const knownDaySteps = stepsForDate ? stepsForDate(day) : null;
+
+  useEffect(() => {
+    if (!liveRun) return;
+    const tick = setInterval(() => {
+      setLiveSec(Math.max(0, Math.floor((Date.now() - liveRun.startedAt) / 1000)));
+    }, 1000);
+    const poll = setInterval(() => {
+      if (!readCurrentSteps) return;
+      readCurrentSteps()
+        .then(count => {
+          if (typeof count === 'number') {
+            setLiveRun(prev =>
+              prev ? { ...prev, currentSteps: Math.max(prev.baseSteps, count) } : null,
+            );
+          }
+        })
+        .catch(() => {});
+    }, 15000);
+    return () => {
+      clearInterval(tick);
+      clearInterval(poll);
+    };
+  }, [liveRun, readCurrentSteps]);
+
+  const applyStepsEstimate = (stepCount: number, mode: 'run' | 'walk', elapsedMin?: number) => {
+    const km = stepsToDistanceKm(stepCount, mode);
+    if (km > 0) setDistance(String(km));
+    if (elapsedMin !== undefined && elapsedMin > 0) {
+      setMinutes(String(elapsedMin));
+    } else if (!minutes.trim() && stepCount > 0) {
+      setMinutes(String(estimateMinutesFromSteps(stepCount, mode)));
+    }
+    setSyncNotice(
+      `Synced ${stepCount.toLocaleString('en')} steps (~${km.toFixed(2)} km). You can adjust before saving.`,
+    );
+  };
+
+  const handleUseDaySteps = async () => {
+    if (!isStepActivity || syncing) return;
+    setSyncing(true);
+    setSyncNotice('');
+    try {
+      let count = knownDaySteps;
+      if (day === todayKey && readCurrentSteps) {
+        const fresh = await readCurrentSteps();
+        if (typeof fresh === 'number') count = fresh;
+      }
+      if (count !== null && count > 0) {
+        applyStepsEstimate(count, type);
+      } else {
+        setSyncNotice('No steps synced from Health Connect for this day yet.');
+      }
+    } catch {
+      setSyncNotice('Couldn’t read steps from Health Connect right now.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const startLiveTracking = async () => {
+    if (!isStepActivity || !readCurrentSteps || syncing) return;
+    setSyncing(true);
+    setSyncNotice('');
+    try {
+      const base = (await readCurrentSteps()) ?? knownDaySteps ?? 0;
+      setDay(todayKey);
+      setLiveSec(0);
+      setLiveRun({ startedAt: Date.now(), baseSteps: base, currentSteps: base });
+    } catch {
+      setSyncNotice('Connect Health Connect first to track live steps.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const refreshLiveSteps = async () => {
+    if (!liveRun || !readCurrentSteps || syncing) return;
+    setSyncing(true);
+    try {
+      const fresh = await readCurrentSteps();
+      if (typeof fresh === 'number') {
+        setLiveRun(prev =>
+          prev ? { ...prev, currentSteps: Math.max(prev.baseSteps, fresh) } : null,
+        );
+      }
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const stopLiveTracking = async () => {
+    if (!liveRun || !isStepActivity) return;
+    setSyncing(true);
+    let latest = liveRun.currentSteps;
+    try {
+      if (readCurrentSteps) {
+        const fresh = await readCurrentSteps();
+        if (typeof fresh === 'number') latest = Math.max(liveRun.baseSteps, fresh);
+      }
+    } finally {
+      setSyncing(false);
+    }
+    const deltaSteps = Math.max(0, latest - liveRun.baseSteps);
+    const elapsedMin = Math.max(1, Math.round((Date.now() - liveRun.startedAt) / 60000));
+    setLiveRun(null);
+    applyStepsEstimate(deltaSteps, type, elapsedMin);
+  };
   async function submit() {
     if (lock.current || !enabled) return;
     lock.current = true;
@@ -97,6 +221,93 @@ export function ActivityScreen({
           </Pressable>
         ))}
       </View>
+      {isStepActivity && (knownDaySteps !== null || readCurrentSteps) ? (
+        <View style={f.syncCard} testID="activity-steps-sync">
+          <Text style={f.syncEyebrow}>HEALTH CONNECT STEPS</Text>
+          {liveRun ? (
+            <>
+              <View style={f.syncLiveRow}>
+                <View style={f.syncStat}>
+                  <Text style={f.syncValue}>{formatClock(liveSec)}</Text>
+                  <Text style={f.syncLabel}>Time</Text>
+                </View>
+                <View style={f.syncStat}>
+                  <Text style={f.syncValue}>
+                    {Math.max(0, liveRun.currentSteps - liveRun.baseSteps).toLocaleString('en')}
+                  </Text>
+                  <Text style={f.syncLabel}>Steps</Text>
+                </View>
+                <View style={f.syncStat}>
+                  <Text style={f.syncValue}>
+                    {`${stepsToDistanceKm(
+                      Math.max(0, liveRun.currentSteps - liveRun.baseSteps),
+                      type,
+                    ).toFixed(2)} km`}
+                  </Text>
+                  <Text style={f.syncLabel}>Distance</Text>
+                </View>
+              </View>
+              <View style={f.syncActions}>
+                <Pressable
+                  testID="activity-live-refresh"
+                  accessibilityRole="button"
+                  disabled={syncing}
+                  onPress={refreshLiveSteps}
+                  style={f.syncBtnSecondary}
+                >
+                  <Text style={f.syncBtnSecondaryText}>
+                    {syncing ? 'Syncing…' : 'Refresh'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID="activity-live-stop"
+                  accessibilityRole="button"
+                  disabled={syncing}
+                  onPress={stopLiveTracking}
+                  style={f.syncBtnPrimary}
+                >
+                  <Text style={f.syncBtnPrimaryText}>Stop & fill</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={f.syncCopy}>
+                {knownDaySteps !== null && knownDaySteps > 0
+                  ? `${knownDaySteps.toLocaleString('en')} steps recorded · ~${stepsToDistanceKm(knownDaySteps, type).toFixed(2)} km estimated for ${type === 'run' ? 'running' : 'walking'}.`
+                  : `Sync your Health Connect steps to estimate your ${type === 'run' ? 'running' : 'walking'} distance automatically.`}
+              </Text>
+              <View style={f.syncActions}>
+                <Pressable
+                  testID="activity-use-steps"
+                  accessibilityRole="button"
+                  disabled={syncing}
+                  onPress={handleUseDaySteps}
+                  style={f.syncBtnSecondary}
+                >
+                  <Text style={f.syncBtnSecondaryText}>
+                    {syncing ? 'Syncing…' : 'Use steps'}
+                  </Text>
+                </Pressable>
+                {readCurrentSteps && day === todayKey ? (
+                  <Pressable
+                    testID="activity-live-start"
+                    accessibilityRole="button"
+                    disabled={syncing}
+                    onPress={startLiveTracking}
+                    style={f.syncBtnPrimary}
+                  >
+                    <Text style={f.syncBtnPrimaryText}>
+                      {type === 'run' ? 'Start live run' : 'Start live walk'}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </>
+          )}
+          {syncNotice ? <Text style={f.syncNotice}>{syncNotice}</Text> : null}
+        </View>
+      ) : null}
       <View style={f.section}>
         <Text style={f.sectionTitle}>The essentials</Text>
         <Field
@@ -361,6 +572,84 @@ const f = StyleSheet.create({
     padding: 18,
     backgroundColor: '#eeefe7',
     gap: 16,
+  },
+  syncCard: {
+    borderRadius: 22,
+    padding: 16,
+    backgroundColor: '#e5eddf',
+    borderWidth: 1,
+    borderColor: '#cfd9c6',
+    gap: 10,
+  },
+  syncEyebrow: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+    color: '#365B48',
+  },
+  syncCopy: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#294638',
+  },
+  syncLiveRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  syncStat: {
+    flex: 1,
+    backgroundColor: '#fffdf7',
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 2,
+  },
+  syncValue: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#27362D',
+    fontVariant: ['tabular-nums'],
+  },
+  syncLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#6e7d66',
+  },
+  syncActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  syncBtnPrimary: {
+    flex: 1,
+    backgroundColor: '#365B48',
+    borderRadius: 14,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  syncBtnPrimaryText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#fffef9',
+  },
+  syncBtnSecondary: {
+    flex: 1,
+    backgroundColor: '#fffdf7',
+    borderWidth: 1,
+    borderColor: '#cfd9c6',
+    borderRadius: 14,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  syncBtnSecondaryText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#294638',
+  },
+  syncNotice: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#365B48',
   },
   sectionTitle: { fontSize: 16, fontWeight: '600', color: '#344d3d' },
   label: { fontSize: 11, fontWeight: '600', color: '#6e7d66' },
