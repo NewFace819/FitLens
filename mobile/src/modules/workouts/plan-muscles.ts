@@ -43,6 +43,32 @@ export function levelsFrom(scores: MuscleScores): MuscleLevels {
 
 export const muscleLabel = (id: MuscleGroupId) => MUSCLE_LABELS[id];
 
+/** Everyday names for where a muscle is, for people who don't know "tibialis" or "adductors". */
+const AREA: Record<MuscleGroupId, string> = {
+  chest: 'chest',
+  lats: 'upper back',
+  traps: 'upper back',
+  upperBack: 'upper back',
+  lowerBack: 'lower back',
+  shoulders: 'shoulders',
+  biceps: 'front of the arms',
+  triceps: 'back of the arms',
+  forearms: 'forearms',
+  abs: 'belly',
+  obliques: 'sides of the belly',
+  quads: 'front of the thighs',
+  hamstrings: 'back of the thighs',
+  glutes: 'glutes (bum)',
+  calves: 'calves',
+  adductors: 'inner thighs',
+  tibialis: 'shins',
+};
+
+/** Body areas for a list of muscles, without repeats, in body order. */
+export function bodyAreas(ids: MuscleGroupId[]): string[] {
+  return [...new Set(MUSCLE_IDS.filter(id => ids.includes(id)).map(id => AREA[id]))];
+}
+
 type Store = Pick<AppStore, 'getWorkout' | 'exerciseName'>;
 
 export function workoutMuscles(store: Store, workoutId: string): WorkoutMuscles {

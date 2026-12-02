@@ -171,7 +171,18 @@ export function transitionTraining(
   const exercise = state.exercises[state.exerciseIndex];
   if (action.type === 'addSet') {
     if (!exercise) return fail('invalidTransition');
-    const sets = [...exercise.sets, emptySet(exercise.targetReps)];
+    // A new set starts from the values of the latest set that has any (the usual next set is the
+    // same weight and reps), not done, so it still joins history only when completed.
+    const blank = emptySet(exercise.targetReps);
+    const filled = (row: TrainingSet) =>
+      blank.durationSec !== undefined ? row.durationSec != null : row.kg != null || row.reps != null;
+    const source = [...exercise.sets].reverse().find(filled);
+    const copied: TrainingSet | null = !source
+      ? null
+      : blank.durationSec !== undefined
+        ? { durationSec: source.durationSec ?? null, done: false }
+        : { kg: source.kg ?? null, reps: source.reps ?? null, done: false };
+    const sets = [...exercise.sets, copied ?? blank];
     return accept({
       ...state,
       exercises: state.exercises.map((row, index) =>

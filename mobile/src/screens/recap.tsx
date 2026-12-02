@@ -13,7 +13,7 @@ import {
   totals,
 } from '../modules/history/history-summary';
 import { getRhythm } from '../modules/rhythm/rhythm';
-import { useAppNavigation, useAppRoute } from '../navigation';
+import { goHome, useAppNavigation, useAppRoute } from '../navigation';
 import { dayLabel, shortDate } from '../shared/dates';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
 import { colors, effortColors, radius, space, type } from '../ui/theme';
@@ -102,7 +102,7 @@ export default function RecapScreen() {
   }
 
   return (
-    <Screen>
+    <Screen footer={<Button title="Done" trailing="✓" onPress={() => goHome(nav)} />}>
       <TopBar title="Workout recap" />
       <View style={styles.stack}>
         <Text style={type.eyebrow}>{dayLabel(entry.date)}</Text>

@@ -413,7 +413,11 @@ function CheckInForm({ ctx, fromWorkout }: {
             </Text>
           </View>
         ) : null}
-        <Button title={fromWorkout ? 'View recap' : 'Back to Today'} trailing="↗" onPress={leaveCheckIn} />
+        {/* Done always leads out; after a workout the recap is an extra, not the only way on. */}
+        <Button title="Done" trailing="✓" onPress={() => goHome(nav)} />
+        {fromWorkout ? (
+          <Button title="View recap" variant="secondary" trailing="↗" onPress={leaveCheckIn} style={{ marginTop: space.sm }} />
+        ) : null}
         <Button
           title={sharing ? 'Preparing card…' : 'Share to Facebook'}
           trailing="↗"

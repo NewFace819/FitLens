@@ -711,8 +711,11 @@ describe('Plan redesign: muscles, compact days, menu', () => {
     const chips = JSON.stringify(byId(tree, `muscles-${id}`).findAllByType(Text).map(t => t.props.children));
     expect(chips).toContain('Shoulders'); // the two most-worked main muscles, then "+N"
     expect(chips).toContain('"+"');
-    // An upper-body week leaves the legs untouched, and says so.
-    expect(JSON.stringify(byId(tree, 'week-untouched').props.children)).toContain('Quads');
+    // An upper-body week leaves the legs untouched, and says so in everyday words.
+    const note = JSON.stringify(byId(tree, 'week-untouched').props.children);
+    expect(note).toContain('Blue areas get no work this week');
+    expect(note).toContain('front of the thighs');
+    expect(note).not.toContain('Quads');
   });
 
   test('tapping a session shows what it works, with the exercises behind it', async () => {
