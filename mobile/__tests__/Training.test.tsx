@@ -617,3 +617,23 @@ describe('workout redesign', () => {
     expect(text()).toMatch(/1 of \d+ · 1 set done/);
   });
 });
+
+test('a bodyweight set completes with reps only and is saved as 0 kg', async () => {
+  await click(getStore().getWorkout('tpl-upper')!.title);
+  await enter('Set 1 repetitions', '12');
+  expect(button('Complete set').props.disabled).not.toBe(true);
+  await click('Complete set');
+  expect(getActiveTraining()!.training.exercises[0].sets[0]).toEqual({ kg: 0, reps: 12, done: true });
+  await click('End workout');
+  await click('End & save');
+  expect(getHistory()[0].sets[0]).toEqual({ exerciseId: getStore().getWorkout('tpl-upper')!.items[0].exerciseId, kg: 0, reps: 12 });
+});
+
+test('after a camera count the set can be completed without typing a weight', async () => {
+  await click(getStore().getWorkout('tpl-lower')!.title);
+  await act(async () => { cameraButtons()[0].props.onPress(); });
+  await returnFromCamera(9);
+  expect(getActiveTraining()!.training.exercises[0].sets[0]).toEqual({ kg: null, reps: 9, done: false });
+  await click('Complete set');
+  expect(getActiveTraining()!.training.exercises[0].sets[0]).toEqual({ kg: 0, reps: 9, done: true });
+});

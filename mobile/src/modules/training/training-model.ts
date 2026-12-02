@@ -66,6 +66,16 @@ export const isDurationTarget = (target: ExercisePlan['targetReps']): boolean =>
 export const validDuration = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
+/**
+ * Weight is optional when completing a set: an empty kg with valid reps means bodyweight (0 kg).
+ * Push-ups, chair squats and other no-equipment moves can then be completed with reps alone,
+ * which is how most users without equipment log them.
+ */
+export function withBodyweightDefault<T extends SetValues>(values: T): T {
+  if (values.durationSec !== undefined) return values;
+  return values.kg === null && validReps(values.reps) ? { ...values, kg: 0 } : values;
+}
+
 export function validSetValues(values: SetValues, done: boolean): boolean {
   if (values.durationSec !== undefined) {
     return values.kg === undefined && values.reps === undefined &&
@@ -193,9 +203,12 @@ export function transitionTraining(
       break;
     case 'completeSet':
       if (set.done) return fail('invalidTransition');
-      if (timed !== (set.durationSec !== undefined) || !validSetValues(set, true))
-        return fail('invalidValues');
-      updated = { ...set, done: true };
+      {
+        const values = withBodyweightDefault(set);
+        if (timed !== (values.durationSec !== undefined) || !validSetValues(values, true))
+          return fail('invalidValues');
+        updated = { ...values, done: true };
+      }
       phase =
         exercise.restSec > 0 &&
         exercise.sets.some(

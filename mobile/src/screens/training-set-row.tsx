@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { SetRecord } from '../modules/history/history-model';
-import { validSetValues, type SetValues, type TrainingSet } from '../modules/training/training-model';
+import { validSetValues, withBodyweightDefault, type SetValues, type TrainingSet } from '../modules/training/training-model';
 import {
   cleanDurationText,
   cleanKgText,
@@ -131,7 +131,8 @@ export default function TrainingSetRow({
     // Show what was recorded: "5" is 5 seconds, so it becomes "0:05", not a "5" that reads as minutes.
     else if (values.durationSec !== null) setDuration(durationText(values.durationSec));
   };
-  const canComplete = parsed !== null && validSetValues(parsed, true);
+  // Reps alone are enough: an empty kg completes as bodyweight (0 kg).
+  const canComplete = parsed !== null && validSetValues(withBodyweightDefault(parsed), true);
   const editable = !locked && !set.done;
   const field = [styles.cell, set.done && styles.cellDone, current && !set.done && styles.cellCurrent];
   return (
@@ -163,7 +164,7 @@ export default function TrainingSetRow({
               editable={editable}
               keyboardType="decimal-pad"
               value={kg}
-              placeholder="kg"
+              placeholder="0"
               placeholderTextColor={colors.faint}
               onChangeText={text => change(cleanKgText(text), reps)}
               onEndEditing={settle}
