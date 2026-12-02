@@ -8,6 +8,8 @@ import { getNextWeekAdjustment } from '../modules/checkin/next-week';
 import { getProfile, saveProfilePreferences } from '../modules/profile/profile';
 import { enableDefaultReminderIfUnset } from '../modules/reminders/reminders';
 import { getStore } from '../modules/workouts/store';
+import { aiUsesLeft, suggestWeek, wakeBackend } from '../modules/workouts/ai-plan';
+import { AI_WEEKLY_LIMIT, PLAN_API_URL } from '../shared/config';
 import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
 import { TopBar } from '../ui/components';
 import { colors } from '../ui/theme';
@@ -70,6 +72,7 @@ export function WorkoutDetailRoute() {
 export function PlanRoute() {
   useStore();
   const nav = useAppNavigation();
+  useEffect(() => wakeBackend(PLAN_API_URL), []);
   const build = useAppRoute<'Plan'>().params?.build === true;
   return (
     <SafeAreaView style={style} edges={['top', 'bottom']}>
@@ -81,6 +84,10 @@ export function PlanRoute() {
         savePreferences={saveProfilePreferences}
         getAdjustment={getNextWeekAdjustment}
         exerciseCautionRegions={currentCautionRegions()}
+        suggest={PLAN_API_URL
+          ? (draft, experience) => suggestWeek({ baseUrl: PLAN_API_URL, store: getStore(), draft, experience, today: getStore().todayStr() })
+          : undefined}
+        aiLimit={PLAN_API_URL ? { left: () => aiUsesLeft(getStore().todayStr()), perWeek: AI_WEEKLY_LIMIT } : undefined}
         openBuilder={build}
         onBuilderOpened={() => nav.setParams({ build: undefined })}
         onTimedPlan={enableDefaultReminderIfUnset}

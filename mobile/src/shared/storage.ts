@@ -26,6 +26,8 @@ export const KEYS = {
   welcome: 'fitlens.welcome',
   onboarding: 'fitlens.onboarding',
   activeTraining: 'fitlens.active-training',
+  /** Hải: anonymous install id + AI week suggestions used this week (workouts/ai-plan.ts). */
+  aiPlan: 'fitlens.ai-plan',
 } as const;
 
 export const PREFIX = 'fitlens.';

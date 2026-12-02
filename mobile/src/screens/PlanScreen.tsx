@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { AppStore, Draft, ExerciseInfo, GOALS, Goal, REGIONS, Region, Session } from '../modules/workouts/types';
+import type { AiSuggestion } from '../modules/workouts/ai-plan';
 import { DEFAULT_PROFILE, DURATION_OPTIONS, EQUIPMENT_OPTIONS, EXPERIENCE_OPTIONS, SESSIONS_PER_WEEK_OPTIONS, type ProfilePreferencesPatch } from '../modules/profile/profile';
 import { EQUIPMENT, EXPERIENCES, isOneOf, type Equipment, type Experience } from '../shared/constants';
 import { SAFETY_NOTICE } from '../shared/safety';
@@ -57,6 +58,13 @@ type PlanProps = {
   getAdjustment?: (weekStart: string) => WeekAdjustment;
   /** Pain / avoided regions used to warn when picking a single exercise. */
   exerciseCautionRegions?: ExerciseCautionRegions;
+  /**
+   * Optional AI re-arrangement of the on-device draft (Gemini via the backend). Resolves null on any
+   * failure, and the on-device draft stays. Absent = AI suggestions are off.
+   */
+  suggest?: (draft: Draft, experience: Experience) => Promise<AiSuggestion | null>;
+  /** Weekly allowance for `suggest`: how many are left now, and the weekly total. */
+  aiLimit?: { left: () => number; perWeek: number };
   /** Open the Build my week questions right away (end of onboarding, Home's "Plan your week"). */
   openBuilder?: boolean;
   /** Called once the questions were opened, so the request is not repeated. */
@@ -64,6 +72,11 @@ type PlanProps = {
   /** Called after Build my week adds timed sessions, so their reminders can be switched on. */
   onTimedPlan?: () => void;
 };
+
+/** AI state for the draft preview: off, waiting, arranged by AI, or kept on the on-device rules. */
+type AiState =
+  | { status: 'off' | 'loading' | 'rules' | 'limit' }
+  | { status: 'ai'; summary: string; reasons: Record<string, string> };
 
 /** The profile fields Plan reads. Loosely typed: values are checked here and again in the draft model. */
 type SavedProfile = {
@@ -109,7 +122,7 @@ export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): 
   return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
 }
 
-export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, openBuilder, onBuilderOpened, onTimedPlan }: PlanProps) {
+export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit, openBuilder, onBuilderOpened, onTimedPlan }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
@@ -157,6 +170,40 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const applying = useRef(false);
   // undefined = still answering questions, null = no safe plan, Draft = preview
   const [draft, setDraft] = useState<Draft | null | undefined>(undefined);
+  const [ai, setAi] = useState<AiState>({ status: 'off' });
+  // AI suggestions left this week (null = no weekly limit / AI off). Re-read after each AI answer.
+  const [aiLeft, setAiLeft] = useState<number | null>(() => (suggest && aiLimit ? aiLimit.left() : null));
+  // Bumped whenever the draft is replaced, applied or dropped, so a late AI answer is ignored.
+  const aiRequest = useRef(0);
+  /** Shows the on-device draft at once, then lets the AI re-arrange it if that is switched on. */
+  const showDraft = (next: Draft | null | undefined, level: Experience) => {
+    const id = ++aiRequest.current;
+    setDraft(next);
+    if (!next || !suggest) {
+      setAi({ status: 'off' });
+      return;
+    }
+    if (aiLimit && aiLimit.left() <= 0) {
+      setAiLeft(0);
+      setAi({ status: 'limit' });
+      return;
+    }
+    setAi({ status: 'loading' });
+    suggest(next, level)
+      .then(result => {
+        if (aiLimit) setAiLeft(aiLimit.left());
+        if (id !== aiRequest.current) return;
+        if (result) {
+          setDraft(result.draft);
+          setAi({ status: 'ai', summary: result.summary, reasons: result.reasons });
+        } else {
+          setAi({ status: 'rules' });
+        }
+      })
+      .catch(() => {
+        if (id === aiRequest.current) setAi({ status: 'rules' });
+      });
+  };
 
   const dates = useMemo(() => store.weekDates(week), [store, week]);
   // `version` changes after every edit so the list is read again.
@@ -310,14 +357,14 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     const savedTime = p.trainingTime === null ? null : isTime(p.trainingTime) ? p.trainingTime : DEFAULT_TRAINING_TIME;
     setTrainTime(savedTime);
     setApplyError('');
-    setDraft(p.trainingPlanConfigured === true
+    showDraft(p.trainingPlanConfigured === true
       ? store.generateDraft(
         { goal: savedGoal, experience: savedExperience, daysPerWeek: savedDays, minutes: duration, equipment: savedEquipment, avoidRegions: locked },
         week,
         adjustment?.loadAdjust ?? 0,
         { fromDate: todayStr, time: savedTime },
       )
-      : undefined);
+      : undefined, savedExperience);
   };
   const toggleAvoid = (r: Region) => {
     if (!lockedAvoid.includes(r)) {
@@ -328,13 +375,14 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const preview = (target: string = week) => {
     const adjustment = getAdjustment?.(target);
     setAdjustMessage(adjustment?.message);
-    setDraft(
+    showDraft(
       store.generateDraft(
         { goal, experience, daysPerWeek: days, minutes, equipment, avoidRegions: [...new Set([...lockedAvoid, ...avoid])] },
         target,
         adjustment?.loadAdjust ?? 0,
         { fromDate: todayStr, time: trainTime },
       ),
+      experience,
     );
   };
   /** Late in the week only a few days are left: build next week instead, with the same answers. */
@@ -349,6 +397,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
       return;
     }
     applying.current = true;
+    aiRequest.current++; // the user chose this version; a late AI answer must not replace it
     setIsApplying(true);
     setApplyError('');
     try {
@@ -998,6 +1047,13 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   {painAvoid.length === 1 ? 'it' : 'them'}.
                 </Text>
               )}
+              {aiLeft !== null && aiLimit && (
+                <Text style={styles.sessionMeta} testID="ai-uses-left">
+                  {aiLeft > 0
+                    ? `AI suggestions left this week: ${aiLeft} of ${aiLimit.perWeek}`
+                    : 'This week’s AI suggestions are used up. Preview still builds a week with FitLens’s own rules. AI is back on Monday.'}
+                </Text>
+              )}
               <Button label="Preview" onPress={() => preview()} testID="preview-draft" />
             </View>
           ) : (
@@ -1024,6 +1080,22 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   <Button kind="secondary" label="Plan next week instead" onPress={planNextWeekInstead} disabled={isApplying} testID="plan-next-week" />
                 </View>
               )}
+              {ai.status === 'loading' && (
+                <Text style={styles.sessionMeta} testID="draft-ai-loading">
+                  FitLens AI is arranging your week…
+                </Text>
+              )}
+              {ai.status === 'limit' && aiLimit && (
+                <Text style={styles.sessionMeta} testID="draft-ai-limit">
+                  You’ve used this week’s {aiLimit.perWeek} AI suggestions, so this week comes from FitLens’s own rules. AI is back on Monday.
+                </Text>
+              )}
+              {ai.status === 'ai' && (
+                <View style={styles.aiNote} testID="draft-ai-summary">
+                  <Text style={styles.aiLabel}>ARRANGED BY FITLENS AI</Text>
+                  <Text style={styles.sessionMeta}>{ai.summary}</Text>
+                </View>
+              )}
               {draft === null ? (
                 <Text style={styles.sessionMeta} testID="draft-empty">
                   We couldn’t find a safe set of workouts for those answers. Try fewer areas to avoid, or add equipment.
@@ -1037,6 +1109,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                     <Text style={styles.sessionMeta} testID="draft-row">
                       {titleOf(s.workoutId)}
                     </Text>
+                    {ai.status === 'ai' && ai.reasons[s.date] ? (
+                      <Text style={styles.aiReason} testID="draft-ai-reason">{ai.reasons[s.date]}</Text>
+                    ) : null}
                   </View>
                 ))
               )}
@@ -1045,7 +1120,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               <Button
                 kind="secondary"
                 label="Change answers"
-                onPress={() => { setApplyError(''); setDraft(undefined); }}
+                onPress={() => { setApplyError(''); showDraft(undefined, experience); }}
                 disabled={isApplying}
                 testID="change-draft-answers"
               />
@@ -1058,6 +1133,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
 }
 
 const styles = StyleSheet.create({
+  aiNote: { gap: 4, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  aiLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2, color: colors.accent },
+  aiReason: { fontSize: 12, color: colors.muted, fontStyle: 'italic' },
   page: { padding: 20, paddingTop: 8, paddingBottom: 40, gap: 10 },
   weekNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   weekLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
