@@ -20,6 +20,29 @@ const clock = DateTimePickerAndroid as unknown as { nextTime: string | null; ope
 
 const TODAY = '2026-11-12'; // a Thursday in the week of 2026-11-09
 
+// Unmount every screen a test created. Plan's status message hides itself after 4 s; a screen left
+// mounted would fire that timer while later test files run, and Jest fails the run with
+// "Cannot log after tests are done".
+const mounted: ReactTestRenderer.ReactTestRenderer[] = [];
+const originalCreate = ReactTestRenderer.create;
+(ReactTestRenderer as { create: typeof originalCreate }).create = ((...args: Parameters<typeof originalCreate>) => {
+  const tree = originalCreate(...args);
+  mounted.push(tree);
+  return tree;
+}) as typeof originalCreate;
+afterEach(async () => {
+  const trees = mounted.splice(0);
+  await ReactTestRenderer.act(async () => {
+    trees.forEach(tree => {
+      try {
+        tree.unmount();
+      } catch {
+        // already unmounted by the test
+      }
+    });
+  });
+});
+
 const tick = () => new Promise<void>(r => setTimeout(() => r(), 5));
 
 const onStart = jest.fn();
