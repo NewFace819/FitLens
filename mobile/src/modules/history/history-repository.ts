@@ -118,6 +118,44 @@ export async function appendReviewDurable(review: Review): Promise<Review> {
   return saved;
 }
 
+/** Durably removes the check-in review for a history entry; returns the removed review if any. */
+export async function deleteReviewDurable(historyId: string): Promise<Review | null> {
+  let removed: Review | null = null;
+  await updateDurable(KEYS.reviews, data => {
+    const list = parseReviews(data);
+    removed = list.find(r => r.historyId === historyId) ?? null;
+    if (!removed) return list;
+    return list.filter(r => r.historyId !== historyId);
+  });
+  return removed;
+}
+
+/** Durably removes one or more history entries and any associated check-in reviews. */
+export async function deleteHistoryBatchDurable(
+  historyIds: readonly string[],
+): Promise<{ removedIds: string[]; removedReviews: Review[] }> {
+  const idSet = new Set(historyIds.filter(Boolean));
+  if (idSet.size === 0) return { removedIds: [], removedReviews: [] };
+
+  let removedReviews: Review[] = [];
+  await updateDurable(KEYS.reviews, data => {
+    const list = parseReviews(data);
+    removedReviews = list.filter(r => idSet.has(r.historyId));
+    if (removedReviews.length === 0) return list;
+    return list.filter(r => !idSet.has(r.historyId));
+  });
+
+  let removedIds: string[] = [];
+  await updateDurable(KEYS.history, data => {
+    const entries = parseHistory(data, isDateKey);
+    removedIds = entries.filter(h => idSet.has(h.id)).map(h => h.id);
+    if (removedIds.length === 0) return entries;
+    return entries.filter(h => !idSet.has(h.id));
+  });
+
+  return { removedIds, removedReviews };
+}
+
 export const getReview = (historyId: string): Review | null =>
   allReviews().find(r => r.historyId === historyId) ?? null;
 export function getReviews(
