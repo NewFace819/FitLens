@@ -7,7 +7,7 @@ import { EQUIPMENT, EXPERIENCES, isOneOf, type Equipment, type Experience } from
 import { SAFETY_NOTICE } from '../shared/safety';
 import { Button, Chip, ConfirmDialog, Sheet } from '../ui/parts';
 import { BodyMap } from '../ui/body-map';
-import { muscleLabel, weekMuscles, workoutMuscles } from '../modules/workouts/plan-muscles';
+import { bodyAreas, muscleLabel, weekMuscles, workoutMuscles } from '../modules/workouts/plan-muscles';
 import type { BodyGender } from '../modules/insights/anatomy-paths';
 import { read } from '../shared/storage';
 import ExerciseGuideButton from '../ui/exercise-guide';
@@ -454,10 +454,10 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
         <View style={styles.focus} testID="week-muscles">
           <Text style={styles.focusTitle}>This week works</Text>
           <Text style={styles.focusHint}>Darker = more sets planned for that muscle</Text>
-          <BodyMap levels={weekFocus.levels} height={170} gender={gender} />
+          <BodyMap levels={weekFocus.levels} height={170} gender={gender} untrained={weekFocus.untouched} />
           {weekFocus.untouched.length > 0 && (
             <Text style={styles.untouched} testID="week-untouched">
-              Not trained this week: {weekFocus.untouched.map(muscleLabel).join(', ')}
+              {`Blue areas get no work this week: ${bodyAreas(weekFocus.untouched).join(', ')}.`}
             </Text>
           )}
         </View>
@@ -997,7 +997,7 @@ const styles = StyleSheet.create({
   focus: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 14, gap: 6 },
   focusTitle: { fontSize: 15, fontWeight: '900', color: colors.ink },
   focusHint: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  untouched: { fontSize: 12, fontWeight: '700', color: '#9E472A', backgroundColor: colors.blushSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
+  untouched: { fontSize: 12, fontWeight: '700', color: '#3F6378', backgroundColor: '#E3EDF3', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
   restRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: colors.line },
   restDay: { width: 64, fontSize: 13, fontWeight: '800', color: colors.muted },
   restToday: { color: colors.accent },

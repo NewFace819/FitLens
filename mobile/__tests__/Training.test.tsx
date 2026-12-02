@@ -637,3 +637,16 @@ test('after a camera count the set can be completed without typing a weight', as
   await click('Complete set');
   expect(getActiveTraining()!.training.exercises[0].sets[0]).toEqual({ kg: 0, reps: 9, done: true });
 });
+
+test('Add set starts from the values of the set above it, not completed', async () => {
+  await click(getStore().getWorkout('tpl-upper')!.title);
+  await enter('Set 1 weight in kg', '20');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  const before = getActiveTraining()!.training.exercises[0].sets.length;
+  await click('Add set');
+  const sets = getActiveTraining()!.training.exercises[0].sets;
+  expect(sets).toHaveLength(before + 1);
+  // Sets 2 and 3 are still empty; the new set copies set 1, the latest one with numbers.
+  expect(sets[sets.length - 1]).toEqual({ kg: 20, reps: 10, done: false });
+});

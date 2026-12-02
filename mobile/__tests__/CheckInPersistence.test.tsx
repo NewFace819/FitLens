@@ -187,3 +187,23 @@ test('Share to Facebook renders card payload through FitLensCheckInPhoto native 
     delete NativeModules.FitLensCheckInPhoto;
   }
 });
+
+test('the saved check-in always offers Done, which leads back to Home', async () => {
+  const nav = require('../src/navigation');
+  for (const fromWorkout of [true, false]) {
+    nav.goHome.mockClear();
+    mockFromWorkout = fromWorkout;
+    try {
+      await act(async () => { app.update(<CheckInScreen />); });
+      // The second round edits the check-in saved in the first, so its button says Update.
+      const save = app.root.findAll(n => (n.props.title === 'Finish check-in' || n.props.title === 'Update check-in') && typeof n.props.onPress === 'function')[0];
+      await act(async () => { await save.props.onPress(); });
+      const done = app.root.findAll(n => n.props.title === 'Done' && typeof n.props.onPress === 'function')[0];
+      expect(done).toBeDefined();
+      await act(async () => { done.props.onPress(); });
+      expect(nav.goHome).toHaveBeenCalledTimes(1);
+    } finally {
+      mockFromWorkout = false;
+    }
+  }
+});
