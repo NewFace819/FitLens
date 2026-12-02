@@ -763,3 +763,25 @@ describe('Plan redesign: muscles, compact days, menu', () => {
     expect(getStore().getWeekSchedule('2026-11-09').map(s => s.date)).toEqual(['2026-11-10']);
   });
 });
+
+test('Build my week offers "No equipment", selected while nothing is ticked, and it clears the others', async () => {
+  const { tree } = await render();
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week');
+  const selected = (id: string) => byId(tree, id).props.selected;
+  expect(selected('equip-none')).toBe(true); // a new user owns nothing yet
+  await press(tree, 'equip-mat');
+  expect(selected('equip-none')).toBe(false);
+  expect(selected('equip-mat')).toBe(true);
+  await press(tree, 'equip-none');
+  expect(selected('equip-none')).toBe(true);
+  expect(selected('equip-mat')).toBe(false);
+  // The suggested week then only uses workouts that need no equipment.
+  const spy = jest.spyOn(getStore(), 'generateDraft');
+  try {
+    await press(tree, 'preview-draft');
+    expect(spy.mock.calls[0][0].equipment).toEqual([]);
+  } finally {
+    spy.mockRestore();
+  }
+});
