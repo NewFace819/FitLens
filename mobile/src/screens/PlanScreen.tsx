@@ -952,7 +952,10 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               {editError}
             </Text>
           )}
-          {selected && selected.status === 'planned' && onStart && store.getWorkout(selected.workoutId) && (
+          {/* Same rule as the Start button on the day card: only today's planned sessions start.
+              A workout records the day it is done, so starting another day's session would mark
+              that day done while History shows today. */}
+          {selected && selected.status === 'planned' && selected.date === todayStr && onStart && store.getWorkout(selected.workoutId) && (
             <Button
               label="Start workout"
               testID="start-session"

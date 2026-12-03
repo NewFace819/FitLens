@@ -361,7 +361,7 @@ test('Start: a workout opens the workout screen with its id; an empty workout ca
 test('Start: a planned session opens the workout screen with the session id; a done one does not', async () => {
   const { tree } = await render();
   await press(tree, 'tab-plan');
-  await press(tree, 'add-2026-11-10');
+  await press(tree, `add-${TODAY}`);
   await press(tree, 'pick-tpl-core');
   const id = [...new Set(tree.root
     .findAll(n => typeof n.props.testID === 'string' && n.props.testID.startsWith('session-') && typeof n.type === 'string')
@@ -374,6 +374,20 @@ test('Start: a planned session opens the workout screen with the session id; a d
   await press(tree, 'mark-done');
   await press(tree, id);
   expect(has(tree, 'start-session')).toBe(false);
+});
+
+test('Start: a planned session on another day cannot be started, like its day card', async () => {
+  const { tree } = await render();
+  const past = getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-10' });
+  const future = getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-13' });
+  if (!past.ok || !future.ok) throw new Error('setup');
+  await press(tree, 'tab-plan');
+  for (const s of [past.session, future.session]) {
+    expect(has(tree, `start-${s.id}`)).toBe(false);
+    await press(tree, `session-${s.id}`);
+    expect(has(tree, 'start-session')).toBe(false);
+  }
+  expect(onStartSession).not.toHaveBeenCalled();
 });
 
 const nativeRows = (tree: ReactTestRenderer.ReactTestRenderer, id: string) =>
