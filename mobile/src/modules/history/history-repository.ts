@@ -2,6 +2,7 @@
 import { isDateKey, toDateKey } from '../../shared/dates';
 import { KEYS, read, updateDurable, write } from '../../shared/storage';
 import { parseReview, type Review } from '../checkin/review-model';
+import { reopenSessionDurable } from '../workouts/schedule';
 import {
   parseHistory,
   selectHistory,
@@ -130,7 +131,11 @@ export async function deleteReviewDurable(historyId: string): Promise<Review | n
   return removed;
 }
 
-/** Durably removes one or more history entries and any associated check-in reviews. */
+/**
+ * Durably removes one or more history entries and any associated check-in reviews.
+ * A planned session that was marked done by a removed workout goes back to planned, so the Plan
+ * does not keep showing "Done" for a workout that is no longer in History.
+ */
 export async function deleteHistoryBatchDurable(
   historyIds: readonly string[],
 ): Promise<{ removedIds: string[]; removedReviews: Review[] }> {
@@ -146,12 +151,22 @@ export async function deleteHistoryBatchDurable(
   });
 
   let removedIds: string[] = [];
+  let sessionsToReopen: string[] = [];
   await updateDurable(KEYS.history, data => {
     const entries = parseHistory(data, isDateKey);
-    removedIds = entries.filter(h => idSet.has(h.id)).map(h => h.id);
+    const removed = entries.filter(h => idSet.has(h.id));
+    removedIds = removed.map(h => h.id);
     if (removedIds.length === 0) return entries;
-    return entries.filter(h => !idSet.has(h.id));
+    const kept = entries.filter(h => !idSet.has(h.id));
+    // Only reopen a session no remaining workout still points to.
+    const stillLinked = new Set(kept.map(h => h.sessionId));
+    sessionsToReopen = [
+      ...new Set(removed.map(h => h.sessionId).filter((id): id is string => !!id && !stillLinked.has(id))),
+    ];
+    return kept;
   });
+
+  for (const sessionId of sessionsToReopen) await reopenSessionDurable(sessionId);
 
   return { removedIds, removedReviews };
 }
