@@ -519,6 +519,26 @@ test('Workouts: Quick 1 exercise picker warns on painful regions and starts with
   await ReactTestRenderer.act(async () => tree.unmount());
 });
 
+test('Plan: the Workout library card opens the library, and is hidden when there is no way to open it', async () => {
+  await render();
+  const store = getStore();
+  const onOpenLibrary = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(<PlanScreen store={store} today={TODAY} onOpenLibrary={onOpenLibrary} />);
+  });
+  expect(has(tree, 'open-library')).toBe(true);
+  await press(tree, 'open-library');
+  expect(onOpenLibrary).toHaveBeenCalledTimes(1);
+  await ReactTestRenderer.act(async () => tree.unmount());
+
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(<PlanScreen store={store} today={TODAY} />);
+  });
+  expect(has(tree, 'open-library')).toBe(false);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
 test('Plan: 1 exercise tab warns on painful regions and adds a single exercise to a day', async () => {
   await render();
   const store = getStore();

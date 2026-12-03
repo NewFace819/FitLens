@@ -32,7 +32,7 @@ export function WorkoutsRoute() {
   const cautionRegions = currentCautionRegions();
   return (
     <SafeAreaView style={style} edges={['top', 'bottom']}>
-      <TopBar title="Workouts" />
+      <TopBar title="Workout library" />
       <WorkoutsScreen
         store={getStore()}
         onOpenWorkout={(workout) => nav.navigate('WorkoutDetail', { workout })}
@@ -94,6 +94,7 @@ export function PlanRoute() {
         openBuilder={build}
         onBuilderOpened={() => nav.setParams({ build: undefined })}
         onTimedPlan={enableDefaultReminderIfUnset}
+        onOpenLibrary={() => nav.navigate('Workouts')}
       />
     </SafeAreaView>
   );

@@ -138,7 +138,7 @@ export default function WorkoutsScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Heading eyebrow="FITLENS / WORKOUTS" title="Find your next move" />
+      <Heading eyebrow="FITLENS / LIBRARY" title="Find your next move" />
       {onStartExercise && (
         <View style={styles.quickCard}>
           <Text style={styles.title}>Quick exercise</Text>
