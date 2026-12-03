@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getNextWeekAdjustment } from '../modules/checkin/next-week';
+import { getHistory } from '../modules/history/history';
 import { getProfile, saveProfilePreferences } from '../modules/profile/profile';
 import { enableDefaultReminderIfUnset } from '../modules/reminders/reminders';
 import { getStore } from '../modules/workouts/store';
@@ -94,6 +95,7 @@ export function PlanRoute() {
         openBuilder={build}
         onBuilderOpened={() => nav.setParams({ build: undefined })}
         onTimedPlan={enableDefaultReminderIfUnset}
+        sessionHasWorkout={(sessionId) => getHistory().some(h => h.sessionId === sessionId)}
       />
     </SafeAreaView>
   );

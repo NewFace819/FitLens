@@ -97,9 +97,15 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
 }
 
 /* Writes a draft into the schedule. scheduleModel = createScheduleModel(...).
-   Skips a session if the same workout is already planned on that date, so applying twice adds nothing new. */
-function applyDraft(draft,scheduleModel){
+   Skips a session if the same workout is already planned on that date, so applying twice adds nothing new.
+   options.replace: the draft replaces the week's planned sessions in one write (scheduleModel.replaceWeekPlan);
+   done sessions stay. `removed` counts the planned sessions it replaced. */
+function applyDraft(draft,scheduleModel,options={}){
  if(!draft||!Array.isArray(draft.sessions))return {ok:false,reason:'invalidDraft'};
+ if(options&&options.replace){
+  const r=scheduleModel.replaceWeekPlan(draft.weekStart,draft.sessions);
+  return r.ok?{ok:true,added:r.created.length,skipped:r.skipped,removed:r.removed}:{ok:false,reason:r.reason};
+ }
  const existing=scheduleModel.getWeekSchedule(draft.weekStart);let added=0,skipped=0;
  for(const s of draft.sessions){
   if(existing.some(e=>e.workoutId===s.workoutId&&e.date===s.date&&e.status==='planned')){skipped++;continue;}

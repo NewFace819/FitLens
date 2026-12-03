@@ -55,8 +55,11 @@ export type AppStore = {
   addSession(data: { workoutId: string; date: string; time?: string | null }): { ok: true; session: Session } | { ok: false; reason: string };
   removeSession(id: string): boolean;
   markSessionDone(id: string): Session | null;
-  /** replace: remove the target week's planned sessions first (done ones stay). `removed` counts them. */
-  copyWeek(from: string, to: string, options?: { replace?: boolean }): { ok: true; created: Session[]; skipped: number; removed: number } | { ok: false; reason: string };
+  /** Undo of markSessionDone: a done session goes back to planned. null = not found. */
+  reopenSession(id: string): Session | null;
+  /** replace: remove the target week's planned sessions first (done ones stay). `removed` counts them.
+   * fromDate: nothing is copied onto, or removed from, days before it (they are over). */
+  copyWeek(from: string, to: string, options?: { replace?: boolean; fromDate?: string }): { ok: true; created: Session[]; skipped: number; removed: number } | { ok: false; reason: string };
   estimateMinutes(w: Pick<Workout, 'items'>): number;
   weekStartOf(date: string): string | null;
   weekDates(weekStart: string): string[];
@@ -66,7 +69,8 @@ export type AppStore = {
   /** loadAdjust: Tu's getLoadAdjustForWeek(weekStart), -0.3 … +0.1 (0 = no change). */
   /** options.fromDate: never plan a session before this day (today). */
   generateDraft(profile: Partial<Profile>, weekStart: string, loadAdjust?: number, options?: DraftOptions): Draft | null;
-  applyDraft(draft: Draft): { ok: boolean; added?: number; skipped?: number; reason?: string };
+  /** replace: the draft replaces the week's planned sessions in one write; `removed` counts them. */
+  applyDraft(draft: Draft, options?: { replace?: boolean }): { ok: boolean; added?: number; skipped?: number; removed?: number; reason?: string };
 };
 
 export const REGIONS: Region[] = ['knees', 'back', 'wrists', 'shoulders', 'ankles', 'hips'];

@@ -87,6 +87,18 @@ test('applyDraft: adds the sessions, skips what is already planned, idempotent',
  assert.equal(Dr.applyDraft(null,sch).ok,false);
 });
 
+test('applyDraft with replace swaps the planned sessions of the week in one go and reports how many it replaced',()=>{
+ const store=new MemoryStorage(),sch=Sch.createScheduleModel(store);
+ sch.addSession({workoutId:'tpl-core',date:'2026-11-14'});
+ const done=sch.addSession({workoutId:'tpl-full',date:'2026-11-15'}).session;sch.markSessionDone(done.id);
+ const d=Dr.generateDraft({goal:'habit',daysPerWeek:3,minutes:30,equipment:[],avoidRegions:[]},WEEK,all());
+ assert.deepEqual(Dr.applyDraft(d,sch,{replace:true}),{ok:true,added:3,skipped:0,removed:1});
+ assert.equal(sch.getWeekSchedule(WEEK).filter(s=>s.status==='planned').length,3);
+ assert.equal(sch.getSession(done.id).status,'done');
+ // Applying again replaces instead of piling up.
+ assert.deepEqual(Dr.applyDraft(d,sch,{replace:true}),{ok:true,added:3,skipped:0,removed:3});
+});
+
 // loadAdjust: last week's check-in (Tu's getLoadAdjustForWeek, -0.3 … +0.1)
 const base={goal:'habit',daysPerWeek:3,minutes:30,equipment:['dumbbells','bands','mat','bench'],avoidRegions:[]};
 test('loadAdjust 0 (or missing) gives the same draft as before',()=>{
