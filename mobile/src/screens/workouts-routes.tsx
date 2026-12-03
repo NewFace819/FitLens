@@ -8,6 +8,7 @@ import { getNextWeekAdjustment } from '../modules/checkin/next-week';
 import { getHistory } from '../modules/history/history';
 import { getProfile, saveProfilePreferences } from '../modules/profile/profile';
 import { enableDefaultReminderIfUnset } from '../modules/reminders/reminders';
+import { noteProfileGoalChange } from '../modules/rhythm/rhythm';
 import { getStore } from '../modules/workouts/store';
 import { aiUsesLeft, suggestWeek, wakeBackend } from '../modules/workouts/ai-plan';
 import { AI_WEEKLY_LIMIT, PLAN_API_URL } from '../shared/config';
@@ -85,7 +86,11 @@ export function PlanRoute() {
         store={getStore()}
         onStart={(session) => nav.navigate('Workout', { session })}
         getProfile={getProfile}
-        savePreferences={saveProfilePreferences}
+        savePreferences={(patch) => {
+          // Rhythm keeps the old sessions-per-week goal for this week and the weeks before.
+          if (patch.daysPerWeek !== undefined) noteProfileGoalChange(patch.daysPerWeek);
+          return saveProfilePreferences(patch);
+        }}
         getAdjustment={getNextWeekAdjustment}
         exerciseCautionRegions={currentCautionRegions()}
         suggest={PLAN_API_URL
