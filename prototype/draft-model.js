@@ -39,16 +39,35 @@ function cleanProfile(p){
 }
 const overlaps=(a,b)=>a.some(x=>b.includes(x));
 
+/* Most training days in a row within a week: beginners 2, everyone else 3 (the longest run in PATTERNS). */
+const maxRunFor=experience=>cleanExperience(experience)==='beginner'?2:3;
+/* Longest run of consecutive day offsets, e.g. [3,4,5,6] -> 4. */
+function longestRun(offsets){
+ let best=0,run=0,prev=-2;
+ for(const o of [...offsets].sort((a,b)=>a-b)){run=o===prev+1?run+1:1;best=Math.max(best,run);prev=o;}
+ return best;
+}
 /* Which weekdays (offsets from Monday) get a session. Days before fromDate are already over, so they are never used.
    The usual pattern is kept when it still fits; otherwise the sessions are spread over the days left, starting today.
-   With fewer days left than sessions wanted, every day left gets one (the caller shows how many were dropped). */
-function pickDays(start,want,fromDate){
+   With fewer days left than sessions wanted, every day left gets one (the caller shows how many were dropped).
+   No more than maxRun days in a row: if the choice above breaks that, the most days that keep it are used,
+   with the fewest back-to-back days, earliest first. Sessions that do not fit are dropped for this week. */
+function pickDays(start,want,fromDate,maxRun=3){
  const pattern=PATTERNS[want]||PATTERNS[3];
  const left=[0,1,2,3,4,5,6].filter(o=>!fromDate||Dates.addDays(start,o)>=fromDate);
- if(pattern.every(o=>left.includes(o)))return [...pattern];
- if(left.length<=want)return left;
- if(want===1)return [left[0]];
- return Array.from({length:want},(_,i)=>left[Math.round(i*(left.length-1)/(want-1))]);
+ const choice=pattern.every(o=>left.includes(o))?[...pattern]
+  :left.length<=want?left
+  :want===1?[left[0]]
+  :Array.from({length:want},(_,i)=>left[Math.round(i*(left.length-1)/(want-1))]);
+ if(longestRun(choice)<=maxRun)return choice;
+ let best=null;
+ for(let mask=1;mask<1<<left.length;mask++){
+  const days=left.filter((_,i)=>mask>>i&1);
+  if(days.length>want||longestRun(days)>maxRun)continue;
+  const pairs=days.filter((d,i)=>i>0&&days[i-1]===d-1).length;
+  if(!best||days.length>best.days.length||(days.length===best.days.length&&(pairs<best.pairs||(pairs===best.pairs&&days.join()<best.days.join()))))best={days,pairs};
+ }
+ return best?best.days:[];
 }
 
 /* Last week's check-in result (Tu's getLoadAdjustForWeek): -0.3 (pain) … +0.1 (felt easy). Anything else → 0.
@@ -66,6 +85,7 @@ function adjustFor(p,loadAdjust){
    Returns { weekStart, profile, adjust, sessions:[{workoutId,date,time:null}], missedDays } or null when nothing safe is available.
    adjust = { loadAdjust, reason: 'pain'|'hard'|'easy'|null, minutes, daysPerWeek } (what was actually used).
    options.fromDate (YYYY-MM-DD, usually today): no session is put before it. missedDays = sessions wanted that no longer fit this week.
+   restLimited = some of those were dropped to keep rest days (maxRunFor), not because the days ran out.
    options.time (HH:MM): every session gets this time, so reminders can fire. Missing or invalid → null (no set time). */
 function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
  const p=cleanProfile(profile),start=Dates.weekStartOf(weekStart);
@@ -84,7 +104,8 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
  const preferred=pool.some(c=>c.onGoal)?pool.filter(c=>c.onGoal):pool;
  const fromDate=options&&Dates.isValidDate(options.fromDate)?options.fromDate:null;
  const time=options&&Dates.isValidTime(options.time)?options.time:null;
- const days=pickDays(start,adjust.daysPerWeek,fromDate),sessions=[];let prev=null;const used=new Map();
+ const days=pickDays(start,adjust.daysPerWeek,fromDate,maxRunFor(p.experience)),sessions=[];let prev=null;const used=new Map();
+ const restLimited=days.length<pickDays(start,adjust.daysPerWeek,fromDate,7).length;
  days.forEach((offset,i)=>{
   // least used first, then prefer a different muscle group from the previous session, then goal order
   const ranked=[...preferred].sort((a,b)=>(used.get(a.w.id)||0)-(used.get(b.w.id)||0)
@@ -93,7 +114,7 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
   const pick=ranked[0];used.set(pick.w.id,(used.get(pick.w.id)||0)+1);prev=pick;
   sessions.push({workoutId:pick.w.id,date:Dates.addDays(start,offset),time});
  });
- return {weekStart:start,profile:p,adjust,sessions,missedDays:adjust.daysPerWeek-sessions.length};
+ return {weekStart:start,profile:p,adjust,sessions,missedDays:adjust.daysPerWeek-sessions.length,restLimited};
 }
 
 /* Writes a draft into the schedule. scheduleModel = createScheduleModel(...).
@@ -114,6 +135,6 @@ function applyDraft(draft,scheduleModel,options={}){
  }
  return {ok:true,added,skipped};
 }
-const api={PATTERNS,pickDays,GYM_EQUIPMENT,LOAD_MIN,LOAD_MAX,adjustFor,cleanProfile,profileFromLegacyForm,generateDraft,applyDraft};
+const api={PATTERNS,pickDays,maxRunFor,longestRun,GYM_EQUIPMENT,LOAD_MIN,LOAD_MAX,adjustFor,cleanProfile,profileFromLegacyForm,generateDraft,applyDraft};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FitLensDraftModel=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -63,6 +63,21 @@ test('a valid answer replaces the sessions and keeps the rest of the draft', asy
   expect(result!.model).toBe('gemini-test');
 });
 
+test('an answer with too many days in a row is dropped for a beginner, allowed up to 3 for others', async () => {
+  const answer = (draft: Draft) => {
+    const id = safeCandidates(getStore(), draft)[0].id;
+    return fakeFetch(200, {
+      summary: 'Three days in a row.',
+      sessions: ['2026-11-09', '2026-11-10', '2026-11-11'].map(date => ({ workout_id: id, date, reason: '' })),
+    }).impl;
+  };
+  const beginner = ruleDraft(); // no experience given → treated as a beginner
+  expect(await suggestWeek({ today: TODAY, baseUrl: 'https://api.test', store: getStore(), draft: beginner, fetchImpl: answer(beginner) })).toBeNull();
+  const regular = getStore().generateDraft({ goal: 'habit', experience: 'intermediate', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] }, WEEK, 0)!;
+  const result = await suggestWeek({ today: TODAY, baseUrl: 'https://api.test', store: getStore(), draft: regular, experience: 'intermediate', fetchImpl: answer(regular) });
+  expect(result?.draft.sessions.map(s => s.date)).toEqual(['2026-11-09', '2026-11-10', '2026-11-11']);
+});
+
 test.each([
   ['server error', 503, { detail: 'busy' }],
   ['unknown workout', 200, { summary: 'x', sessions: [{ workout_id: 'tpl-made-up', date: '2026-11-09', reason: '' }] }],

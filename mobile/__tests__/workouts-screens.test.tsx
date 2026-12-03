@@ -443,7 +443,8 @@ test('Build my week starts from the saved profile; profile areas to avoid cannot
   await press(tree, 'avoid-back');
   expect(checked(tree, 'avoid-back')).toBe(false);
   await press(tree, 'preview-draft');
-  expect(nativeRows(tree, 'draft-row')).toHaveLength(4);
+  // Thursday: Thu–Sun are left, and a beginner never trains more than 2 days in a row, so 3 of the 4 fit.
+  expect(nativeRows(tree, 'draft-row')).toHaveLength(3);
   expect(text(tree)).not.toContain('Lower-body foundations');
 });
 
@@ -963,8 +964,14 @@ test('with fewer days left than sessions, the builder says so and can plan next 
   profile = { goal: 'habit', daysPerWeek: 5, minutes: 30, equipment: [], avoidRegions: [], trainingPlanConfigured: true };
   await press(tree, 'tab-plan');
   await press(tree, 'build-week');
-  // A configured profile goes straight to the preview: only Thu–Sun are left.
-  expect(text(tree)).toContain('this week has 4 of your 5 sessions');
+  // A configured profile goes straight to the preview: only Thu–Sun are left, and a beginner
+  // keeps a rest day after 2 days in a row (QA bug 16), so Thu, Fri and Sun.
+  expect(byId(tree, 'draft-missed-note').props.children.join('')).toContain('To keep rest days between workouts, this week has 3 of your 5 sessions.');
+  expect(nativeRows(tree, 'draft-day').map(n => JSON.stringify(n.props.children))).toEqual([
+    expect.stringContaining('Nov 12'),
+    expect.stringContaining('Nov 13'),
+    expect.stringContaining('Nov 15'),
+  ]);
   await press(tree, 'plan-next-week');
   expect(byId(tree, 'week-label').props.children).toBe('Next week');
   expect(has(tree, 'draft-missed-note')).toBe(false);
