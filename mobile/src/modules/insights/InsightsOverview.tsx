@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { ClipPath, Defs, G, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { TrainingGuides } from './TrainingGuides';
 import { GeminiSpark } from './InsightsChatEffects';
 import { insightsRounded, insightsText } from './insights-fonts';
@@ -20,20 +21,20 @@ const MONTH_COVER_SOURCE_HEIGHT = 200;
 const MONTH_COVER_CORNER_WIDTH = 45;
 const MONTH_COVER_CORNER_HEIGHT = 40;
 const FOCUS_CARD_TITLE = 'Muscle Map';
-// January through December. The decorative year uses a deeper shade of the cover.
+// January through December. Keep the title side light and concentrate the color behind the year.
 const MONTH_CARD_PALETTE = [
-  ['#B7D9FA', '#8DBDEC'],
-  ['#CCC0F6', '#B1A0E9'],
-  ['#ADE6D3', '#85CDB6'],
-  ['#C4E6A3', '#A5CF7C'],
-  ['#F8E78D', '#E7CE65'],
-  ['#FFD37E', '#F2B85A'],
-  ['#FFB984', '#F29861'],
-  ['#F6ADAF', '#E88D90'],
-  ['#EDC797', '#DAA877'],
-  ['#E5B79D', '#D39A7F'],
-  ['#DCC2E9', '#C8A2DC'],
-  ['#AEE0E6', '#86CBD5'],
+  ['#E4F5FF', '#8ECCFF', '#256AB7'],
+  ['#F0E9FF', '#BDA3FF', '#6642B8'],
+  ['#E2FFF1', '#83E3BE', '#08765F'],
+  ['#EFFADB', '#B3E477', '#52750E'],
+  ['#FFF8D5', '#FFDF70', '#976000'],
+  ['#FFF0D2', '#FFC367', '#A45013'],
+  ['#FFEBDA', '#FFA978', '#AE4D29'],
+  ['#FFE8F0', '#FF9CBB', '#B32D62'],
+  ['#FFF0D9', '#FFC18A', '#A45A2B'],
+  ['#FFE9DE', '#F3A48F', '#A14739'],
+  ['#F9E7FF', '#D9A7F7', '#8746A9'],
+  ['#E1FAFF', '#89DCEC', '#1B728D'],
 ] as const;
 
 // Contours from the Training Focus prototype, drawn in a 400 by 160 view box.
@@ -149,7 +150,8 @@ function MonthlyCard({
 }) {
   const label = `${month.monthName} ${month.year} Monthly`;
   const clipId = `recap-${month.monthKey}`;
-  const [coverColor, yearColor] = MONTH_CARD_PALETTE[Number(month.monthKey.slice(5, 7)) - 1];
+  const [coverTop, coverBase, yearColor] = MONTH_CARD_PALETTE[Number(month.monthKey.slice(5, 7)) - 1];
+  const gradientId = `${clipId}-color`;
   const coverTransform = `scale(1, ${MONTH_CARD_HEIGHT / MONTH_COVER_SOURCE_HEIGHT})`;
   const contents = (
     <>
@@ -169,20 +171,24 @@ function MonthlyCard({
             <ClipPath id={clipId}>
               <Path d={SQUIRCLE_PATH} transform={coverTransform} />
             </ClipPath>
+            <LinearGradient id={gradientId} x1="4%" y1="0%" x2="100%" y2="100%">
+              <Stop offset="0%" stopColor={coverTop} />
+              <Stop offset="100%" stopColor={coverBase} />
+            </LinearGradient>
           </Defs>
           {!month.hasData && <Path d={SQUIRCLE_PATH} transform={coverTransform} fill="#FFFFFF" />}
           <Path
             d={SQUIRCLE_PATH}
             transform={coverTransform}
-            fill={coverColor}
-            fillOpacity={month.hasData ? 1 : 0.56}
+            fill={`url(#${gradientId})`}
+            fillOpacity={month.hasData ? 1 : 0.68}
           />
           <G clipPath={`url(#${clipId})`}>
             <SvgText
               x={164}
               y={182}
               fill={yearColor}
-              fillOpacity={month.hasData ? 1 : 0.45}
+              fillOpacity={month.hasData ? 0.57 : 0.24}
               fontSize={174}
               fontFamily="SFProRounded-Bold"
               fontWeight={Platform.OS === 'android' ? undefined : 'bold'}
@@ -231,6 +237,7 @@ export function InsightsOverview({
   onOpenFlipbook,
   onOpenTrainingFocus,
   onOpenChat,
+  chatHint,
 }: {
   year: number;
   recapMonths: RecapCarouselMonth[];
@@ -238,8 +245,16 @@ export function InsightsOverview({
   onOpenFlipbook?: () => void;
   onOpenTrainingFocus?: () => void;
   onOpenChat?: () => void;
+  chatHint?: SharedValue<number>;
 }) {
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const expandedWidth = Math.max(44, Math.min(windowWidth * 0.49, 72 + 84 * fontScale));
+  const chatShellMotion = useAnimatedStyle(() => ({
+    width: 44 + (expandedWidth - 44) * (chatHint?.value ?? 0),
+  }));
+  const chatLabelMotion = useAnimatedStyle(() => ({
+    opacity: Math.max(0, ((chatHint?.value ?? 0) - 0.32) / 0.68),
+  }));
   const cardWidth = Math.max(1, windowWidth - SIDE_INSET - CARD_GAP - NEXT_CARD_PEEK);
   const coverScale = cardWidth / MONTH_CARD_WIDTH;
   const yearlyCardHeight = MONTH_CARD_HEIGHT * coverScale + YEARLY_CARD_EXTRA_HEIGHT;
@@ -254,14 +269,27 @@ export function InsightsOverview({
         <View style={styles.heading}>
           <Text accessibilityRole="header" style={styles.title}>Insights</Text>
           {onOpenChat && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Ask FitLens"
-              onPress={onOpenChat}
-              style={({ pressed }) => [styles.chatButton, pressed && styles.pressed]}
-            >
-              <GeminiSpark size={24} />
-            </Pressable>
+            <View pointerEvents="box-none" style={[styles.chatAnchor, { width: expandedWidth }]}>
+              <Animated.View style={[styles.chatShell, chatShellMotion]}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Ask FitLens"
+                  onPress={onOpenChat}
+                  style={({ pressed }) => [styles.chatButton, pressed && styles.pressed]}
+                >
+                  <Animated.Text
+                    accessible={false}
+                    numberOfLines={1}
+                    style={[styles.chatLabel, chatLabelMotion]}
+                  >
+                    Ask FitLens
+                  </Animated.Text>
+                  <View style={styles.chatIcon} pointerEvents="none">
+                    <GeminiSpark size={24} />
+                  </View>
+                </Pressable>
+              </Animated.View>
+            </View>
           )}
         </View>
 
@@ -340,14 +368,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  chatButton: {
-    width: 44,
+  chatAnchor: { height: 44 },
+  chatShell: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
     height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
     borderRadius: 22,
     backgroundColor: '#E5EBDD',
   },
+  chatButton: { flex: 1, justifyContent: 'center' },
+  chatIcon: { position: 'absolute', right: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  chatLabel: { ...insightsText('semibold'), color: '#27362D', fontSize: 14, marginLeft: 13, marginRight: 42, includeFontPadding: false },
   insetSection: {
     marginHorizontal: SIDE_INSET,
   },

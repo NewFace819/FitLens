@@ -30,6 +30,8 @@ jest.mock('react-native-reanimated', () => {
     useDerivedValue: (fn) => ({ value: fn() }),
     useAnimatedStyle: (fn) => fn(),
     useAnimatedProps: (fn) => fn(),
+    useAnimatedScrollHandler: (fn) => fn,
+    FadeInDown: { duration: () => ({ withInitialValues: () => ({}) }) },
     useReducedMotion: () => true,
     useAnimatedReaction: (prepare, react) => React.useEffect(() => {
       react(prepare(), null);
@@ -157,16 +159,24 @@ jest.mock('react-native-notify-kit', () => require('react-native-notify-kit/jest
 jest.mock('@react-native-community/datetimepicker', () => {
   const picker = {
     nextTime: null,
-    open: jest.fn(({ onChange }) => {
+    open: jest.fn(({ onChange, onValueChange, onDismiss }) => {
       if (picker.nextTime === 'dismiss' || !picker.nextTime) {
-        onChange({ type: 'dismissed' }, undefined);
+        if (onDismiss) onDismiss();
+        else onChange?.({ type: 'dismissed' }, undefined);
         return;
       }
       const [h, m] = picker.nextTime.split(':').map(Number);
       const date = new Date();
       date.setHours(h, m, 0, 0);
-      onChange({ type: 'set' }, date);
+      (onValueChange ?? onChange)?.({ type: 'set' }, date);
     }),
   };
   return { DateTimePickerAndroid: picker };
+});
+
+jest.mock('@maplibre/maplibre-react-native', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const stub = (props) => React.createElement(View, props);
+  return { MapView: stub, Camera: stub, ShapeSource: stub, LineLayer: stub, CircleLayer: stub };
 });

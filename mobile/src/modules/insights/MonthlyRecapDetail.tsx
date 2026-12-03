@@ -714,10 +714,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   trendBadgeDown: {
-    backgroundColor: '#FBEEEC',
+    backgroundColor: '#FFE2E5',
   },
   trendBadgeUp: {
-    backgroundColor: '#E8F8F0',
+    backgroundColor: '#D5F9E8',
   },
   durationHeroNumber: {
     ...insightsRounded('bold'),

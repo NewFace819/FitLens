@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import { Stop } from 'react-native-svg';
 import InsightsScreen from './insights';
 import {
   InsightsLongMonthFixtureScreen,
@@ -126,7 +127,10 @@ describe('InsightsScreen', () => {
       'May 2026 Monthly, no activity',
       'April 2026 Monthly, no activity',
     ]);
-    const mutedTints = emptyCards.map(card => card.findAllByProps({ fillOpacity: 0.56 })[0].props.fill);
+    const mutedTints = emptyCards.map(card => {
+      expect(card.findAllByProps({ fillOpacity: 0.68 })[0].props.fill).toMatch(/^url\(#recap-/);
+      return card.findAllByType(Stop).map(stop => stop.props.stopColor).join(':');
+    });
     expect(new Set(mutedTints).size).toBe(emptyCards.length);
     expect(emptyCards[0].props.onPress).toBeUndefined();
 
@@ -447,7 +451,7 @@ describe('InsightsScreen', () => {
 
     // Decorative year renders final two digits "26" using the October cover palette
     const text26 = artworkContainer.find(
-      (n) => n.props?.children === '26' && n.props?.fill === '#D39A7F',
+      (n) => n.props?.children === '26' && n.props?.fill === '#A14739',
     );
     expect(text26).toBeTruthy();
 
@@ -465,7 +469,7 @@ describe('InsightsScreen', () => {
 
     const artwork2025 = featured2025.findByProps({ importantForAccessibility: 'no' });
     const text25 = artwork2025.find(
-      (n) => n.props?.children === '25' && n.props?.fill === '#86CBD5',
+      (n) => n.props?.children === '25' && n.props?.fill === '#1B728D',
     );
     expect(text25).toBeTruthy();
   });

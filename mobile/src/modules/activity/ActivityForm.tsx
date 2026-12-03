@@ -1,240 +1,538 @@
-import { newId } from '../../shared/ids';
 import React, { useRef, useState } from 'react';
 import {
-  View,
+  Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
-  Alert,
-  Pressable,
-  StyleSheet,
+  View,
 } from 'react-native';
-import { Activity as Entry, activityTypes, validateActivity } from './activity';
-import Svg, { Path, Circle } from 'react-native-svg';
-import { Button } from '../home/primitives';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { addDays, toDateKey } from '../../shared/dates';
+import { toDateKey } from '../../shared/dates';
+import { newId } from '../../shared/ids';
+import { Activity as Entry, activityTypes, validateActivity } from './activity';
+import { activityColors as colors } from './activity-colors';
+import { ActivityWheel, WheelTray } from './ActivityWheel';
+import { Squircle, WorkoutGlyph } from './WorkoutCards';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-/** "Mon, Dec 1" without depending on the phone's language settings. */
-const dayText = (key: string) => {
-  const d = new Date(key + 'T12:00:00');
-  return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
-};
+const types = Object.keys(activityTypes) as Entry['type'][];
+const typeLabels = types.map(type => activityTypes[type]);
+const efforts = ['easy', 'steady', 'hard'] as const;
+const hours = Array.from({ length: 25 }, (_, index) => `${index} hr`);
+const minutes = Array.from({ length: 60 }, (_, index) => `${index} min`);
+const seconds = Array.from({ length: 60 }, (_, index) => `${index} sec`);
+const dateFormat = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  day: 'numeric',
+});
+const timeFormat = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const enterSheet = FadeInDown.duration(240).withInitialValues({
+  transform: [{ translateY: 28 }],
+});
+const enterWheel = FadeInDown.duration(180).withInitialValues({
+  transform: [{ translateY: 7 }],
+});
+const font = (
+  weight: 'Regular' | 'Medium' | 'Semibold' | 'Bold',
+  display = false,
+) =>
+  Platform.OS === 'android'
+    ? { fontFamily: `SFPro${display ? 'Display' : 'Text'}-${weight}` }
+    : {
+        fontWeight: {
+          Regular: '400',
+          Medium: '500',
+          Semibold: '600',
+          Bold: '700',
+        }[weight] as '400' | '500' | '600' | '700',
+      };
+
+const numberValue = (value: string) =>
+  value.trim() ? Number(value.replace(',', '.')) : null;
+const timeUnits = [3600, 60, 1] as const;
+const durationPart = (value: number, unit: number) =>
+  Math.floor(value / unit) % (unit === 3600 ? 25 : 60);
+
+function durationText(duration: number) {
+  return (
+    timeUnits
+      .map((unit, index) => {
+        const value = durationPart(duration, unit);
+        return value ? `${value} ${['hr', 'min', 'sec'][index]}` : '';
+      })
+      .filter(Boolean)
+      .join(' ') || '0 min'
+  );
+}
+
 export function ActivityScreen({
   date,
   save,
   enabled,
+  onClose,
 }: {
   date: string;
   save: (e: Entry) => Promise<boolean>;
   enabled: boolean;
+  onClose?: () => void;
 }) {
-  const [type, setType] = useState<Entry['type']>('walk'),
-    [name, setName] = useState(''),
-    [day, setDay] = useState(date),
-    [minutes, setMinutes] = useState(''),
-    [distance, setDistance] = useState(''),
-    [ascent, setAscent] = useState(''),
-    [note, setNote] = useState(''),
-    [effort, setEffort] = useState<Entry['effort']>(null),
-    [busy, setBusy] = useState(false);
+  const [type, setType] = useState<Entry['type']>('walk');
+  const [start, setStart] = useState(() => {
+    const now = new Date();
+    const initial = new Date(date + 'T12:00:00');
+    initial.setHours(now.getHours(), now.getMinutes(), 0, 0);
+    return initial;
+  });
+  const [duration, setDuration] = useState(0);
+  const [distance, setDistance] = useState('');
+  const [calories, setCalories] = useState('');
+  const [name, setName] = useState('');
+  const [ascent, setAscent] = useState('');
+  const [note, setNote] = useState('');
+  const [effort, setEffort] = useState<Entry['effort']>(null);
+  const [open, setOpen] = useState<'type' | 'duration' | 'details' | null>(
+    null,
+  );
+  const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const entryId = useRef<string | null>(null);
+  const blocked = busy || !enabled;
+
+  function toggle(section: NonNullable<typeof open>) {
+    Keyboard.dismiss();
+    setOpen(previous => (previous === section ? null : section));
+  }
+
+  function pickStart(mode: 'date' | 'time') {
+    Keyboard.dismiss();
+    setOpen(null);
+    DateTimePickerAndroid.open({
+      value: start,
+      mode,
+      ...(mode === 'date' ? { maximumDate: new Date() } : {}),
+      onValueChange: (_event, selected) => {
+        setStart(previous => {
+          const next = new Date(previous);
+          if (mode === 'date') {
+            next.setFullYear(
+              selected.getFullYear(),
+              selected.getMonth(),
+              selected.getDate(),
+            );
+            const now = new Date();
+            return toDateKey(next) === toDateKey(now) && next > now
+              ? now
+              : next;
+          }
+          next.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
+          return next;
+        });
+      },
+    });
+  }
+
   async function submit() {
     if (lock.current || !enabled) return;
+    const activeKcal = numberValue(calories);
+    if (
+      activeKcal !== null &&
+      (!Number.isFinite(activeKcal) || activeKcal < 0)
+    ) {
+      Alert.alert('Check activity', 'Enter a valid active calorie amount.');
+      return;
+    }
+    if (start > new Date()) {
+      Alert.alert('Check activity', 'Choose a start time in the past.');
+      return;
+    }
     lock.current = true;
     setBusy(true);
     try {
-      const e = validateActivity({
+      const entry = validateActivity({
         id: entryId.current ?? (entryId.current = newId('ac')),
         type,
         name,
-        date: day,
-        durationSec: Number(minutes) * 60,
-        distanceKm: distance.trim() ? Number(distance) : null,
-        elevationM: ascent.trim() ? Number(ascent) : null,
-        note,
+        date: toDateKey(start),
+        durationSec: duration,
+        distanceKm: type === 'other' ? null : numberValue(distance),
+        elevationM:
+          type === 'swim' || type === 'other' ? null : numberValue(ascent),
+        ...(activeKcal === null ? {} : { activeKcal }),
         effort,
+        note,
         source: 'manual',
-        at: new Date().toISOString(),
+        at: start.toISOString(),
       });
-      await save(e);
-    } catch (err) {
+      await save(entry);
+    } catch (error) {
       Alert.alert(
         'Check activity',
-        err instanceof Error ? err.message : 'Please check your entries.',
+        error instanceof Error ? error.message : 'Please check your entries.',
       );
     } finally {
       lock.current = false;
       setBusy(false);
     }
   }
+
+  const day = toDateKey(start);
+  const dayLabel =
+    day === toDateKey(new Date()) ? 'Today' : dateFormat.format(start);
+
   return (
-    <View style={f.page}>
-      <Text style={f.eyebrow}>YOUR MOVEMENT</Text>
-      <Text style={f.title}>Log activity</Text>
-      <Text style={f.description}>
-        A walk, a ride, a little time for yourself.
-      </Text>
-      <View style={f.types}>
-        {Object.entries(activityTypes).map(([key, label]) => (
+    <KeyboardAvoidingView
+      style={styles.frame}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <Animated.View entering={enterSheet} style={styles.page}>
+        <View style={styles.header}>
           <Pressable
-            key={key}
             accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={{ selected: type === key }}
-            onPress={() => setType(key as Entry['type'])}
-            style={[f.type, type === key && f.typeSelected]}
+            accessibilityLabel="Close"
+            testID="activity-close"
+            disabled={blocked}
+            onPress={() => {
+              if (!lock.current) onClose?.();
+            }}
+            hitSlop={4}
+            style={({ pressed }) => [
+              styles.headerButton,
+              styles.close,
+              pressed && styles.pressed,
+            ]}
           >
-            <ActivityGlyph
-              type={key}
-              color={type === key ? '#fff9ec' : '#5b7355'}
-            />
-            <Text style={[f.typeLabel, type === key && { color: '#fff9ec' }]}>
-              {label}
-            </Text>
+            <Svg width={19} height={19} viewBox="0 0 24 24">
+              <Path
+                d="m6 6 12 12M18 6 6 18"
+                stroke={colors.ink}
+                strokeWidth={1.65}
+                strokeLinecap="round"
+              />
+            </Svg>
           </Pressable>
-        ))}
-      </View>
-      <View style={f.section}>
-        <Text style={f.sectionTitle}>The essentials</Text>
-        <Field
-          label="Name (optional)"
-          value={name}
-          onChange={setName}
-          placeholder={activityTypes[type]}
-        />
-        <DayPicker value={day} onChange={setDay} />
-        <View style={f.row}>
-          <View style={{ flex: 1 }}>
-            <Field
-              label="Duration · minutes"
-              value={minutes}
-              onChange={setMinutes}
-              placeholder="30"
-              numeric
-            />
-          </View>
-          {type !== 'other' && (
-            <View style={{ flex: 1 }}>
-              <Field
-                label="Distance · km (optional)"
-                value={distance}
-                onChange={setDistance}
-                placeholder="—"
-                numeric
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={busy ? 'Saving activity' : 'Save activity'}
+            testID="activity-save"
+            disabled={blocked || duration === 0}
+            onPress={submit}
+            hitSlop={4}
+            style={({ pressed }) => [
+              styles.headerButton,
+              styles.save,
+              (blocked || duration === 0) && styles.inactive,
+              pressed && styles.pressed,
+            ]}
+          >
+            <WorkoutGlyph name="check" size={23} color={colors.ink} />
+          </Pressable>
+        </View>
+
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          nestedScrollEnabled
+          contentContainerStyle={styles.form}
+          showsVerticalScrollIndicator={false}
+        >
+          <Text accessibilityRole="header" style={styles.title}>
+            Add Workout
+          </Text>
+
+          <Card>
+            <View style={styles.row}>
+              <RowLabel text="Workout" icon={type} tint={colors.greenInk} />
+              <Pill
+                value={activityTypes[type]}
+                label="Workout type"
+                testID="activity-type"
+                expanded={open === 'type'}
+                onPress={() => toggle('type')}
               />
             </View>
-          )}
-        </View>
-        {!['swim', 'other'].includes(type) && (
-          <Field
-            label="Ascent · m (optional)"
-            value={ascent}
-            onChange={setAscent}
-            placeholder="—"
-            numeric
-          />
-        )}
-      </View>
-      <View style={f.section}>
-        <Text style={f.sectionTitle}>How did it feel?</Text>
-        <Text style={f.optional}>Effort · optional</Text>
-        <View style={f.efforts}>
-          {(['easy', 'steady', 'hard'] as const).map((e, index) => (
-            <Pressable
-              key={e}
-              accessibilityRole="button"
-              accessibilityLabel={e}
-              accessibilityState={{ selected: effort === e }}
-              onPress={() => setEffort(effort === e ? null : e)}
-              style={[
-                f.effort,
-                effort === e && {
-                  backgroundColor: '#e3ead9',
-                  borderColor: '#82917a',
-                },
-              ]}
-            >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'flex-end',
-                  gap: 3,
-                  height: 18,
-                }}
-              >
-                {[0, 1, 2].map(n => (
-                  <View
-                    key={n}
-                    style={{
-                      width: 4,
-                      height: 7 + n * 5,
-                      borderRadius: 2,
-                      backgroundColor: n <= index ? '#6b815d' : '#dce2d5',
-                    }}
+            {open === 'type' && (
+              <Animated.View entering={enterWheel}>
+                <View style={styles.line} />
+                <WheelTray>
+                  <ActivityWheel
+                    label="Workout type picker"
+                    testID="activity-type-wheel"
+                    textStyle={styles.wheelText}
+                    count={typeLabels.length}
+                    display={index => typeLabels[index]}
+                    value={types.indexOf(type)}
+                    onChange={index => setType(types[index])}
                   />
-                ))}
+                </WheelTray>
+              </Animated.View>
+            )}
+          </Card>
+
+          {type !== 'other' && (
+            <Card>
+              <View style={styles.row}>
+                <RowLabel
+                  text="Distance"
+                  icon="targetDistance"
+                  tint={colors.blue}
+                />
+                <View style={styles.values}>
+                  <NumericPill
+                    label="Distance · km (optional)"
+                    value={distance}
+                    onChange={setDistance}
+                  />
+                  <View style={styles.pill}>
+                    <Text style={styles.value}>km</Text>
+                  </View>
+                </View>
               </View>
-              <Text style={f.effortLabel}>
-                {e.charAt(0).toUpperCase() + e.slice(1)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        <Field
-          label="Note (optional)"
-          value={note}
-          onChange={setNote}
-          placeholder="A few words about your movement…"
-          multiline
-        />
-      </View>
-      <Button
-        disabled={busy || !enabled}
-        label={busy ? 'Saving…' : 'Save activity'}
-        onPress={submit}
-      />
-      <Text style={f.footer}>Every little movement counts.</Text>
+            </Card>
+          )}
+
+          <Card>
+            <View style={styles.row}>
+              <RowLabel
+                text="Duration"
+                icon="targetTime"
+                tint={colors.yellow}
+              />
+              <Pill
+                value={durationText(duration)}
+                label="Duration"
+                testID="activity-duration"
+                expanded={open === 'duration'}
+                onPress={() => toggle('duration')}
+              />
+            </View>
+            {open === 'duration' && (
+              <Animated.View entering={enterWheel}>
+                <View style={styles.line} />
+                <WheelTray>
+                  {[hours, minutes, seconds].map((labels, column) => {
+                    const unit = timeUnits[column];
+                    return (
+                      <ActivityWheel
+                        key={unit}
+                        label={['Hours', 'Minutes', 'Seconds'][column]}
+                        testID={
+                          [
+                            'activity-hours',
+                            'activity-minutes',
+                            'activity-seconds',
+                          ][column]
+                        }
+                        count={labels.length}
+                        display={index => labels[index]}
+                        textStyle={styles.numberWheel}
+                        value={durationPart(duration, unit)}
+                        onChange={index =>
+                          setDuration(
+                            previous =>
+                              previous +
+                              (index - durationPart(previous, unit)) * unit,
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </WheelTray>
+              </Animated.View>
+            )}
+            <View style={styles.line} />
+            <View style={[styles.row, styles.startRow]}>
+              <Text style={styles.label}>Start</Text>
+              <View style={styles.values}>
+                <Pill
+                  label="Start date"
+                  value={dayLabel}
+                  onPress={() => pickStart('date')}
+                  testID="activity-date"
+                />
+                <Pill
+                  label="Start time"
+                  value={timeFormat.format(start)}
+                  onPress={() => pickStart('time')}
+                  testID="activity-time"
+                />
+              </View>
+            </View>
+          </Card>
+
+          <Card>
+            <View style={styles.row}>
+              <RowLabel
+                text="Active Calories"
+                icon="targetCalories"
+                tint={colors.pink}
+              />
+              <View style={styles.values}>
+                <NumericPill
+                  label="Active calories · kcal (optional)"
+                  value={calories}
+                  onChange={setCalories}
+                />
+                <View style={styles.pill}>
+                  <Text style={styles.value}>kcal</Text>
+                </View>
+              </View>
+            </View>
+          </Card>
+
+          <Card>
+            <View style={[styles.row, styles.detailsRow]}>
+              <Text style={styles.label}>More Details</Text>
+              <Pill
+                label="More Details"
+                value={open === 'details' ? 'Hide' : 'Show'}
+                testID="activity-details"
+                expanded={open === 'details'}
+                onPress={() => toggle('details')}
+              />
+            </View>
+            {open === 'details' && (
+              <View style={styles.details}>
+                <Field
+                  label="Name (optional)"
+                  value={name}
+                  onChange={setName}
+                  placeholder={activityTypes[type]}
+                />
+                {type !== 'swim' && type !== 'other' && (
+                  <Field
+                    label="Ascent · m (optional)"
+                    value={ascent}
+                    onChange={setAscent}
+                    placeholder="—"
+                    numeric
+                  />
+                )}
+                <Text style={styles.secondary}>Effort (optional)</Text>
+                <View style={styles.efforts}>
+                  {efforts.map(level => (
+                    <Pressable
+                      key={level}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: effort === level }}
+                      onPress={() =>
+                        setEffort(previous =>
+                          previous === level ? null : level,
+                        )
+                      }
+                      style={[
+                        styles.pill,
+                        effort === level && styles.selectedPill,
+                      ]}
+                    >
+                      <Text style={[styles.value, styles.capitalize]}>
+                        {level}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Field
+                  label="Note (optional)"
+                  value={note}
+                  onChange={setNote}
+                  placeholder="Add a note"
+                  multiline
+                />
+              </View>
+            )}
+          </Card>
+        </ScrollView>
+      </Animated.View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Card({ children }: { children: React.ReactNode }) {
+  return (
+    <Squircle fill={colors.card} corner={25} profile="target">
+      {children}
+    </Squircle>
+  );
+}
+
+function RowLabel({
+  text,
+  icon,
+  tint,
+}: {
+  text: string;
+  icon: React.ComponentProps<typeof WorkoutGlyph>['name'];
+  tint: string;
+}) {
+  return (
+    <View style={styles.rowLabel}>
+      <WorkoutGlyph name={icon} color={tint} size={19} />
+      <Text style={styles.label}>{text}</Text>
     </View>
   );
 }
-/** Today / Yesterday / Other day… instead of typing YYYY-MM-DD. Future days can't be picked. */
-function DayPicker({ value, onChange }: { value: string; onChange: (day: string) => void }) {
-  const today = toDateKey(new Date());
-  const yesterday = addDays(today, -1);
-  const other = value !== today && value !== yesterday;
-  const pickOther = () => {
-    DateTimePickerAndroid.open({
-      value: new Date(value + 'T12:00:00'),
-      mode: 'date',
-      maximumDate: new Date(),
-      onChange: (event, date) => {
-        if (event.type === 'set' && date) onChange(toDateKey(date));
-      },
-    });
-  };
-  const chip = (label: string, selected: boolean, onPress: () => void, testID: string) => (
+
+function Pill({
+  label,
+  value,
+  onPress,
+  expanded,
+  testID,
+}: {
+  label: string;
+  value: string;
+  onPress: () => void;
+  expanded?: boolean;
+  testID: string;
+}) {
+  return (
     <Pressable
-      key={testID}
-      testID={testID}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      accessibilityValue={{ text: value }}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      testID={testID}
       onPress={onPress}
-      style={[f.dayChip, selected && f.dayChipOn]}>
-      <Text style={[f.dayChipText, selected && f.dayChipTextOn]}>{label}</Text>
+      style={({ pressed }) => [styles.pillButton, pressed && styles.pressed]}
+    >
+      <View style={[styles.pill, expanded && styles.selectedPill]}>
+        <Text style={[styles.value, expanded && styles.selectedValue]}>
+          {value}
+        </Text>
+      </View>
     </Pressable>
   );
+}
+
+function NumericPill({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (text: string) => void;
+}) {
   return (
-    <View style={{ gap: 7 }}>
-      <Text style={f.label}>When</Text>
-      <View style={f.dayRow}>
-        {chip('Today', value === today, () => onChange(today), 'activity-day-today')}
-        {chip('Yesterday', value === yesterday, () => onChange(yesterday), 'activity-day-yesterday')}
-        {chip(other ? dayText(value) : 'Other day…', other, pickOther, 'activity-day-other')}
-      </View>
-    </View>
+    <TextInput
+      accessibilityLabel={label}
+      value={value}
+      onChangeText={onChange}
+      placeholder="—"
+      placeholderTextColor={colors.muted}
+      keyboardType="decimal-pad"
+      selectTextOnFocus
+      maxLength={8}
+      style={[styles.pill, styles.value, styles.numeric]}
+    />
   );
 }
 
@@ -243,155 +541,142 @@ function Field({
   value,
   onChange,
   placeholder,
-  numeric = false,
-  multiline = false,
+  numeric,
+  multiline,
 }: {
   label: string;
   value: string;
-  onChange: (value: string) => void;
+  onChange: (text: string) => void;
   placeholder: string;
   numeric?: boolean;
   multiline?: boolean;
 }) {
   return (
-    <View style={{ gap: 7 }}>
-      <Text style={f.label}>{label}</Text>
+    <View style={styles.field}>
+      <Text style={styles.secondary}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor="#9aa58e"
+        placeholderTextColor={colors.muted}
         keyboardType={numeric ? 'decimal-pad' : 'default'}
-        multiline={multiline}
         maxLength={multiline ? 500 : 80}
-        style={[
-          f.input,
-          multiline && { minHeight: 90, textAlignVertical: 'top' },
-        ]}
+        multiline={multiline}
+        style={[styles.fieldInput, multiline && styles.note]}
       />
     </View>
   );
 }
-function ActivityGlyph({ type, color }: { type: string; color: string }) {
-  return (
-    <Svg
-      width={24}
-      height={24}
-      viewBox="0 0 24 24"
-      stroke={color}
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      fill="none"
-    >
-      {type === 'cycle' ? (
-        <>
-          <Circle cx={5} cy={17} r={4} />
-          <Circle cx={19} cy={17} r={4} />
-          <Path d="m5 17 5-10 5 10H5l6-6h6l2 6M8 7h4m2-3h3l2 5" />
-        </>
-      ) : type === 'swim' ? (
-        <>
-          <Circle cx={17} cy={6} r={2} />
-          <Path d="m3 13 6-7 5 5-3 3M2 17q3-3 6 0t6 0t6 0M2 21q3-3 6 0t6 0t6 0" />
-        </>
-      ) : type === 'other' ? (
-        <Path d="M3 12h4l3-7 4 14 3-7h4" />
-      ) : (
-        <>
-          <Circle cx={14} cy={4} r={2} />
-          <Path
-            d={
-              type === 'run'
-                ? 'm8 8 5-1 3 5 5 1M13 7l-3 7-6-1m6 1 4 3-2 5M5 8l3 1'
-                : 'm6 12 5-5 4 5 4 1M11 8l-1 8-4 5m4-5 6 6'
-            }
-          />
-        </>
-      )}
-    </Svg>
-  );
-}
-const f = StyleSheet.create({
-  dayRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  dayChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: '#cdd6c5', backgroundColor: '#fffdf7' },
-  dayChipOn: { backgroundColor: '#29483b', borderColor: '#29483b' },
-  dayChipText: { fontSize: 14, fontWeight: '700', color: '#294638' },
-  dayChipTextOn: { color: '#fff9ec' },
-  page: { gap: 20 },
-  eyebrow: {
-    fontSize: 10,
-    letterSpacing: 1.8,
-    fontWeight: '700',
-    color: '#7b886f',
+
+const styles = StyleSheet.create({
+  frame: { flex: 1, backgroundColor: colors.page },
+  page: { flex: 1, backgroundColor: colors.page },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
   },
+  headerButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  close: {
+    backgroundColor: '#EDF1FA',
+    borderColor: '#DAE3F4',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  save: { backgroundColor: colors.green },
+  inactive: { opacity: 0.42 },
+  pressed: { opacity: 0.7, transform: [{ scale: 0.97 }] },
+  form: { gap: 11, paddingHorizontal: 16, paddingBottom: 28 },
   title: {
-    fontSize: 31,
-    lineHeight: 36,
-    fontWeight: '600',
-    letterSpacing: -0.8,
-    color: '#294638',
-    marginTop: -10,
+    ...font('Bold', true),
+    fontSize: 34,
+    letterSpacing: -0.65,
+    color: colors.ink,
+    includeFontPadding: false,
   },
-  description: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#71806a',
-    marginTop: -10,
-  },
-  types: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  type: {
-    minWidth: 92,
-    flexGrow: 1,
-    flexBasis: '29%',
-    paddingVertical: 16,
-    paddingHorizontal: 8,
-    borderRadius: 20,
-    backgroundColor: '#e9eddf',
-    borderWidth: 1,
-    borderColor: '#e1e6d7',
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
+    minHeight: 56,
+    paddingHorizontal: 14,
   },
-  typeSelected: { backgroundColor: '#29483b', borderColor: '#29483b' },
-  typeLabel: { fontSize: 12, fontWeight: '600', color: '#4f6447' },
-  section: {
-    borderRadius: 24,
-    padding: 18,
-    backgroundColor: '#eeefe7',
-    gap: 16,
-  },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#344d3d' },
-  label: { fontSize: 11, fontWeight: '600', color: '#6e7d66' },
-  input: {
-    borderWidth: 1,
-    borderColor: '#dce2d5',
-    borderRadius: 14,
-    padding: 14,
+  rowLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  label: {
+    ...font('Regular'),
+    flexShrink: 1,
     fontSize: 16,
-    color: '#294638',
-    backgroundColor: '#fffef9',
-    minHeight: 48,
+    color: colors.ink,
+    includeFontPadding: false,
   },
-  row: { flexDirection: 'row', gap: 12 },
-  optional: { fontSize: 11, color: '#7d886f', marginTop: -8 },
-  efforts: { flexDirection: 'row', gap: 8 },
-  effort: {
-    flex: 1,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#dce2d5',
-    backgroundColor: '#f7f6f2',
-    padding: 13,
+  values: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'flex-end',
+    gap: 6,
   },
-  effortLabel: { fontSize: 12, color: '#52634e' },
-  footer: {
-    fontSize: 11,
-    color: '#8a947e',
-    textAlign: 'center',
-    paddingBottom: 8,
+  pillButton: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
+  pill: {
+    backgroundColor: colors.pill,
+    borderRadius: 18,
+    paddingVertical: 6,
+    paddingHorizontal: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 32,
   },
+  selectedPill: { backgroundColor: colors.selected },
+  selectedValue: { color: colors.greenInk },
+  value: {
+    ...font('Regular'),
+    fontSize: 16,
+    color: colors.ink,
+    includeFontPadding: false,
+    fontVariant: ['tabular-nums'],
+  },
+  numeric: { textAlign: 'center', minWidth: 49, minHeight: 36 },
+  line: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.line,
+    marginLeft: 41,
+    marginRight: 14,
+  },
+  startRow: { paddingLeft: 41 },
+  wheelText: {
+    ...font('Regular'),
+    fontSize: 19,
+    color: colors.ink,
+    letterSpacing: -0.25,
+  },
+  numberWheel: {
+    ...font('Regular'),
+    fontSize: 17,
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  detailsRow: { paddingLeft: 16 },
+  details: { paddingHorizontal: 16, paddingBottom: 14, gap: 9 },
+  field: { gap: 5 },
+  secondary: { ...font('Medium'), fontSize: 13, color: colors.muted },
+  fieldInput: {
+    ...font('Regular'),
+    fontSize: 16,
+    color: colors.ink,
+    backgroundColor: colors.page,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    minHeight: 44,
+  },
+  note: { minHeight: 66, textAlignVertical: 'top' },
+  efforts: { flexDirection: 'row', gap: 8 },
+  capitalize: { textTransform: 'capitalize' },
 });
