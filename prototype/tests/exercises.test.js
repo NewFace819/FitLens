@@ -21,6 +21,14 @@ test('every field uses shared enums and is non-empty where required',()=>{
   assert.ok(e.defaults.sets>=1&&typeof e.defaults.reps==='string'&&e.defaults.rest>=0,e.id+' defaults');
  }
 });
+test('every exercise has a level of 1, 2 or 3, and all three levels are used',()=>{
+ const levels=E.listExercises().map(e=>{assert.ok([1,2,3].includes(e.level),e.id+' level');return e.level;});
+ for(const l of [1,2,3])assert.ok(levels.includes(l),'no exercise at level '+l);
+});
+test('beginner-friendly picks stay easy and heavy compound lifts stay hard',()=>{
+ for(const id of ['wall-push-up','chair-squat','glute-bridge','march-in-place'])assert.equal(E.getExercise(id).level,1,id);
+ for(const id of ['bench-press','romanian-deadlift'])assert.equal(E.getExercise(id).level,3,id);
+});
 test('every exercise of the old catalog can be found by name',()=>{
  for(const n of LEGACY_CATALOG_NAMES)assert.ok(E.findByName(n),n);
 });
