@@ -148,6 +148,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const [exerciseQuery, setExerciseQuery] = useState('');
   const [comboQuery, setComboQuery] = useState('');
   const [pendingExercise, setPendingExercise] = useState<{ ex: ExerciseInfo; date: string; summary: string } | null>(null);
+  const [pendingWorkout, setPendingWorkout] = useState<{ id: string; title: string; date: string; summary: string } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [comboName, setComboName] = useState('');
   const [editError, setEditError] = useState('');
@@ -254,6 +255,12 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setComboQuery('');
     setPicked([]);
     setComboName('');
+  };
+  // A saved workout gets the same body warning as a single exercise, from the areas all its exercises load.
+  const workoutCaution = (items: readonly { exerciseId: string }[]) => {
+    const byId = new Map(store.listExercises().map(ex => [ex.id, ex] as const));
+    const regions = [...new Set(items.flatMap(it => byId.get(it.exerciseId)?.regions ?? []))];
+    return exerciseCaution({ regions }, exerciseCautionRegions);
   };
   const addSingleExercise = (ex: ExerciseInfo, targetDate = addDate) => {
     if (!targetDate) return;
@@ -711,22 +718,39 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   if (list.length === 0) {
                     return <Text style={styles.sessionMeta}>No workouts match your search.</Text>;
                   }
-                  return list.map(w => (
-                    <Pressable
-                      key={w.id}
-                      testID={`pick-${w.id}`}
-                      accessibilityRole="button"
-                      style={styles.pick}
-                      onPress={() => add(w.id)}>
-                      <Text style={styles.sessionTitle}>
-                        {w.title}
-                        {w.source === 'custom' ? ' (yours)' : ''}
-                      </Text>
-                      <Text style={styles.sessionMeta}>
-                        {w.items.length} exercises · about {store.estimateMinutes(w)} min
-                      </Text>
-                    </Pressable>
-                  ));
+                  return list.map(w => {
+                    const warn = workoutCaution(w.items);
+                    const choose = () => {
+                      if (warn && addDate) {
+                        const target = addDate;
+                        setAddDate(null);
+                        setPendingWorkout({ id: w.id, title: w.title, date: target, summary: warn.summary });
+                        return;
+                      }
+                      add(w.id);
+                    };
+                    return (
+                      <Pressable
+                        key={w.id}
+                        testID={`pick-${w.id}`}
+                        accessibilityRole="button"
+                        style={styles.pick}
+                        onPress={choose}>
+                        <Text style={styles.sessionTitle}>
+                          {w.title}
+                          {w.source === 'custom' ? ' (yours)' : ''}
+                        </Text>
+                        <Text style={styles.sessionMeta}>
+                          {w.items.length} exercises · about {store.estimateMinutes(w)} min
+                        </Text>
+                        {warn && (
+                          <Text style={styles.caution} testID={`pick-caution-${w.id}`}>
+                            ⚠ {warn.summary}
+                          </Text>
+                        )}
+                      </Pressable>
+                    );
+                  });
                 })()}
               </ScrollView>
             </View>
@@ -892,6 +916,31 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
           const pending = pendingExercise;
           setPendingExercise(null);
           if (pending) addSingleExercise(pending.ex, pending.date);
+        }}
+      />
+      <ConfirmDialog
+        visible={pendingWorkout !== null}
+        eyebrow="HEADS UP"
+        title="Heads up for your body"
+        message={pendingWorkout ? `${pendingWorkout.title} ${pendingWorkout.summary.toLowerCase()}.` : ''}
+        note={SAFETY_NOTICE}
+        cancelLabel="Cancel"
+        confirmLabel="Add anyway"
+        tone="caution"
+        cancelTestID="plan-workout-caution-cancel"
+        confirmTestID="plan-workout-caution-confirm"
+        onCancel={() => {
+          const prevDate = pendingWorkout?.date ?? null;
+          setPendingWorkout(null);
+          if (prevDate) {
+            setAddDate(prevDate);
+            setAddTab('saved');
+          }
+        }}
+        onConfirm={() => {
+          const pending = pendingWorkout;
+          setPendingWorkout(null);
+          if (pending) add(pending.id, pending.date);
         }}
       />
 

@@ -561,6 +561,38 @@ test('Plan: 1 exercise tab warns on painful regions and adds a single exercise t
   await ReactTestRenderer.act(async () => tree.unmount());
 });
 
+test('Plan: Saved workouts warn about areas to avoid before adding, like a single exercise', async () => {
+  await render();
+  const store = getStore();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanScreen store={store} today={TODAY} exerciseCautionRegions={{ profile: ['knees'] }} />,
+    );
+  });
+  const plannedOn = (day: string) => store.getWeekSchedule(store.weekStartOf(day) as string).filter(s => s.date === day).length;
+  const before = plannedOn(TODAY);
+
+  await press(tree, `add-${TODAY}`);
+  // Lower Body has squats (knees); the core routine loads no avoided area.
+  expect(has(tree, 'pick-caution-tpl-lower')).toBe(true);
+  expect(has(tree, 'pick-caution-tpl-core')).toBe(false);
+  await press(tree, 'pick-tpl-lower');
+  expect(has(tree, 'plan-workout-caution-confirm')).toBe(true);
+  expect(plannedOn(TODAY)).toBe(before);
+
+  // Cancel goes back to the list without adding anything.
+  await press(tree, 'plan-workout-caution-cancel');
+  expect(has(tree, 'pick-tpl-lower')).toBe(true);
+  expect(plannedOn(TODAY)).toBe(before);
+
+  await press(tree, 'pick-tpl-lower');
+  await press(tree, 'plan-workout-caution-confirm');
+  expect(byId(tree, 'plan-status').props.children).toBe('Added Lower Body.');
+  expect(plannedOn(TODAY)).toBe(before + 1);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
 test('WorkoutDetail warns on recent pain or avoided regions without blocking Start, and clears when offending exercises are removed', async () => {
   await hydrate(null);
   const store = getStore();
