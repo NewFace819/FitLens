@@ -1295,6 +1295,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   <Text style={styles.sessionMeta} testID="draft-missed-note">
                     {draft.sessions.length === 0
                       ? 'The days of this week are already over.'
+                      : draft.restLimited
+                      ? `To keep rest days between workouts, this week has ${draft.sessions.length} of your ${draft.adjust.daysPerWeek} sessions.`
                       : `Only ${draft.sessions.length} ${draft.sessions.length === 1 ? 'day fits' : 'days fit'} before the week ends, so this week has ${draft.sessions.length} of your ${draft.adjust.daysPerWeek} sessions.`}{' '}
                     You can plan next week instead.
                   </Text>

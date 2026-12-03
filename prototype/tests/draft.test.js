@@ -187,3 +187,24 @@ test('time: every session gets the usual training time; invalid or missing means
  assert.ok(Dr.generateDraft(base,WEEK,all(),0,{time:'25:00'}).sessions.every(s=>s.time===null));
  assert.ok(Dr.generateDraft(base,WEEK,all()).sessions.every(s=>s.time===null));
 });
+
+test('rest days: beginners never train more than 2 days in a row, others at most 3',()=>{
+ assert.equal(Dr.maxRunFor('beginner'),2);assert.equal(Dr.maxRunFor('intermediate'),3);assert.equal(Dr.maxRunFor(undefined),2);
+ assert.equal(Dr.longestRun([3,4,5,6]),4);assert.equal(Dr.longestRun([0,2,4]),1);assert.equal(Dr.longestRun([]),0);
+ // Full week: the usual patterns keep, except a beginner's 5 (Mon Tue Thu Fri Sat has 3 in a row).
+ assert.deepEqual(Dr.pickDays(WEEK,5,null,3),[0,1,3,4,5]);
+ assert.deepEqual(Dr.pickDays(WEEK,5,null,2),[0,1,3,4,6]);
+ assert.deepEqual(Dr.pickDays(WEEK,3,null,2),[0,2,4]);
+ // Thursday, 5 wanted, 4 days left (QA: Thu Fri Sat Sun in a row for a beginner).
+ assert.deepEqual(Dr.pickDays(WEEK,5,'2026-11-12',2),[3,4,6]);
+ assert.deepEqual(Dr.pickDays(WEEK,5,'2026-11-12',3),[3,4,6]);
+ assert.deepEqual(Dr.pickDays(WEEK,2,'2026-11-12',2),[3,6]); // spread as before
+});
+test('generateDraft drops a beginner’s extra sessions late in the week and says it was for rest',()=>{
+ const beginner=Dr.generateDraft({goal:'habit',experience:'beginner',daysPerWeek:5,minutes:30,equipment:[],avoidRegions:[]},WEEK,all(),0,{fromDate:'2026-11-12'});
+ assert.deepEqual(beginner.sessions.map(s=>s.date),['2026-11-12','2026-11-13','2026-11-15']);
+ assert.equal(beginner.missedDays,2);assert.equal(beginner.restLimited,true);
+ // Two days left and three wanted: the days ran out, rest is not the reason.
+ const late=Dr.generateDraft({goal:'habit',experience:'beginner',daysPerWeek:3,minutes:30,equipment:[],avoidRegions:[]},WEEK,all(),0,{fromDate:'2026-11-14'});
+ assert.equal(late.sessions.length,2);assert.equal(late.restLimited,false);
+});

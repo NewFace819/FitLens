@@ -46,8 +46,10 @@ export type Draft = {
   profile: Profile;
   adjust: DraftAdjust;
   sessions: { workoutId: string; date: string; time: string | null }[];
-  /** Sessions wanted that didn't fit because those days of the week are already over. */
+  /** Sessions wanted that didn't fit: those days of the week are already over, or (restLimited) they would break the rest-day rule. */
   missedDays?: number;
+  /** Some sessions were dropped so a beginner never trains more than 2 days in a row (3 for others). */
+  restLimited?: boolean;
 };
 export type DraftOptions = { fromDate?: string; /** HH:MM for every session; null = no set time. */ time?: string | null };
 
