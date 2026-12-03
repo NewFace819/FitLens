@@ -29,7 +29,7 @@ export type Place = (typeof PLACES)[number];
 export const SESSION_STATUSES = ['planned', 'done', 'skipped'] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
-export const ACTIVITY_TYPES = ['walk', 'run', 'cycle', 'swim', 'other'] as const;
+export const ACTIVITY_TYPES = ['walk', 'run', 'cycle', 'swim', 'hike', 'other'] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
 export const MUSCLES = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core'] as const;

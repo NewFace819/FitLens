@@ -42,7 +42,7 @@ export const MONTH_SHORT = [
 
 export type MonthKey = string; // 'YYYY-MM'
 
-export type ActivityKind = 'gym' | 'walk' | 'run' | 'cycle' | 'swim' | 'other';
+export type ActivityKind = 'gym' | ActivityType;
 
 export const ACTIVITY_KIND_LABELS: Record<ActivityKind, string> = {
   gym: 'Workouts',
@@ -50,6 +50,7 @@ export const ACTIVITY_KIND_LABELS: Record<ActivityKind, string> = {
   run: 'Running',
   cycle: 'Cycling',
   swim: 'Swimming',
+  hike: 'Hiking',
   other: 'Other movement',
 };
 
@@ -59,6 +60,7 @@ export const ACTIVITY_KIND_COLORS: Record<ActivityKind, string> = {
   run: '#FE6BAA',
   cycle: '#FF8036',
   swim: '#00C0FF',
+  hike: '#88A94B',
   other: '#FFC417',
 };
 
@@ -70,6 +72,7 @@ const DURATION_CONTRAST_ORDER: Record<ActivityKind, number> = {
   other: 3,
   swim: 4,
   run: 5,
+  hike: 6,
 };
 
 export type MonthSummary = {
