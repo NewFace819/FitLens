@@ -184,6 +184,25 @@ test('Share to Facebook renders card payload through FitLensCheckInPhoto native 
   }
 });
 
+test('editing an existing check-in offers Delete check-in and removes the review', async () => {
+  await act(async () => { await saveButton().props.onPress(); });
+  expect(getReview('hs-checkin')).not.toBeNull();
+
+  // Reopen CheckInScreen with the existing review
+  await act(async () => app.unmount());
+  await act(async () => { app = Renderer.create(<CheckInScreen />); });
+
+  const deleteBtn = app.root.findAll(
+    (node) => node.props.title === 'Delete check-in' && typeof node.props.onPress === 'function',
+  )[0];
+  expect(deleteBtn).toBeDefined();
+  await act(async () => { deleteBtn.props.onPress(); });
+  await act(async () => {
+    await app.root.findByProps({ testID: 'checkin-delete-confirm' }).props.onPress();
+  });
+  expect(getReview('hs-checkin')).toBeNull();
+});
+
 test('the saved check-in always offers Done, which leads back to Home', async () => {
   const nav = require('../src/navigation');
   for (const fromWorkout of [true, false]) {

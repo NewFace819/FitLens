@@ -35,6 +35,7 @@ export function WorkoutsRoute() {
       <TopBar title="Workouts" />
       <WorkoutsScreen
         store={getStore()}
+        onOpenWorkout={(workout) => nav.navigate('WorkoutDetail', { workout })}
         onStart={(workout) => nav.navigate('Workout', { workout })}
         onStartExercise={(exercise) => nav.navigate('Workout', { exercise })}
         cautionRegions={cautionRegions}
@@ -57,9 +58,11 @@ export function WorkoutDetailRoute() {
   if (!exists) return null;
   return (
     <SafeAreaView style={style} edges={['top', 'bottom']}>
+      <TopBar title="Workout" />
       <WorkoutDetailScreen
         store={getStore()}
         workoutId={workoutId}
+        hideBack
         onBack={() => goBackOrHome(nav)}
         onDeleted={() => goBackOrHome(nav)}
         onStart={(workout) => nav.navigate('Workout', { workout })}

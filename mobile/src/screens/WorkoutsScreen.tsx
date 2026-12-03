@@ -55,12 +55,14 @@ export function exerciseCaution(
 
 export default function WorkoutsScreen({
   store,
+  onOpenWorkout,
   onStart,
   onStartExercise,
   cautionRegions,
   exerciseCautionRegions,
 }: {
   store: AppStore;
+  onOpenWorkout?: (workoutId: string) => void;
   onStart?: (workoutId: string) => void;
   onStartExercise?: (exerciseId: string) => void;
   cautionRegions?: CautionRegions;
@@ -74,7 +76,10 @@ export default function WorkoutsScreen({
   const [filter, setFilter] = useState<ExerciseFilter>(EMPTY_FILTER);
   const [routineFilter, setRoutineFilter] = useState<ExerciseFilter>(EMPTY_FILTER);
   const [routineFilterOpen, setRoutineFilterOpen] = useState(false);
-  const [pendingExercise, setPendingExercise] = useState<{ ex: ExerciseInfo; summary: string } | null>(null);
+  const [pendingExercise, setPendingExercise] = useState<{
+    ex: ExerciseInfo;
+    summary: string | null;
+  } | null>(null);
   const refresh = useCallback(() => setWorkouts(store.listWorkouts()), [store]);
 
   const catalog = store.listExercises();
@@ -98,7 +103,8 @@ export default function WorkoutsScreen({
     setName('');
     setMessage('');
     refresh();
-    setDetail(w.id); // open it straight away so exercises can be added
+    if (onOpenWorkout) onOpenWorkout(w.id);
+    else setDetail(w.id); // open it straight away so exercises can be added
   };
 
   const mine = workouts.filter(w => w.source === 'custom');
@@ -111,7 +117,12 @@ export default function WorkoutsScreen({
     const level = described.get(w.id)?.level ?? null;
     return (
       <View key={w.id} style={[styles.card, levelEdge(level)]}>
-        <Pressable testID={`workout-${w.id}`} accessibilityRole="button" onPress={() => setDetail(w.id)} style={styles.cardMain}>
+        <Pressable
+          testID={`workout-${w.id}`}
+          accessibilityRole="button"
+          onPress={() => (onOpenWorkout ? onOpenWorkout(w.id) : setDetail(w.id))}
+          style={styles.cardMain}
+        >
           <Text style={styles.title}>{w.title}</Text>
           <Text style={styles.meta}>
             {w.items.length} {w.items.length === 1 ? 'exercise' : 'exercises'} · about {store.estimateMinutes(w)} min
@@ -225,13 +236,8 @@ export default function WorkoutsScreen({
             {filteredExercises.map(ex => {
               const warn = exerciseCaution(ex, exerciseCautionRegions);
               const choose = () => {
-                if (warn) {
-                  setPickerOpen(false);
-                  setPendingExercise({ ex, summary: warn.summary });
-                  return;
-                }
                 setPickerOpen(false);
-                onStartExercise(ex.id);
+                setPendingExercise({ ex, summary: warn ? warn.summary : null });
               };
               return (
                 <View key={ex.id} style={[styles.pickerRow, levelEdge(ex.level), styles.edgePad]}>
@@ -266,16 +272,30 @@ export default function WorkoutsScreen({
       {onStartExercise && (
         <ConfirmDialog
           visible={pendingExercise !== null}
-          eyebrow="HEADS UP"
-          title="Heads up for your body"
+          eyebrow={pendingExercise?.summary ? 'HEADS UP' : 'QUICK EXERCISE'}
+          title={
+            pendingExercise?.summary
+              ? 'Heads up for your body'
+              : (pendingExercise?.ex.name ?? '')
+          }
           message={
             pendingExercise
-              ? `${pendingExercise.ex.name} ${pendingExercise.summary.toLowerCase()}.`
+              ? pendingExercise.summary
+                ? `${pendingExercise.ex.name} ${pendingExercise.summary.toLowerCase()}.`
+                : `${pendingExercise.ex.defaults.sets} sets · ${pendingExercise.ex.defaults.reps} · ${
+                    pendingExercise.ex.equipment.length
+                      ? pendingExercise.ex.equipment.join(', ')
+                      : 'No equipment'
+                  }`
               : ''
           }
-          note={SAFETY_NOTICE}
+          note={
+            pendingExercise?.summary
+              ? SAFETY_NOTICE
+              : 'Ready to start? You can adjust sets and reps once the workout begins.'
+          }
           cancelLabel="Cancel"
-          confirmLabel="Start anyway"
+          confirmLabel={pendingExercise?.summary ? 'Start anyway' : 'Start workout'}
           tone="caution"
           cancelTestID="quick-caution-cancel"
           confirmTestID="quick-caution-confirm"
@@ -304,7 +324,7 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 8,
   },
-  pickerList: { maxHeight: 300, marginTop: 10 },
+  pickerList: { height: 260, marginTop: 10 },
   cardMain: { gap: 4 },
   edgePad: { paddingLeft: 10 },
   filterToggle: { alignSelf: 'flex-start', paddingVertical: 6 },
