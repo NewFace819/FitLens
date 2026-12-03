@@ -239,10 +239,13 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     );
   }
 
+  // The recap greets the user by given name (the last word, as in Vietnamese names); none set = generic.
+  const recapName = getProfile().name.trim().split(/\s+/).pop() || undefined;
   return (
     <>
       <InsightsOverview
         year={currentYear}
+        givenName={recapName}
         recapMonths={recapMonths}
         onSelectMonth={(mKey) => {
           setSelectedMonthKey(mKey);
@@ -262,6 +265,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
         moments={yearlyMoments}
         energy={yearlyEnergy}
         workouts={yearlyWorkouts}
+        givenName={recapName}
         demoIntro
         onClose={() => setFlipbookVisible(false)}
       />
