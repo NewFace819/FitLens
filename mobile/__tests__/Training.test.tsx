@@ -720,24 +720,39 @@ test('a paused workout or a short gap does not ask', async () => {
 
 test('coming back to the app after 30 minutes or more asks; a shorter break does not', async () => {
   let onChange: (state: string) => void = () => {};
-  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, cb: (state: string) => void) => {
+  // Only the next subscription (this screen's) is captured; later ones get the normal mock back.
+  // mockRestore would wipe the default AppState mock for every test after this one.
+  jest.spyOn(AppState, 'addEventListener').mockImplementationOnce(((_: string, cb: (state: string) => void) => {
     onChange = cb;
     return { remove: jest.fn() };
   }) as any);
-  try {
-    await reopenTraining({ workout: 'tpl-upper' }); // starts at 03:00
-    await act(async () => onChange('background'));
-    jest.setSystemTime(new Date('2026-11-19T03:10:00Z'));
-    await act(async () => onChange('active'));
-    expect(awayDialogOpen()).toBe(false);
-    await act(async () => onChange('background'));
-    jest.setSystemTime(new Date('2026-11-19T03:55:00Z'));
-    await act(async () => onChange('active'));
-    expect(awayDialogOpen()).toBe(true);
-    expect(JSON.stringify(app.toJSON())).toContain('45 min');
-    await pressTestId('away-skip');
-    expect(getActiveTraining()?.elapsedMs).toBe(10 * 60000);
-  } finally {
-    spy.mockRestore();
-  }
+  await reopenTraining({ workout: 'tpl-upper' }); // starts at 03:00
+  await act(async () => onChange('background'));
+  jest.setSystemTime(new Date('2026-11-19T03:10:00Z'));
+  await act(async () => onChange('active'));
+  expect(awayDialogOpen()).toBe(false);
+  await act(async () => onChange('background'));
+  jest.setSystemTime(new Date('2026-11-19T03:55:00Z'));
+  await act(async () => onChange('active'));
+  expect(awayDialogOpen()).toBe(true);
+  expect(JSON.stringify(app.toJSON())).toContain('45 min');
+  await pressTestId('away-skip');
+  expect(getActiveTraining()?.elapsedMs).toBe(10 * 60000);
+});
+
+test('a workout whose planned session was removed says so before opening Check-in', async () => {
+  const planned = getStore().addSession({ workoutId: 'tpl-upper', date: '2026-11-19', time: null });
+  if (!planned.ok) throw new Error('setup');
+  await reopenTraining({ session: planned.session.id });
+  await enter('Set 1 weight in kg', '0');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  getStore().removeSession(planned.session.id);
+  await click('End workout');
+  await click('End & save');
+  expect(getHistory()).toHaveLength(1);
+  expect(JSON.stringify(app.toJSON())).toContain('The calendar session no longer exists');
+  expect(mockNav.replace).not.toHaveBeenCalled();
+  await click('Continue');
+  expect(mockNav.replace).toHaveBeenCalledWith('CheckIn', { history: getHistory()[0].id, fromWorkout: true });
 });
