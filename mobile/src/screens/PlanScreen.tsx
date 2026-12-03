@@ -75,7 +75,33 @@ type PlanProps = {
   onTimedPlan?: () => void;
   /** Opens the workout library (browse, create and edit workouts, train something extra). Card hidden when absent. */
   onOpenLibrary?: () => void;
+  /**
+   * True when a saved workout in History completed this session. Such a session is undone by deleting
+   * that workout (History keeps Plan in step), so the sheet offers no "Mark as not done" for it.
+   * Absent = every done session counts as recorded (safe default).
+   */
+  sessionHasWorkout?: (sessionId: string) => boolean;
 };
+
+/**
+ * Sessions on the same day whose estimated time overlaps [time, time + minutes). A session with no
+ * time never overlaps. Used to warn, not to refuse: the schedule model only refuses the same minute.
+ */
+export function overlappingSessions(
+  sessions: readonly Session[],
+  target: { id: string | null; date: string; time: string | null; minutes: number },
+  minutesOf: (workoutId: string) => number,
+): Session[] {
+  if (target.time === null) return [];
+  const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const start = at(target.time);
+  const end = start + Math.max(1, target.minutes);
+  return sessions.filter(s => {
+    if (s.id === target.id || s.date !== target.date || s.time === null || s.status === 'skipped') return false;
+    const otherStart = at(s.time);
+    return otherStart < end && start < otherStart + Math.max(1, minutesOf(s.workoutId));
+  });
+}
 
 /** AI state for the draft preview: off, waiting, arranged by AI, or kept on the on-device rules. */
 type AiState =
@@ -126,7 +152,7 @@ export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): 
   return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
 }
 
-export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit, openBuilder, onBuilderOpened, onTimedPlan, onOpenLibrary }: PlanProps) {
+export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit, openBuilder, onBuilderOpened, onTimedPlan, onOpenLibrary, sessionHasWorkout }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
@@ -142,6 +168,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const [gender] = useState<BodyGender>(bodyGender);
   // Planned sessions already in next week; set while asking whether to replace them.
   const [replaceCount, setReplaceCount] = useState<number | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<Session | null>(null);
   const [addDate, setAddDate] = useState<string | null>(null);
   const [selected, setSelected] = useState<Session | null>(null);
   const [editDate, setEditDate] = useState('');
@@ -323,7 +350,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   /** Copy this week onto next week. Next week ends up matching this one: its planned sessions are replaced. */
   const runCopy = () => {
     setReplaceCount(null);
-    const r = store.copyWeek(week, nextWeek, { replace: true });
+    const r = store.copyWeek(week, nextWeek, { replace: true, fromDate: todayStr });
     if (!r.ok) {
       setMessage('Couldn’t copy this week.');
       return;
@@ -337,7 +364,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     );
   };
   const copy = () => {
-    const planned = store.getWeekSchedule(nextWeek).filter(s => s.status === 'planned').length;
+    const planned = store.getWeekSchedule(nextWeek).filter(s => s.status === 'planned' && s.date >= todayStr).length;
     if (planned > 0) setReplaceCount(planned);
     else runCopy();
   };
@@ -418,9 +445,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setApplyError('');
     try {
       // The suggested week replaces what is still planned in that week (done sessions stay), like Copy week.
-      const replaced = store.getWeekSchedule(draft.weekStart).filter(s => s.status === 'planned');
-      replaced.forEach(s => store.removeSession(s.id));
-      const result = store.applyDraft(draft);
+      // One write: if saving fails, the old plan is still there.
+      const result = store.applyDraft(draft, { replace: true });
+      const replaced = result.removed ?? 0;
       if (!result.ok) {
         setApplyError('Couldn’t apply this plan. Please try again.');
         return;
@@ -442,7 +469,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
       }
       setBuild(false);
       setMessage(result.added
-        ? `Added ${result.added} ${result.added === 1 ? 'session' : 'sessions'} to your week${replaced.length ? `, replacing ${replaced.length} planned` : ''}.`
+        ? `Added ${result.added} ${result.added === 1 ? 'session' : 'sessions'} to your week${replaced ? `, replacing ${replaced} planned` : ''}.`
         : 'Those sessions are already in your plan.');
     } finally {
       applying.current = false;
@@ -460,6 +487,13 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     return w ? store.estimateMinutes(w) : 0;
   };
   const plannedMinutes = counted.reduce((n, s) => n + minutesOf(s.workoutId), 0);
+  const overlaps = selected
+    ? overlappingSessions(
+        store.getWeekSchedule(store.weekStartOf(editDate) ?? week),
+        { id: selected.id, date: editDate, time: editTime, minutes: minutesOf(selected.workoutId) },
+        minutesOf,
+      )
+    : [];
   const weekFocus = weekMuscles(store, sessions);
   const lastWeek = store.addDays(week, -7) as string;
   const lastWeekHasPlan = store.getWeekSchedule(lastWeek).length > 0;
@@ -477,7 +511,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openBuilder]);
   const copyLastWeek = () => {
-    const r = store.copyWeek(lastWeek, week, { replace: true });
+    // Days already over get nothing: a planned session there could never be started.
+    const r = store.copyWeek(lastWeek, week, { replace: true, fromDate: todayStr });
     bump();
     setMessage(
       !r.ok
@@ -589,7 +624,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   Today
                 </Text>
               )}
-              {addButton}
+              {date >= todayStr && addButton}
             </View>
           );
         }
@@ -657,15 +692,18 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                 </Pressable>
               );
             })}
-            <Pressable
-              testID={`add-${date}`}
-              accessibilityRole="button"
-              accessibilityLabel={`Add a workout on ${DAYS[i]} ${fmt(date)}`}
-              hitSlop={6}
-              style={styles.addAnother}
-              onPress={() => setAddDate(date)}>
-              <Text style={styles.addAnotherText}>+ Add another workout</Text>
-            </Pressable>
+            {/* Days already over take no new sessions: a planned session there could never be started. */}
+            {date >= todayStr && (
+              <Pressable
+                testID={`add-${date}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Add a workout on ${DAYS[i]} ${fmt(date)}`}
+                hitSlop={6}
+                style={styles.addAnother}
+                onPress={() => setAddDate(date)}>
+                <Text style={styles.addAnotherText}>+ Add another workout</Text>
+              </Pressable>
+            )}
           </View>
         );
       })}
@@ -956,6 +994,28 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
           if (pending) add(pending.id, pending.date);
         }}
       />
+      <ConfirmDialog
+        visible={confirmRemove !== null}
+        eyebrow="REMOVE"
+        title="Remove from your plan?"
+        message={confirmRemove
+          ? `${titleOf(confirmRemove.workoutId)} on ${fmt(confirmRemove.date)}${confirmRemove.time ? ` at ${confirmRemove.time}` : ''} will be taken off your plan.${confirmRemove.status === 'done' ? ' Its saved workout stays in History.' : ''}`
+          : ''}
+        cancelLabel="Keep it"
+        confirmLabel="Remove"
+        tone="danger"
+        cancelTestID="remove-cancel"
+        confirmTestID="remove-confirm"
+        onCancel={() => setConfirmRemove(null)}
+        onConfirm={() => {
+          const target = confirmRemove;
+          setConfirmRemove(null);
+          if (!target) return;
+          store.removeSession(target.id);
+          setMessage('Removed from your plan.');
+          bump();
+        }}
+      />
 
       <Sheet
         visible={selected !== null}
@@ -984,35 +1044,52 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               )}
             </View>
           )}
-          <Text style={styles.group}>Day</Text>
-          <View style={styles.chips}>
-            {dates.map((d, i) => (
-              <Chip key={d} testID={`day-chip-${d}`} label={`${DAYS[i]} ${fmt(d)}`} selected={editDate === d} onPress={() => setEditDate(d)} />
-            ))}
-          </View>
-          <Text style={styles.group}>Time (optional)</Text>
-          <View style={styles.chips}>
-            <Chip testID="time-none" label="No time" selected={editTime === null} onPress={() => setEditTime(null)} />
-            {PRESETS.map(p => (
-              <Chip
-                key={p.time}
-                testID={`time-${p.time}`}
-                label={`${p.label} ${p.time}`}
-                selected={editTime === p.time}
-                onPress={() => setEditTime(p.time)}
-              />
-            ))}
-            <Chip
-              testID="time-other"
-              label={editTime !== null && !PRESETS.some(p => p.time === editTime) ? `${editTime} · Change` : 'Other time…'}
-              selected={editTime !== null && !PRESETS.some(p => p.time === editTime)}
-              onPress={pickOtherTime}
-            />
-          </View>
-          {editError !== '' && (
-            <Text style={styles.error} testID="edit-error">
-              {editError}
+          {selected && selected.status === 'done' ? (
+            // A finished session is history: its day and time stay as they were.
+            <Text style={styles.sessionMeta} testID="done-note">
+              {sessionHasWorkout?.(selected.id) ?? true
+                ? 'Done. This workout is saved in History; delete it there to undo.'
+                : 'Done. Marked by hand, so nothing is saved in History.'}
             </Text>
+          ) : (
+            <>
+              <Text style={styles.group}>Day</Text>
+              <View style={styles.chips}>
+                {/* Days already over are not offered, except the day the session is on now. */}
+                {dates.map((d, i) => (d >= todayStr || d === selected?.date) && (
+                  <Chip key={d} testID={`day-chip-${d}`} label={`${DAYS[i]} ${fmt(d)}`} selected={editDate === d} onPress={() => setEditDate(d)} />
+                ))}
+              </View>
+              <Text style={styles.group}>Time (optional)</Text>
+              <View style={styles.chips}>
+                <Chip testID="time-none" label="No time" selected={editTime === null} onPress={() => setEditTime(null)} />
+                {PRESETS.map(p => (
+                  <Chip
+                    key={p.time}
+                    testID={`time-${p.time}`}
+                    label={`${p.label} ${p.time}`}
+                    selected={editTime === p.time}
+                    onPress={() => setEditTime(p.time)}
+                  />
+                ))}
+                <Chip
+                  testID="time-other"
+                  label={editTime !== null && !PRESETS.some(p => p.time === editTime) ? `${editTime} · Change` : 'Other time…'}
+                  selected={editTime !== null && !PRESETS.some(p => p.time === editTime)}
+                  onPress={pickOtherTime}
+                />
+              </View>
+              {overlaps.length > 0 && (
+                <Text style={styles.caution} testID="edit-overlap">
+                  {`⚠ Overlaps ${overlaps.map(o => `${titleOf(o.workoutId)} at ${o.time} (about ${minutesOf(o.workoutId)} min)`).join(', ')}. You can still save it.`}
+                </Text>
+              )}
+              {editError !== '' && (
+                <Text style={styles.error} testID="edit-error">
+                  {editError}
+                </Text>
+              )}
+            </>
           )}
           {/* Same rule as the Start button on the day card: only today's planned sessions start.
               A workout records the day it is done, so starting another day's session would mark
@@ -1028,8 +1105,11 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               }}
             />
           )}
-          <Button label="Save changes" testID="save-session" onPress={saveEdits} />
           {selected && selected.status !== 'done' && (
+            <Button label="Save changes" testID="save-session" onPress={saveEdits} />
+          )}
+          {/* Only days that have come: a future session cannot be done yet. */}
+          {selected && selected.status !== 'done' && selected.date <= todayStr && (
             <Button
               kind="secondary"
               label="Mark as done"
@@ -1042,16 +1122,28 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               }}
             />
           )}
+          {selected && selected.status === 'done' && sessionHasWorkout && !sessionHasWorkout(selected.id) && (
+            <Button
+              kind="secondary"
+              label="Mark as not done"
+              testID="mark-not-done"
+              onPress={() => {
+                store.reopenSession(selected.id);
+                setSelected(null);
+                setMessage('Marked as not done.');
+                bump();
+              }}
+            />
+          )}
           {selected && (
             <Button
               kind="danger"
               label="Remove from plan"
               testID="remove-session"
               onPress={() => {
-                store.removeSession(selected.id);
+                const target = selected;
                 setSelected(null);
-                setMessage('Removed from your plan.');
-                bump();
+                setConfirmRemove(target);
               }}
             />
           )}
