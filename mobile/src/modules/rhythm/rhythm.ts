@@ -8,7 +8,7 @@ import { getHistory } from '../history/history';
 import { getProfile } from '../profile/profile';
 import { getWorkout } from '../workouts/schedule';
 import {
-  EMPTY_STATE, computeRhythm, parseState, withPause, withResume, withWeeklyGoal,
+  EMPTY_STATE, computeRhythm, parseState, withPause, withProfileGoalChange, withResume, withWeeklyGoal,
   type Rhythm, type RhythmState,
 } from './rhythm-model';
 
@@ -17,7 +17,10 @@ const loadState = (): RhythmState => read(KEYS.rhythm, EMPTY_STATE, { version: V
 const saveState = (s: RhythmState) => write(KEYS.rhythm, s, VERSION);
 
 export function getRhythm(date: DateKey = toDateKey(new Date())): Rhythm {
-  const sessions = getHistory().map((h) => ({ id: h.id, date: h.date, title: getWorkout(h.workoutId)?.title ?? 'Workout' }));
+  // A workout stopped before its first set (e.g. "I feel pain" right away) is in History but is not a session.
+  const sessions = getHistory()
+    .filter((h) => h.sets.length > 0)
+    .map((h) => ({ id: h.id, date: h.date, title: getWorkout(h.workoutId)?.title ?? 'Workout' }));
   return computeRhythm(sessions, loadState(), getProfile().daysPerWeek, date);
 }
 
@@ -30,6 +33,16 @@ export function setWeeklyGoal(weeklyGoal: number, opts: { startNextMonday?: bool
   const running = !['empty', 'scheduled'].includes(getRhythm(date).status);
   saveState(withWeeklyGoal(loadState(), weeklyGoal, date, { startNextMonday: opts.startNextMonday || running }));
   return getRhythm(date);
+}
+
+/**
+ * Call just before saving a new Profile.daysPerWeek. Once the rhythm is running, the week in
+ * progress and the weeks before keep the old goal and the new one counts from next Monday, like
+ * setWeeklyGoal. Before that (nothing to judge yet) the new goal simply applies.
+ */
+export function noteProfileGoalChange(nextGoal: number, date: DateKey = toDateKey(new Date())): void {
+  if (['empty', 'scheduled'].includes(getRhythm(date).status)) return;
+  saveState(withProfileGoalChange(loadState(), getProfile().daysPerWeek, nextGoal, date));
 }
 
 export function pauseRhythm(date: DateKey = toDateKey(new Date())): Rhythm {

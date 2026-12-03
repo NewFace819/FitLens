@@ -70,6 +70,7 @@ import {
   type HealthConnectAdapter,
   type HealthConnectSdkStatus,
 } from '../modules/health/health-connect';
+import { noteProfileGoalChange } from '../modules/rhythm/rhythm';
 import { goBackOrHome, useAppFocusEffect, useAppNavigation, useScopedBackHandler } from '../navigation';
 import { type Equipment, type Experience, type Goal, type Region } from '../shared/constants';
 import {
@@ -1027,6 +1028,8 @@ function TrainingPlanEditor({
     }
 
     try {
+      // Rhythm keeps the old sessions-per-week goal for this week and the weeks before.
+      if (patch.daysPerWeek !== undefined) noteProfileGoalChange(patch.daysPerWeek);
       const ok = await saveProfilePreferences(patch);
       if (ok) {
         onSaved(true);

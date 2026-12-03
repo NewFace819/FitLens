@@ -9,9 +9,14 @@
  * applied then (changing 3 → 4 must not retro-fail old weeks). Nothing derived
  * (streak, counts) is stored.
  *
+ * The same holds for the profile goal: when Profile.daysPerWeek changes, the
+ * old value is kept for the week in progress and the weeks before it
+ * (`profileGoals`), and the new one counts from next Monday.
+ *
  * Rules (snapshot 049): Monday–Sunday weeks; meeting the goal adds one; extra
  * sessions add nothing; a week in progress never breaks the streak; paused
  * weeks protect the streak without adding; a finished week below goal resets it.
+ * A session is a day with a finished workout: two workouts on one day count once.
  */
 import { addDays, isDateKey, nextMonday, weekStartOf, type DateKey } from '../../shared/dates';
 
@@ -21,10 +26,12 @@ const MAX_GOAL = 7;
 
 export type GoalChange = { weeklyGoal: number; fromWeek: DateKey };
 export type PausePeriod = { fromWeek: DateKey; /** Monday the goal resumes; null = still paused. */ untilWeek: DateKey | null };
-export type RhythmState = { goals: GoalChange[]; pauses: PausePeriod[] };
+/** Profile.daysPerWeek that applied to the weeks before `until` (the Monday the next value took over). */
+export type ProfileGoalChange = { weeklyGoal: number; until: DateKey };
+export type RhythmState = { goals: GoalChange[]; pauses: PausePeriod[]; /** Oldest first; absent = the live profile goal applies to every week. */ profileGoals?: ProfileGoalChange[] };
 export const EMPTY_STATE: RhythmState = { goals: [], pauses: [] };
 
-/** A finished session as Rhythm sees it (from HistoryEntry). */
+/** A finished workout as Rhythm sees it (from HistoryEntry). Several on one day count as one session. */
 export type DoneSession = { id: string; date: DateKey; title: string };
 
 export type RhythmStatus = 'empty' | 'scheduled' | 'active' | 'complete' | 'paused' | 'comeback';
@@ -55,7 +62,14 @@ const clampGoal = (n: number) => Math.min(MAX_GOAL, Math.max(MIN_GOAL, Math.roun
 
 export function parseState(data: unknown): RhythmState {
   const v = (data ?? {}) as Partial<RhythmState>;
+  const profileGoals = Array.isArray(v.profileGoals)
+    ? v.profileGoals
+        .filter((p) => p && isDateKey(p.until) && Number.isFinite(p.weeklyGoal))
+        .map((p) => ({ weeklyGoal: clampGoal(p.weeklyGoal), until: weekStartOf(p.until) }))
+        .sort((a, b) => a.until.localeCompare(b.until))
+    : [];
   return {
+    ...(profileGoals.length ? { profileGoals } : {}),
     goals: Array.isArray(v.goals)
       ? v.goals
           .filter((g) => g && isDateKey(g.fromWeek) && Number.isFinite(g.weeklyGoal))
@@ -76,6 +90,25 @@ export function explicitGoal(state: RhythmState, monday: DateKey): number | null
   let goal: number | null = null;
   for (const g of state.goals) if (g.fromWeek <= monday) goal = g.weeklyGoal;
   return goal;
+}
+
+/** The profile goal for a week: the value recorded for it if the profile changed later, else the live one. */
+export function profileGoalFor(state: RhythmState, monday: DateKey, liveGoal: number): number {
+  const recorded = (state.profileGoals ?? []).find((p) => monday < p.until);
+  return clampGoal(recorded ? recorded.weeklyGoal : liveGoal);
+}
+
+/**
+ * Profile.daysPerWeek is about to change from `current` to `next`: the week in progress and
+ * the weeks before keep `current`, `next` counts from next Monday. Changing it again in the
+ * same week keeps the goal the week started with.
+ */
+export function withProfileGoalChange(state: RhythmState, current: number, next: number, date: DateKey): RhythmState {
+  if (clampGoal(current) === clampGoal(next)) return state;
+  const until = nextMonday(date);
+  const kept = (state.profileGoals ?? []).filter((p) => p.until <= until);
+  if (kept.some((p) => p.until === until)) return { ...state, profileGoals: kept };
+  return { ...state, profileGoals: [...kept, { weeklyGoal: clampGoal(current), until }] };
 }
 
 export function isPausedWeek(state: RhythmState, monday: DateKey): boolean {
@@ -114,11 +147,12 @@ export function computeRhythm(sessions: DoneSession[], state: RhythmState, profi
   for (const s of sessions) {
     if (!isDateKey(s.date) || s.date > date) continue;
     const w = weekStartOf(s.date);
-    byWeek.set(w, [...(byWeek.get(w) ?? []), s]);
+    const list = byWeek.get(w) ?? [];
+    if (!list.some((x) => x.date === s.date)) byWeek.set(w, [...list, s]); // one session per day
   }
   for (const list of byWeek.values()) list.sort((a, b) => a.date.localeCompare(b.date));
 
-  const goalFor = (monday: DateKey) => explicitGoal(state, monday) ?? clampGoal(profileGoal);
+  const goalFor = (monday: DateKey) => explicitGoal(state, monday) ?? profileGoalFor(state, monday, profileGoal);
   const firstWeek = [...byWeek.keys(), ...state.goals.map((g) => g.fromWeek)].sort()[0];
 
   let streak = 0;
@@ -142,7 +176,13 @@ export function computeRhythm(sessions: DoneSession[], state: RhythmState, profi
   }
 
   const weeklyGoal = explicitGoal(state, thisMonday);
-  const upcomingGoal = state.goals.find((g) => g.fromWeek > thisMonday) ?? null;
+  // A profile change waiting for next Monday shows like a Rhythm goal change, unless a Rhythm goal covers that week.
+  const profileChange = (state.profileGoals ?? []).find((p) => p.until > thisMonday);
+  const upcomingProfileGoal =
+    profileChange && explicitGoal(state, profileChange.until) === null && clampGoal(profileGoal) !== profileChange.weeklyGoal
+      ? { weeklyGoal: clampGoal(profileGoal), fromWeek: profileChange.until }
+      : null;
+  const upcomingGoal = state.goals.find((g) => g.fromWeek > thisMonday) ?? upcomingProfileGoal;
   const pause = currentPause(state, date);
   const thisWeekDone = completed.at(-1)?.weekStart === thisMonday;
   const hasHistory = sessions.length > 0;
