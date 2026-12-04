@@ -5,7 +5,16 @@ import { SAFETY_NOTICE } from '../shared/safety';
 import { Button, ConfirmDialog, Heading, Sheet } from '../ui/parts';
 import ExerciseGuideButton from '../ui/exercise-guide';
 import WorkoutDetailScreen, { type CautionRegions } from './WorkoutDetailScreen';
-import { colors } from '../ui/theme';
+import { ExerciseFilterBar, LevelBadge } from '../ui/exercise-filter-bar';
+import {
+  EMPTY_FILTER,
+  filterExercises,
+  isFilterActive,
+  matchesFilter,
+  workoutFilterable,
+  type ExerciseFilter,
+} from '../modules/workouts/exercise-filter';
+import { colors, levelEdge } from '../ui/theme';
 
 export type ExerciseCautionRegions = {
   profile?: readonly Region[];
@@ -64,22 +73,21 @@ export default function WorkoutsScreen({
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<ExerciseFilter>(EMPTY_FILTER);
+  const [routineFilter, setRoutineFilter] = useState<ExerciseFilter>(EMPTY_FILTER);
+  const [routineFilterOpen, setRoutineFilterOpen] = useState(false);
   const [pendingExercise, setPendingExercise] = useState<{
     ex: ExerciseInfo;
     summary: string | null;
   } | null>(null);
   const refresh = useCallback(() => setWorkouts(store.listWorkouts()), [store]);
 
-  const exercises = onStartExercise ? store.listExercises() : [];
-  const trimmedQuery = query.trim().toLowerCase();
-  const filteredExercises = trimmedQuery
-    ? exercises.filter(
-      ex =>
-        ex.name.toLowerCase().includes(trimmedQuery) ||
-        ex.equipment.some(eq => eq.toLowerCase().includes(trimmedQuery)),
-    )
-    : exercises;
+  const catalog = store.listExercises();
+  const exerciseById = new Map(catalog.map(ex => [ex.id, ex] as const));
+  const exercises = onStartExercise ? catalog : [];
+  const exerciseAvoid = [...(exerciseCautionRegions?.profile ?? []), ...(exerciseCautionRegions?.recentPain ?? [])];
+  const routineAvoid = [...(cautionRegions?.profile ?? []), ...(cautionRegions?.recentPain ?? [])];
+  const filteredExercises = filterExercises(exercises, filter, exerciseAvoid);
 
   const create = () => {
     const title = name.trim();
@@ -101,20 +109,29 @@ export default function WorkoutsScreen({
 
   const mine = workouts.filter(w => w.source === 'custom');
   const templates = workouts.filter(w => w.source === 'template');
-  const row = (w: Workout) => (
-    <View key={w.id} style={styles.card}>
-      <Pressable
-        testID={`workout-${w.id}`}
-        accessibilityRole="button"
-        onPress={() => (onOpenWorkout ? onOpenWorkout(w.id) : setDetail(w.id))}
-      >
-        <Text style={styles.title}>{w.title}</Text>
-        <Text style={styles.meta}>
-          {w.items.length} {w.items.length === 1 ? 'exercise' : 'exercises'} · about {store.estimateMinutes(w)} min
-        </Text>
-      </Pressable>
-    </View>
-  );
+  const described = new Map(workouts.map(w => [w.id, workoutFilterable(w, exerciseById)] as const));
+  const matches = (w: Workout) => matchesFilter(described.get(w.id)!, routineFilter, routineAvoid);
+  const shownMine = mine.filter(matches);
+  const shownTemplates = templates.filter(matches);
+  const row = (w: Workout) => {
+    const level = described.get(w.id)?.level ?? null;
+    return (
+      <View key={w.id} style={[styles.card, levelEdge(level)]}>
+        <Pressable
+          testID={`workout-${w.id}`}
+          accessibilityRole="button"
+          onPress={() => (onOpenWorkout ? onOpenWorkout(w.id) : setDetail(w.id))}
+          style={styles.cardMain}
+        >
+          <Text style={styles.title}>{w.title}</Text>
+          <Text style={styles.meta}>
+            {w.items.length} {w.items.length === 1 ? 'exercise' : 'exercises'} · about {store.estimateMinutes(w)} min
+          </Text>
+          <LevelBadge level={level} testID={`workout-level-${w.id}`} />
+        </Pressable>
+      </View>
+    );
+  };
 
   if (detail !== null) {
     return (
@@ -148,7 +165,7 @@ export default function WorkoutsScreen({
           <Button
             label="Pick exercise"
             onPress={() => {
-              setQuery('');
+              setFilter(EMPTY_FILTER);
               setPickerOpen(true);
             }}
             testID="quick-pick-exercise"
@@ -171,24 +188,49 @@ export default function WorkoutsScreen({
       <Text style={styles.status} accessibilityLiveRegion="polite" testID="workouts-status">
         {message}
       </Text>
-      {mine.length > 0 && <Text style={styles.section}>Your workouts</Text>}
-      {mine.map(row)}
+      <Pressable
+        testID="routine-filter-toggle"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: routineFilterOpen }}
+        onPress={() => setRoutineFilterOpen(open => !open)}
+        style={styles.filterToggle}
+      >
+        <Text style={styles.filterToggleText}>
+          {routineFilterOpen ? 'Hide filters' : isFilterActive(routineFilter) ? 'Filters on' : 'Filter workouts'}
+        </Text>
+      </Pressable>
+      {routineFilterOpen && (
+        <ExerciseFilterBar
+          items={[...described.values()]}
+          value={routineFilter}
+          onChange={setRoutineFilter}
+          shown={shownMine.length + shownTemplates.length}
+          noun="workouts"
+          canFilterSafe={routineAvoid.length > 0}
+          searchPlaceholder="Search workouts..."
+          searchTestID="routine-search"
+        />
+      )}
+      {shownMine.length > 0 && <Text style={styles.section}>Your workouts</Text>}
+      {shownMine.map(row)}
       <Text style={styles.section}>Routines</Text>
-      {templates.map(row)}
+      {shownTemplates.map(row)}
+      {shownMine.length + shownTemplates.length === 0 && (
+        <Text style={styles.meta} testID="routine-empty">No workouts match these filters.</Text>
+      )}
       {onStartExercise && (
         <Sheet
           visible={pickerOpen}
           title="Quick exercise"
           onClose={() => setPickerOpen(false)}
         >
-          <TextInput
-            testID="quick-exercise-search"
-            style={styles.input}
-            placeholder="Search exercises..."
-            placeholderTextColor={colors.muted}
-            value={query}
-            onChangeText={setQuery}
-            accessibilityLabel="Search exercises"
+          <ExerciseFilterBar
+            items={exercises.map(ex => ({ name: ex.name, level: ex.level, muscles: ex.muscles, equipment: ex.equipment, regions: ex.regions }))}
+            value={filter}
+            onChange={setFilter}
+            shown={filteredExercises.length}
+            canFilterSafe={exerciseAvoid.length > 0}
+            searchTestID="quick-exercise-search"
           />
           <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
             {filteredExercises.map(ex => {
@@ -198,7 +240,7 @@ export default function WorkoutsScreen({
                 setPendingExercise({ ex, summary: warn ? warn.summary : null });
               };
               return (
-                <View key={ex.id} style={styles.pickerRow}>
+                <View key={ex.id} style={[styles.pickerRow, levelEdge(ex.level), styles.edgePad]}>
                   <Pressable
                     testID={`quick-ex-${ex.id}`}
                     accessibilityRole="button"
@@ -210,6 +252,7 @@ export default function WorkoutsScreen({
                       {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
                       {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
                     </Text>
+                    <LevelBadge level={ex.level} testID={`quick-level-${ex.id}`} />
                     {warn && (
                       <Text style={styles.caution} testID={`quick-caution-${ex.id}`}>
                         ⚠ {warn.summary}
@@ -281,7 +324,11 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 8,
   },
-  pickerList: { height: 360, marginTop: 10 },
+  pickerList: { height: 260, marginTop: 10 },
+  cardMain: { gap: 4 },
+  edgePad: { paddingLeft: 10 },
+  filterToggle: { alignSelf: 'flex-start', paddingVertical: 6 },
+  filterToggleText: { fontSize: 13, fontWeight: '800', color: colors.accent, textDecorationLine: 'underline' },
   pickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
