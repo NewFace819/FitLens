@@ -132,6 +132,22 @@ test('a pain stop makes the mascot concerned even when the check-in is skipped',
   await act(async () => { app = Renderer.create(<CheckInScreen />); });
 });
 
+// QA 2026-12-02: the same workout read "302 min" and "1 sets" here but "5 h 01 min" in Recap.
+test('the session stats use the Recap duration format and a singular "set"', async () => {
+  await act(async () => app.unmount());
+  await saveHistory({id:'hs-long',workoutId:'tpl-upper',sessionId:null,date:'2026-11-21',durationSec:18100,stoppedByPain:false,sets:[{exerciseId:'push-up',kg:0,reps:8}],completedAt:'2026-11-21T08:00:00.000Z'});
+  mockHistoryId = 'hs-long';
+  await act(async () => { app = Renderer.create(<CheckInScreen />); });
+  const json = JSON.stringify(app.toJSON());
+  expect(json).toContain('"5 h 01 min"');
+  expect(json).not.toContain('"302"');
+  expect(json).toContain('"set"');
+  expect(json).not.toContain('"sets"');
+  await act(async () => app.unmount());
+  mockHistoryId = 'hs-checkin';
+  await act(async () => { app = Renderer.create(<CheckInScreen />); });
+});
+
 test('reporting pain in check-in syncs to profile.avoidRegions and shows Profile notice', async () => {
   expect(getProfile().avoidRegions).toEqual([]);
   const bodyPrompt = app.root.findAll(node =>

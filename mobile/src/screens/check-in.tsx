@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { deleteReviewDurable } from '../modules/history/history';
+import { formatDuration } from '../modules/history/history-summary';
 import { getCheckInContext, notePainStop, painRegionsForReview, submitCheckInDurable } from '../modules/checkin/checkin';
 import { regionList } from '../modules/checkin/next-week';
 import {
@@ -281,9 +282,10 @@ function CheckInForm({ ctx, fromWorkout }: {
         <Text style={type.eyebrow}>Today’s little big things · {shortDate(entry.date)}</Text>
         <Text style={type.h2}>{ctx.title}.</Text>
         <View style={styles.stats}>
-          <Stat value={Math.round(entry.durationSec / 60)} unit="min" label="Time for you" />
-          <Stat value={ctx.setCount} unit="sets" label="Showing up" />
-          <Stat value={ctx.exercises.length} unit="" label="Exercises" />
+          {/* Same duration text as Recap ("5 h 01 min"), so one workout never reads two ways. */}
+          <Stat value={formatDuration(entry.durationSec)} label="Time for you" />
+          <Stat value={ctx.setCount} unit={ctx.setCount === 1 ? 'set' : 'sets'} label="Showing up" />
+          <Stat value={ctx.exercises.length} label="Exercises" />
         </View>
       </View>
 
@@ -558,13 +560,13 @@ function ScaleRow({
   );
 }
 
-function Stat({ value, unit, label }: { value: number; unit: string; label: string }) {
+function Stat({ value, unit, label }: { value: number | string; unit?: string; label: string }) {
   return (
     <View style={{ flex: 1 }}>
       <Text style={type.eyebrow}>{label}</Text>
       <Text style={type.h2}>
         {value}
-        <Text style={type.caption}> {unit}</Text>
+        {unit ? <Text style={type.caption}> {unit}</Text> : null}
       </Text>
     </View>
   );
