@@ -652,7 +652,7 @@ test('Plan: the 1 exercise tab has the same filters and badges', async () => {
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(<PlanScreen store={store} today={TODAY} />);
   });
-  await press(tree, 'add-2026-11-10');
+  await press(tree, `add-${TODAY}`);
   await press(tree, 'add-tab-exercise');
   expect(byId(tree, 'plan-level-bench-press').findAllByProps({ children: 'Hard' }).length).toBeGreaterThan(0);
   await press(tree, 'filter-level-3');
