@@ -79,12 +79,15 @@ export const REGION_OPTIONS: readonly { value: Region; label: string }[] = [
   { value: 'hips', label: 'Hips' },
 ] as const;
 
+/** Longest name the profile keeps; the name entry screen tells the user when they reach it. */
+export const NAME_MAX_LENGTH = 40;
+
 function parse(data: unknown): Profile {
   const p = (data ?? {}) as Partial<Profile> & Record<string, unknown>;
   return {
     ...p,
     id: typeof p.id === 'string' ? p.id : DEFAULT_PROFILE.id,
-    name: typeof p.name === 'string' ? p.name.trim().slice(0, 40) : DEFAULT_PROFILE.name,
+    name: typeof p.name === 'string' ? p.name.trim().slice(0, NAME_MAX_LENGTH) : DEFAULT_PROFILE.name,
     goal: isOneOf(GOALS, p.goal) ? p.goal : DEFAULT_PROFILE.goal,
     experience: isOneOf(EXPERIENCES, p.experience) ? p.experience : DEFAULT_PROFILE.experience,
     daysPerWeek: Number.isInteger(p.daysPerWeek) && p.daysPerWeek! >= 1 && p.daysPerWeek! <= 7 ? p.daysPerWeek! : DEFAULT_PROFILE.daysPerWeek,
@@ -102,12 +105,12 @@ export function getProfile(): Profile {
 }
 
 export function normalizeName(input: string): string {
-  return String(input ?? '').trim().slice(0, 40);
+  return String(input ?? '').trim().slice(0, NAME_MAX_LENGTH);
 }
 
 export function isValidName(input: string): boolean {
   const trimmed = String(input ?? '').trim();
-  return trimmed.length > 0 && trimmed.length <= 40;
+  return trimmed.length > 0 && trimmed.length <= NAME_MAX_LENGTH;
 }
 
 export function hasConfirmedName(): boolean {

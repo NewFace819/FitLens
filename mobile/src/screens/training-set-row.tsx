@@ -208,7 +208,7 @@ export default function TrainingSetRow({
 export function SetTableHeader({ timed }: { timed: boolean }) {
   return (
     <View style={[styles.line, styles.header]}>
-      <Text style={[styles.th, styles.num]}>SET</Text>
+      <Text style={[styles.th, styles.numHead]} numberOfLines={1}>SET</Text>
       <Text style={[styles.th, styles.lastCol]}>LAST TIME</Text>
       {timed ? (
         <Text style={[styles.th, styles.durationHead]}>TIME</Text>
@@ -233,6 +233,8 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 6, paddingBottom: 2 },
   th: { fontSize: 10, fontWeight: '800', letterSpacing: 1.1, color: colors.faint },
   num: { width: 26, textAlign: 'center', fontSize: 15, fontWeight: '900', color: colors.ink },
+  // Same width as the set number below it, but the small header font: at 15 px "SET" did not fit and wrapped.
+  numHead: { width: 26, textAlign: 'center' },
   lastCol: { flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' },
   last: { fontSize: 12, color: colors.muted },
   cell: {

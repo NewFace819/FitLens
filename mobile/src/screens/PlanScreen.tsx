@@ -916,6 +916,15 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   maxLength={40}
                 />
               </ScrollView>
+              {(() => {
+                // Same warning as a saved workout: the areas the ticked exercises load. It informs, it does not block.
+                const warn = picked.length ? workoutCaution(picked.map(exerciseId => ({ exerciseId }))) : null;
+                return warn ? (
+                  <Text style={styles.caution} testID="combo-caution">
+                    ⚠ {warn.summary}
+                  </Text>
+                ) : null;
+              })()}
               <Button
                 testID="combo-add"
                 label={picked.length ? `Add ${picked.length} ${picked.length === 1 ? 'exercise' : 'exercises'}` : 'Pick at least one exercise'}

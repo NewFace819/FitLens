@@ -32,3 +32,5 @@ Progress.csv
 *.swp
 .DS_Store
 Thumbs.db
+# Windows folder settings; Google Drive writes one into every synced folder
+desktop.ini

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   AppState,
   type AppStateStatus,
@@ -260,7 +261,10 @@ export default function HealthIntroScreen({
         }
       } else {
         setConnectionState('denied');
-        setStatusAnnouncement('Step access wasn’t granted.');
+        // The denied banner already shows this sentence; announce it for screen readers
+        // instead of printing it a second time in the status line.
+        setStatusAnnouncement(null);
+        AccessibilityInfo.announceForAccessibility('Step access wasn’t granted.');
       }
     } catch {
       if (opId !== operationIdRef.current || !isScreenFocusedRef.current) {

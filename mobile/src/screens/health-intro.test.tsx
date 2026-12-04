@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppState, type AppStateStatus, BackHandler, Text } from 'react-native';
+import { AccessibilityInfo, AppState, type AppStateStatus, BackHandler, Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import HealthIntroScreen from './health-intro';
 import { clearAll, hydrate, type Persistence } from '../shared/storage';
@@ -178,6 +178,28 @@ test('User taps Connect to Health Connect -> grants -> updates to connected stat
   expect(renderer!.root.findByProps({ accessibilityLiveRegion: 'polite' }).props.children).toBe(
     'Health Connect connected.'
   );
+});
+
+// QA 2026-12-02: after a denial the same sentence showed twice (banner title and status line).
+test('a denial shows "Step access wasn’t granted." once and still announces it', async () => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  const adapter = createFakeAdapter({
+    requestPermission: jest.fn().mockResolvedValue(false),
+  });
+
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<HealthIntroScreen adapter={adapter} />);
+  });
+  const connectBtn = renderer!.root.findByProps({ accessibilityLabel: 'Connect to Health Connect' });
+  await ReactTestRenderer.act(async () => {
+    await connectBtn.props.onPress();
+  });
+
+  const texts = renderer!.root.findAllByType(Text).map((t) => t.props.children);
+  expect(texts.filter((t) => t === 'Step access wasn’t granted.')).toHaveLength(1);
+  expect(announce).toHaveBeenCalledWith('Step access wasn’t granted.');
+  announce.mockRestore();
 });
 
 test('User taps Connect to Health Connect -> denies -> shows polite notice and Try again button', async () => {

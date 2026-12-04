@@ -75,6 +75,27 @@ test('NameEntryScreen renders exact approved copy and controls', () => {
   expect(backBtn).toBeTruthy();
 });
 
+// QA 2026-12-02: a long name stopped at 40 characters with no sign why ("…Testcase" became "…Testca").
+test('reaching the 40-character name limit says so; one character less does not', () => {
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<NameEntryScreen />);
+  });
+  const root = renderer!.root;
+  const limitShown = () =>
+    root.findAllByType(Text).some((t) => t.props.children === 'That’s the 40-character limit.');
+
+  ReactTestRenderer.act(() => {
+    root.findByType(TextInput).props.onChangeText('a'.repeat(39));
+  });
+  expect(limitShown()).toBe(false);
+
+  ReactTestRenderer.act(() => {
+    root.findByType(TextInput).props.onChangeText('a'.repeat(40));
+  });
+  expect(limitShown()).toBe(true);
+});
+
 test('Confirm button is disabled for empty or whitespace-only input and enabled for valid text', () => {
   let renderer: ReactTestRenderer.ReactTestRenderer;
   ReactTestRenderer.act(() => {
