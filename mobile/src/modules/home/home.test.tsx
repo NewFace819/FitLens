@@ -63,14 +63,15 @@ test('with Health Connect connected, Home shows today’s real steps', async () 
   const card = tree!.root.findAll(n => n.props.testID === 'steps-today')[0];
   expect(card.props.accessibilityLabel).toBe('Steps today, 4,321 steps. Open Steps');
   expect(JSON.stringify(tree!.toJSON())).not.toContain('SAMPLE DATA');
-  // The card opens Steps again, which leads with the real count and labels the rest as a sample preview.
+  // The card opens Steps, which shows today's real count and real past-day week rhythm (no sample data).
   await Renderer.act(async () => {
     tree!.root.findAll(n => n.props.testID === 'steps-today' && typeof n.props.onPress === 'function')[0].props.onPress();
   });
   expect(tree!.root.findAll(n => n.props.testID === 'steps-real').length).toBeGreaterThan(0);
   const text = JSON.stringify(tree!.toJSON());
   expect(text).toContain('4,321');
-  expect(text).toContain('Preview · sample data');
+  expect(text).not.toContain('Sample data');
+  expect(tree!.root.findAll(n => n.props.testID === 'steps-prev-week').length).toBeGreaterThan(0);
   Renderer.act(() => tree!.unmount());
 });
 test('Home renders shared planned session and opens Workout with its session id', () => {

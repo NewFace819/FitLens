@@ -7,6 +7,8 @@ import { StepSun } from './StepSun';
 import { days, SAMPLE_STEPS_DAY } from './stepsData';
 import { Icon } from './Icon';
 import type { TodaySteps } from '../health/today-steps';
+import type { StepsByDate } from '../health/steps-history';
+import { shortDate } from '../../shared/dates';
 import { Mascot } from '../mascot/MascotView';
 import { Activity as Entry } from '../activity/activity';
 import { addDays, weekStartOf, toDateKey } from '../../shared/dates';
@@ -38,6 +40,7 @@ export function ActivitySection({
   workouts = [],
   date = today(),
   steps,
+  stepsHistory,
   onConnectSteps,
 }: {
   onSteps?: () => void;
@@ -45,6 +48,8 @@ export function ActivitySection({
   date?: string;
   /** Today's real steps from Health Connect. Absent = the old labelled sample (previews, tests). */
   steps?: TodaySteps;
+  /** Locally persisted daily step counts keyed by YYYY-MM-DD. */
+  stepsHistory?: StepsByDate;
   /** Opens where Health Connect can be connected (Profile). */
   onConnectSteps?: () => void;
 }) {
@@ -73,11 +78,33 @@ export function ActivitySection({
           </Text>
           <StepSun size={126} steps={sampleSteps} caption="SAMPLE DATA" />
         </Pressable>
+      ) : !isToday && (steps.status === 'steps' || steps.status === 'no-data' || stepsHistory?.[date] !== undefined) ? (
+        <Pressable
+          testID="steps-past"
+          accessibilityRole="button"
+          accessibilityLabel={`Steps on ${shortDate(date)}, ${(stepsHistory?.[date] ?? 0).toLocaleString('en')} steps. Open Steps`}
+          onPress={onSteps}
+          style={stepsCard}
+        >
+          <Text style={s.body}>Steps ›</Text>
+          <StepSun
+            size={126}
+            steps={stepsHistory?.[date] ?? 0}
+            caption={shortDate(date).toUpperCase()}
+          />
+        </Pressable>
       ) : !isToday ? (
-        <View testID="steps-past" style={stepsCard}>
+        <Pressable
+          testID="steps-connect"
+          accessibilityRole="button"
+          accessibilityLabel="Steps. Connect Health Connect to see your steps"
+          onPress={onConnectSteps}
+          style={stepsCard}
+        >
           <Text style={s.body}>Steps</Text>
-          <Text style={stepsNote}>Steps for past days aren’t shown yet. Today’s steps appear here.</Text>
-        </View>
+          <Text style={stepsNote}>Connect Health Connect to see your steps here.</Text>
+          {onConnectSteps ? <Text style={stepsLink}>Set up ›</Text> : null}
+        </Pressable>
       ) : steps.status === 'steps' || steps.status === 'no-data' ? (
         <Pressable
           testID="steps-today"
@@ -165,6 +192,7 @@ export function HomeScreen({
   next,
   doneToday,
   steps,
+  stepsHistory,
   onConnectSteps,
 }: {
   entries: Entry[];
@@ -187,6 +215,7 @@ export function HomeScreen({
   doneToday?: { historyId: string } | null;
   /** Today's real steps from Health Connect (absent in previews: the labelled sample shows). */
   steps?: TodaySteps;
+  stepsHistory?: StepsByDate;
   onConnectSteps?: () => void;
 }) {
   const [ownDate, setOwnDate] = useState(today());
@@ -468,6 +497,7 @@ export function HomeScreen({
             workouts={workouts}
             onSteps={() => go('steps')}
             steps={steps}
+            stepsHistory={stepsHistory}
             onConnectSteps={onConnectSteps}
           />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -18 }}>

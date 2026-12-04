@@ -45,6 +45,7 @@ import { useStore } from '../ui/use-store';
 import { getActiveTraining } from '../modules/training/training-service';
 import { nativeHealthConnectAdapter, type HealthConnectAdapter } from '../modules/health/health-connect';
 import { readTodaySteps, type TodaySteps } from '../modules/health/today-steps';
+import { getStoredSteps, syncStepsHistory, type StepsByDate } from '../modules/health/steps-history';
 import type { ActiveTraining } from '../modules/training/session-model';
 import { exerciseCaution } from './WorkoutsScreen';
 
@@ -66,11 +67,15 @@ export default function HomeScreen({
   // Real steps for today from Health Connect, re-read when the app comes back to the front
   // (for example after connecting Health Connect in its own settings).
   const [steps, setSteps] = useState<TodaySteps>({ status: 'loading' });
+  const [stepsHistory, setStepsHistory] = useState<StepsByDate>(() => getStoredSteps());
   useEffect(() => {
     let alive = true;
     const refresh = () => {
       readTodaySteps(healthAdapter).then(next => {
         if (alive) setSteps(next);
+      });
+      syncStepsHistory(healthAdapter, 30).then(nextHistory => {
+        if (alive) setStepsHistory(nextHistory);
       });
     };
     refresh();
@@ -228,6 +233,7 @@ export default function HomeScreen({
           inProgress={inProgress}
           onPracticeCamera={() => setOverlay('camera')}
           steps={steps}
+          stepsHistory={stepsHistory}
           onConnectSteps={() => nav.navigate('Profile')}
           strength={{
             level: strength.level,
@@ -305,7 +311,7 @@ export default function HomeScreen({
               contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 12 }}
             >
               {overlay === 'steps' ? (
-                <StepsScreen today={steps} />
+                <StepsScreen today={steps} history={stepsHistory} initialDate={date} />
               ) : overlay === 'camera' ? (
                 <>
                   <Text style={s.title}>Practice with camera</Text>
