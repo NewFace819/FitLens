@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   AppState,
   type AppStateStatus,
@@ -227,8 +228,13 @@ export default function NotificationsIntroScreen({
       setPermissionStatus(result);
       if (result === 'granted') {
         setStatusAnnouncement(null);
-      } else if (result === 'blocked') {
-        setStatusAnnouncement('Notifications are turned off in settings.');
+      } else if (result === 'blocked' || result === 'denied') {
+        // The blocked and denied banners already show the result; announce their title for
+        // screen readers instead of printing a second, slightly different sentence below them.
+        setStatusAnnouncement(null);
+        AccessibilityInfo.announceForAccessibility(
+          result === 'blocked' ? 'Notifications are turned off.' : 'Reminders aren’t enabled.',
+        );
       } else {
         setStatusAnnouncement('Reminders weren’t enabled.');
       }

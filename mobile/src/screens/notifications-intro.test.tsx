@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppState, type AppStateStatus, BackHandler, Text } from 'react-native';
+import { AccessibilityInfo, AppState, type AppStateStatus, BackHandler, Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import NotificationsIntroScreen from './notifications-intro';
 import { clearAll, hydrate, type Persistence } from '../shared/storage';
@@ -184,6 +184,32 @@ test('API 33+ already granted on mount displays permission success state and Con
   expect(cardTexts).toContain(
     'You can change notification permissions anytime in Android settings.'
   );
+});
+
+// QA 2026-12-02: a denial showed "Reminders weren’t enabled." and "Reminders aren’t enabled." at once.
+test.each([
+  ['denied', 'Reminders aren’t enabled.', 'Reminders weren’t enabled.'],
+  ['blocked', 'Notifications are turned off.', 'Notifications are turned off in settings.'],
+] as const)('a %s result shows its notice once and still announces it', async (result, notice, oldStatus) => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  const adapter = createFakeNotificationAdapter({
+    requestPermission: jest.fn().mockResolvedValue(result),
+  });
+
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<NotificationsIntroScreen adapter={adapter} />);
+  });
+  const enableBtn = renderer!.root.findByProps({ accessibilityLabel: 'Enable gentle reminders' });
+  await ReactTestRenderer.act(async () => {
+    await enableBtn.props.onPress();
+  });
+
+  const texts = renderer!.root.findAllByType(Text).map((t) => t.props.children);
+  expect(texts.filter((t) => t === notice)).toHaveLength(1);
+  expect(texts).not.toContain(oldStatus);
+  expect(announce).toHaveBeenCalledWith(notice);
+  announce.mockRestore();
 });
 
 test('API 33+ denial or dismissal shows neutral guidance, preserves Maybe later, and never auto re-prompts', async () => {
