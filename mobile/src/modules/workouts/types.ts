@@ -15,7 +15,19 @@ export type Workout = {
   goals?: Goal[];
   detail?: string;
 };
-export type ExerciseInfo = { id: string; name: string; equipment: Equipment[]; regions: Region[]; defaults: { sets: number; reps: string; rest: number } };
+/** 1 easy, 2 medium, 3 hard (prototype/shared/exercises.js). */
+export type Level = 1 | 2 | 3;
+export type MuscleGroup = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'glutes' | 'core';
+export type ExerciseInfo = {
+  id: string;
+  name: string;
+  level: Level;
+  /** The catalogue also has barbell and machine; the Equipment type above is only what a user can own at home. */
+  equipment: string[];
+  muscles: MuscleGroup[];
+  regions: Region[];
+  defaults: { sets: number; reps: string; rest: number };
+};
 export type Session = { id: string; workoutId: string; date: string; time: string | null; status: SessionStatus };
 
 export type Profile = {
@@ -34,8 +46,10 @@ export type Draft = {
   profile: Profile;
   adjust: DraftAdjust;
   sessions: { workoutId: string; date: string; time: string | null }[];
-  /** Sessions wanted that didn't fit because those days of the week are already over. */
+  /** Sessions wanted that didn't fit: those days of the week are already over, or (restLimited) they would break the rest-day rule. */
   missedDays?: number;
+  /** Some sessions were dropped so a beginner never trains more than 2 days in a row (3 for others). */
+  restLimited?: boolean;
 };
 export type DraftOptions = { fromDate?: string; /** HH:MM for every session; null = no set time. */ time?: string | null };
 
@@ -55,8 +69,11 @@ export type AppStore = {
   addSession(data: { workoutId: string; date: string; time?: string | null }): { ok: true; session: Session } | { ok: false; reason: string };
   removeSession(id: string): boolean;
   markSessionDone(id: string): Session | null;
-  /** replace: remove the target week's planned sessions first (done ones stay). `removed` counts them. */
-  copyWeek(from: string, to: string, options?: { replace?: boolean }): { ok: true; created: Session[]; skipped: number; removed: number } | { ok: false; reason: string };
+  /** Undo of markSessionDone: a done session goes back to planned. null = not found. */
+  reopenSession(id: string): Session | null;
+  /** replace: remove the target week's planned sessions first (done ones stay). `removed` counts them.
+   * fromDate: nothing is copied onto, or removed from, days before it (they are over). */
+  copyWeek(from: string, to: string, options?: { replace?: boolean; fromDate?: string }): { ok: true; created: Session[]; skipped: number; removed: number } | { ok: false; reason: string };
   estimateMinutes(w: Pick<Workout, 'items'>): number;
   weekStartOf(date: string): string | null;
   weekDates(weekStart: string): string[];
@@ -66,7 +83,8 @@ export type AppStore = {
   /** loadAdjust: Tu's getLoadAdjustForWeek(weekStart), -0.3 … +0.1 (0 = no change). */
   /** options.fromDate: never plan a session before this day (today). */
   generateDraft(profile: Partial<Profile>, weekStart: string, loadAdjust?: number, options?: DraftOptions): Draft | null;
-  applyDraft(draft: Draft): { ok: boolean; added?: number; skipped?: number; reason?: string };
+  /** replace: the draft replaces the week's planned sessions in one write; `removed` counts them. */
+  applyDraft(draft: Draft, options?: { replace?: boolean }): { ok: boolean; added?: number; skipped?: number; removed?: number; reason?: string };
 };
 
 export const REGIONS: Region[] = ['knees', 'back', 'wrists', 'shoulders', 'ankles', 'hips'];

@@ -16,6 +16,7 @@ import { KEYS, read, write } from '../../shared/storage';
 import type { AppStore, Draft, Workout } from './types';
 
 const WorkoutModel = require('../../../../prototype/workout-model.js');
+const DraftModel = require('../../../../prototype/draft-model.js');
 
 /**
  * Weekly allowance. Counted here (shown to the user, works offline) and again on the server
@@ -161,6 +162,9 @@ export function readResponse(body: unknown, draft: Draft, candidates: Candidate[
     sessions.push({ workoutId: s.workout_id, date: s.date, time: draft.sessions[0]?.time ?? null });
   }
   if (sessions.length !== draft.sessions.length) return null;
+  // Same rest-day rule as the on-device draft: a beginner never trains more than 2 days in a row.
+  const offsets = sessions.map(s => weekDates.indexOf(s.date));
+  if (DraftModel.longestRun(offsets) > DraftModel.maxRunFor(draft.profile.experience)) return null;
   sessions.sort((a, z) => (a.date < z.date ? -1 : 1));
   return {
     draft: { ...draft, sessions },

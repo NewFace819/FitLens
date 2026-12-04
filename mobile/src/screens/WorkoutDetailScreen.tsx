@@ -4,7 +4,9 @@ import type { AppStore, Region, Workout, WorkoutItem } from '../modules/workouts
 import { REGION_LABELS } from '../shared/constants';
 import ExerciseGuideButton from '../ui/exercise-guide';
 import { Button, Heading, Sheet } from '../ui/parts';
-import { colors } from '../ui/theme';
+import { ExerciseFilterBar, LevelBadge } from '../ui/exercise-filter-bar';
+import { EMPTY_FILTER, exerciseFilterable, filterExercises, workoutLevel, type ExerciseFilter } from '../modules/workouts/exercise-filter';
+import { colors, levelEdge } from '../ui/theme';
 
 export type CautionRegions = {
   profile?: readonly Region[];
@@ -38,6 +40,7 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
   const [workout, setWorkout] = useState<Workout | null>(() => store.getWorkout(workoutId));
   const [message, setMessage] = useState('');
   const [adding, setAdding] = useState(false);
+  const [filter, setFilter] = useState<ExerciseFilter>(EMPTY_FILTER);
 
   if (!workout) {
     return (
@@ -103,6 +106,9 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
   const used = new Set(items.map(i => i.exerciseId));
   const catalog = store.listExercises();
   const exerciseById = new Map(catalog.map(e => [e.id, e] as const));
+  const available = catalog.filter(e => !used.has(e.id));
+  const avoid = [...(cautionRegions?.profile ?? []), ...(cautionRegions?.recentPain ?? [])];
+  const pickable = filterExercises(available, filter, avoid);
   const recentPainSet = new Set(cautionRegions?.recentPain ?? []);
   const profileAvoidSet = new Set(cautionRegions?.profile ?? []);
   const workoutRegions = new Set<Region>();
@@ -131,6 +137,7 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
       <Text style={styles.meta}>
         {items.length} {items.length === 1 ? 'exercise' : 'exercises'} · about {store.estimateMinutes(workout)} min
       </Text>
+      <LevelBadge level={workoutLevel(workout, exerciseById)} testID="workout-level" />
       {onStart && items.length > 0 && <Button label="Start workout" testID="start-workout" onPress={() => onStart(workout.id)} />}
       {hasCaution && (
         <View style={styles.caution} accessibilityRole="alert" testID="pain-warning-banner">
@@ -160,10 +167,15 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
           r => recentPainSet.has(r) || profileAvoidSet.has(r),
         );
         return (
-          <View key={`${it.exerciseId}-${i}`} style={styles.card} testID={`item-${i}`}>
+          <View
+            key={`${it.exerciseId}-${i}`}
+            style={[styles.card, levelEdge(exerciseById.get(it.exerciseId)?.level)]}
+            testID={`item-${i}`}
+          >
             <Text style={styles.title}>
               {String(i + 1).padStart(2, '0')}  {store.exerciseName(it.exerciseId)}
             </Text>
+            <LevelBadge level={exerciseById.get(it.exerciseId)?.level ?? null} testID={`item-level-${i}`} />
             <ExerciseGuideButton exerciseId={it.exerciseId} testID={`guide-${i}`} />
             {itemHits.length > 0 && (
               <Text style={styles.itemCaution} testID={`item-caution-${i}`}>
@@ -198,19 +210,29 @@ export default function WorkoutDetailScreen({ store, workoutId, onBack, onDelete
         );
       })}
 
-      <Button label="Add exercise" onPress={() => setAdding(true)} testID="add-exercise" />
+      <Button label="Add exercise" onPress={() => { setFilter(EMPTY_FILTER); setAdding(true); }} testID="add-exercise" />
       {!isTemplate && <Button kind="danger" label="Delete this workout" onPress={del} testID="delete-workout" />}
 
       <Sheet visible={adding} title="Add an exercise" onClose={() => setAdding(false)}>
-        <ScrollView>
-          {catalog.filter(e => !used.has(e.id)).map(e => (
-            <View key={e.id} style={styles.pick}>
+        <ExerciseFilterBar
+          items={available.map(exerciseFilterable)}
+          value={filter}
+          onChange={setFilter}
+          shown={pickable.length}
+          canFilterSafe={avoid.length > 0}
+          searchTestID="add-exercise-search"
+        />
+        <ScrollView style={styles.pickList}>
+          {pickable.length === 0 && <Text style={styles.meta} testID="add-exercise-empty">No exercises match these filters.</Text>}
+          {pickable.map(e => (
+            <View key={e.id} style={[styles.pick, levelEdge(e.level)]}>
               <Pressable testID={`exercise-${e.id}`} accessibilityRole="button" style={styles.pickMain} onPress={() => addExercise(e.id)}>
                 <Text style={styles.title}>{e.name}</Text>
                 <Text style={styles.meta}>
                   {e.defaults.sets} sets × {e.defaults.reps} reps
                   {e.equipment.length ? ` · ${e.equipment.join(', ')}` : ' · no equipment'}
                 </Text>
+                <LevelBadge level={e.level} testID={`pick-level-${e.id}`} />
               </Pressable>
               <ExerciseGuideButton exerciseId={e.id} testID={`pick-guide-${e.id}`} />
             </View>
@@ -241,5 +263,6 @@ const styles = StyleSheet.create({
   value: { minWidth: 22, textAlign: 'center', fontSize: 15, fontWeight: '900', color: colors.ink },
   reps: { minWidth: 70, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.white, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, color: colors.ink },
   pick: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12, marginBottom: 6 },
-  pickMain: { flex: 1 },
+  pickMain: { flex: 1, gap: 4 },
+  pickList: { marginTop: 8, maxHeight: 280 },
 });

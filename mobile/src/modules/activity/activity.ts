@@ -10,12 +10,14 @@ import {
   toDateKey,
   type DateKey,
 } from '../../shared/dates';
-import { KEYS, read, write, updateDurable } from '../../shared/storage';
+import type { RoutePoint } from './workout-route';
+import { KEYS, localStorageView, read, write, writeDurable, updateDurable } from '../../shared/storage';
 export const activityTypes: Record<ActivityType, string> = {
   walk: 'Walking',
   run: 'Running',
   cycle: 'Cycling',
   swim: 'Swimming',
+  hike: 'Hiking',
   other: 'Other movement',
 };
 export type Activity = {
@@ -27,11 +29,22 @@ export type Activity = {
   distanceKm: number | null;
   elevationM: number | null;
   note: string;
-  effort: 'easy' | 'steady' | 'hard' | null;
+  effort: 'easy' | 'steady' | 'hard' | number | null;
   at: string;
-  source: 'manual';
+  source: 'manual' | 'live';
   photoUri?: string;
+  activeKcal?: number;
+  route?: RoutePoint[];
 };
+function validEffort(effort: unknown): Activity['effort'] {
+  if (effort === 'easy' || effort === 'steady' || effort === 'hard') return effort;
+  return typeof effort === 'number' && Number.isInteger(effort) && effort >= 1 && effort <= 10
+    ? effort
+    : null;
+}
+
+const activityRouteKey = (id: string) => 'fitlens.activity-route.' + id;
+
 export function validateActivity(e: Activity): Activity {
   if (!isOneOf(ACTIVITY_TYPES, e.type)) throw new Error('Choose an activity.');
   if (!isDateKey(e.date) || e.date > toDateKey(new Date()))
@@ -50,6 +63,12 @@ export function validateActivity(e: Activity): Activity {
       throw new Error('Check your ' + label + '.');
   return {
     ...e,
+    ...(e.activeKcal === undefined ? {} : {
+      activeKcal: Number.isFinite(e.activeKcal) && e.activeKcal >= 0
+        ? Math.round(e.activeKcal)
+        : undefined,
+    }),
+    effort: validEffort(e.effort),
     durationSec: Math.round(e.durationSec),
     name: e.name.trim().slice(0, 80) || activityTypes[e.type],
     note: e.note.slice(0, 500),
@@ -77,10 +96,8 @@ function parse(data: unknown): Activity[] {
         note: typeof raw.note === 'string' ? raw.note : '',
         distanceKm: raw.distanceKm ?? null,
         elevationM: raw.elevationM ?? null,
-        effort: ['easy', 'steady', 'hard'].includes(raw.effort)
-          ? raw.effort
-          : null,
-        source: 'manual' as const,
+        effort: validEffort(raw.effort),
+        source: raw.source === 'live' ? 'live' as const : 'manual' as const,
         at: typeof raw.at === 'string' ? raw.at : '',
         ...(typeof raw.photoUri === 'string' && raw.photoUri.trim().length > 0
           ? { photoUri: raw.photoUri.trim() }
@@ -128,17 +145,30 @@ export function saveActivity(value: Activity): Activity | null {
 /** UI save acknowledgement: only publish/close after device storage succeeds. */
 export async function saveActivityDurable(value: Activity): Promise<Activity> {
   const clean = validateActivity(value);
-  await updateDurable(KEYS.activities, data => [
-    clean,
-    ...parse(data).filter(entry => entry.id !== clean.id),
-  ]);
+  const { route, ...activity } = clean;
+  if (route?.length) await writeDurable(activityRouteKey(activity.id), route);
+  try {
+    await updateDurable(KEYS.activities, data => [
+      activity,
+      ...parse(data).filter(entry => entry.id !== activity.id),
+    ]);
+  } catch (error) {
+    if (route?.length && !getActivities().some(entry => entry.id === activity.id)) {
+      localStorageView.removeItem(activityRouteKey(activity.id));
+    }
+    throw error;
+  }
   return clean;
 }
 export function removeActivity(id: string): boolean {
-  return write(
+  const removed = write(
     KEYS.activities,
     getActivities().filter(e => e.id !== id),
   );
+  if (removed && localStorageView.getItem(activityRouteKey(id)) !== null) {
+    localStorageView.removeItem(activityRouteKey(id));
+  }
+  return removed;
 }
 
 /** Synthetic outdoor & endurance sessions across months for rich demo charts & Flipbook. */

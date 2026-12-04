@@ -21,6 +21,7 @@ class MainApplication : Application(), ReactApplication {
           add(InsightsDictationPackage())
           add(InsightsBackendPackage())
           add(RecapAudioPackage())
+          add(com.fitlens.activity.LiveActivityPackage())
         },
     )
   }

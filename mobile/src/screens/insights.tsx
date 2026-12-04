@@ -4,7 +4,8 @@
  * Shows Training Focus, the rolling monthly recap carousel, and the yearly flipbook.
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { useAppNavigation, useScopedBackHandler } from '../navigation';
+import { useAppFocusEffect, useAppNavigation, useScopedBackHandler } from '../navigation';
+import { cancelAnimation, Easing, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import {
   getCompletedMonths,
   getMonthlyRecap,
@@ -53,6 +54,21 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     givenName?: string;
   } | null>(null);
   const welcomeIndex = useRef(0);
+  const chatHint = useSharedValue(0);
+  const reduceMotion = useReducedMotion();
+
+  useAppFocusEffect(useCallback(() => {
+    if (reduceMotion) return;
+    chatHint.value = withSequence(
+      withDelay(180, withTiming(1, { duration: 240, easing: Easing.bezier(0.24, 0.74, 0.24, 1) })),
+      withDelay(1480, withTiming(0, { duration: 220, easing: Easing.bezier(0.3, 0.04, 0.24, 1) })),
+    );
+    return () => {
+      cancelAnimation(chatHint);
+      chatHint.value = 0;
+    };
+  }, [chatHint, reduceMotion]));
+
 
   // Scoped hardware back button handling on Android
   useScopedBackHandler(
@@ -101,6 +117,8 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
   const isOctoberSample = showOctoberSample && selectedMonthKey === OCTOBER_SAMPLE_CARD.monthKey;
   const useReferenceFixture = fixtureMonth === REFERENCE_07_FIXTURE_SUMMARY;
   const openChat = (context?: InsightsChatContext) => {
+    cancelAnimation(chatHint);
+    chatHint.value = 0;
     if (context) {
       setChat({ context });
       return;
@@ -221,10 +239,13 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     );
   }
 
+  // The recap greets the user by given name (the last word, as in Vietnamese names); none set = generic.
+  const recapName = getProfile().name.trim().split(/\s+/).pop() || undefined;
   return (
     <>
       <InsightsOverview
         year={currentYear}
+        givenName={recapName}
         recapMonths={recapMonths}
         onSelectMonth={(mKey) => {
           setSelectedMonthKey(mKey);
@@ -233,6 +254,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
         onOpenFlipbook={() => setFlipbookVisible(true)}
         onOpenTrainingFocus={() => setShowTrainingFocus(true)}
         onOpenChat={() => openChat()}
+        chatHint={chatHint}
       />
       {chatModal}
       <YearlyFlipbookModal
@@ -243,6 +265,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
         moments={yearlyMoments}
         energy={yearlyEnergy}
         workouts={yearlyWorkouts}
+        givenName={recapName}
         demoIntro
         onClose={() => setFlipbookVisible(false)}
       />

@@ -31,6 +31,9 @@ import {
   Alert,
   AppState,
   Keyboard,
+  Linking,
+  PermissionsAndroid,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -67,6 +70,7 @@ import {
   type HealthConnectAdapter,
   type HealthConnectSdkStatus,
 } from '../modules/health/health-connect';
+import { noteProfileGoalChange } from '../modules/rhythm/rhythm';
 import { goBackOrHome, useAppFocusEffect, useAppNavigation, useScopedBackHandler } from '../navigation';
 import { type Equipment, type Experience, type Goal, type Region } from '../shared/constants';
 import {
@@ -1024,6 +1028,8 @@ function TrainingPlanEditor({
     }
 
     try {
+      // Rhythm keeps the old sessions-per-week goal for this week and the weeks before.
+      if (patch.daysPerWeek !== undefined) noteProfileGoalChange(patch.daysPerWeek);
       const ok = await saveProfilePreferences(patch);
       if (ok) {
         onSaved(true);
@@ -1758,6 +1764,53 @@ interface PrivacyDataPageProps {
 }
 
 function PrivacyDataPage({ onBack }: PrivacyDataPageProps) {
+  const [devicePermissions, setDevicePermissions] = useState<{
+    camera: boolean;
+    location: 'precise' | 'approximate' | 'denied';
+  } | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    const { CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION } = PermissionsAndroid.PERMISSIONS;
+    let revision = 0;
+    const refresh = async () => {
+      const current = ++revision;
+      try {
+        const [camera, precise, approximate] = await Promise.all([
+          PermissionsAndroid.check(CAMERA),
+          PermissionsAndroid.check(ACCESS_FINE_LOCATION),
+          PermissionsAndroid.check(ACCESS_COARSE_LOCATION),
+        ]);
+        if (current === revision) {
+          setDevicePermissions({
+            camera,
+            location: precise ? 'precise' : approximate ? 'approximate' : 'denied',
+          });
+        }
+      } catch {
+        if (current === revision) setDevicePermissions(null);
+      }
+    };
+
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refresh();
+    });
+    void refresh();
+    return () => {
+      revision++;
+      subscription.remove();
+    };
+  }, []);
+
+  const openDeviceSettings = async () => {
+    try {
+      await Linking.openSettings();
+    } catch {
+      Alert.alert('Couldn’t open settings', 'In Android settings, go to Apps → FitLens → Permissions.');
+    }
+  };
+
   // Hardware Back button on Android: returns to overview
   useScopedBackHandler(
     useCallback(() => {
@@ -1781,7 +1834,7 @@ function PrivacyDataPage({ onBack }: PrivacyDataPageProps) {
             <VectorBackArrow size={22} strokeWidth={2.2} />
           </View>
         </Pressable>
-        <Text style={styles.editorNavTitle} accessibilityRole="header" numberOfLines={1} ellipsizeMode="tail">
+        <Text style={[styles.editorNavTitle, styles.privacyNavFont]} accessibilityRole="header" numberOfLines={1} ellipsizeMode="tail">
           Privacy & Data
         </Text>
         <View style={styles.headerSpacer} />
@@ -1789,7 +1842,7 @@ function PrivacyDataPage({ onBack }: PrivacyDataPageProps) {
 
       <ScrollView contentContainerStyle={styles.editorScrollContent}>
         <View style={styles.editorSection}>
-          <Text style={styles.editorSectionHeader}>On this device</Text>
+          <Text style={[styles.editorSectionHeader, styles.privacySectionFont]}>On this device</Text>
           <ContinuousSurface radius={22}>
             <View style={styles.infoRow}>
               <Text style={styles.infoRowTitle}>Local-First Storage</Text>
@@ -1801,7 +1854,7 @@ function PrivacyDataPage({ onBack }: PrivacyDataPageProps) {
         </View>
 
         <View style={styles.editorSection}>
-          <Text style={styles.editorSectionHeader}>Permissions and reminders</Text>
+          <Text style={[styles.editorSectionHeader, styles.privacySectionFont]}>Permissions and reminders</Text>
           <ContinuousSurface radius={22}>
             <View style={styles.infoRow}>
               <Text style={styles.infoRowTitle}>Health Connect Permissions</Text>
@@ -1817,17 +1870,50 @@ function PrivacyDataPage({ onBack }: PrivacyDataPageProps) {
               </Text>
             </View>
             <View style={[styles.innerDivider, styles.editorInsetDivider]} />
-            <View style={styles.infoRow}>
-              <Text style={styles.infoRowTitle}>On-Device Camera Coaching</Text>
-              <Text style={styles.infoRowDesc}>
-                FitLens processes camera frames on your device without saving or sending them.
-              </Text>
-            </View>
+            <DevicePermissionRow
+              title="Camera"
+              status={devicePermissions && (devicePermissions.camera ? 'Allowed' : 'Not allowed')}
+              description="Count reps with on-device camera coaching and take check-in photos. Camera coaching frames stay on this device and aren’t saved."
+            />
+            <View style={[styles.innerDivider, styles.editorInsetDivider]} />
+            <DevicePermissionRow
+              title="Location (GPS)"
+              status={devicePermissions && {
+                precise: 'Precise location allowed',
+                approximate: 'Approximate location only',
+                denied: 'Not allowed',
+              }[devicePermissions.location]}
+              description="Record your outdoor workout route. Route tracking requires precise location."
+            />
+            {Platform.OS === 'android' && (
+              <>
+                <View style={[styles.innerDivider, styles.editorInsetDivider]} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint="Manage Camera and Location permissions for FitLens"
+                  onPress={openDeviceSettings}
+                  style={({ pressed }) => [styles.healthSettingsRow, pressed && styles.pressed]}
+                >
+                  <Text style={styles.permissionActionLabel}>Open Android Settings</Text>
+                  <Svg width={10} height={16} viewBox="0 0 10 16" aria-hidden={true}>
+                    <Path
+                      d="M 3 4 L 7 8 L 3 12"
+                      stroke={SETTINGS_COLORS.textSecondary}
+                      strokeOpacity={0.7}
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
+                  </Svg>
+                </Pressable>
+              </>
+            )}
           </ContinuousSurface>
         </View>
 
         <View style={styles.editorSection}>
-          <Text style={styles.editorSectionHeader}>Data retention</Text>
+          <Text style={[styles.editorSectionHeader, styles.privacySectionFont]}>Data retention</Text>
           <ContinuousSurface radius={22}>
             <View style={styles.infoRow}>
               <Text style={styles.infoRowTitle}>Zero Cloud Tracking</Text>
@@ -1839,6 +1925,24 @@ function PrivacyDataPage({ onBack }: PrivacyDataPageProps) {
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function DevicePermissionRow({
+  title,
+  status,
+  description,
+}: {
+  title: string;
+  status: string | null;
+  description: string;
+}) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoRowTitle}>{title}</Text>
+      {status && <Text style={styles.permissionStatus}>{status}</Text>}
+      <Text style={styles.infoRowDesc}>{description}</Text>
+    </View>
   );
 }
 
@@ -2355,20 +2459,41 @@ const styles = StyleSheet.create({
   },
 
   // Info rows
+  privacyNavFont: {
+    fontFamily: 'SFProDisplay-Semibold',
+    fontWeight: undefined,
+  },
+  privacySectionFont: {
+    fontFamily: 'SFProText-Semibold',
+    fontWeight: undefined,
+  },
   infoRow: {
     paddingHorizontal: 20,
     paddingVertical: 15,
   },
   infoRowTitle: {
     fontSize: 16,
-    fontWeight: '500',
+    fontFamily: 'SFProText-Medium',
     color: SETTINGS_COLORS.textPrimary,
     marginBottom: 4,
   },
   infoRowDesc: {
     fontSize: 14,
+    fontFamily: 'SFProText-Regular',
     color: SETTINGS_COLORS.textSecondary,
     lineHeight: 20,
+  },
+  permissionStatus: {
+    fontSize: 13,
+    fontFamily: 'SFProText-Semibold',
+    color: SETTINGS_COLORS.textSecondary,
+    marginBottom: 4,
+  },
+  permissionActionLabel: {
+    flexShrink: 1,
+    fontSize: 16,
+    fontFamily: 'SFProText-Medium',
+    color: SETTINGS_COLORS.textPrimary,
   },
 
   pressed: {

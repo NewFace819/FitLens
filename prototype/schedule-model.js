@@ -57,22 +57,50 @@ function createScheduleModel(storage,opts={}){
   const list=read(),i=list.findIndex(s=>s.id===id);if(i<0)return null;
   list[i]={...list[i],status:'done'};return write(list)?copy(list[i]):null;
  }
+ /* Undo of markSessionDone, for when the workout recorded for a session is deleted: a done session
+    goes back to planned. Planned and skipped sessions are returned unchanged. null = not found or storage. */
+ function reopenSession(id){
+  const list=read(),i=list.findIndex(s=>s.id===id);if(i<0)return null;
+  if(list[i].status!=='done')return copy(list[i]);
+  list[i]={...list[i],status:'planned'};return write(list)?copy(list[i]):null;
+ }
  /* Copies a week's sessions to the same weekdays of another week, as new planned sessions.
     options.replace: first remove the target week's PLANNED sessions, so the target week ends up
     matching the source week instead of piling up. Done/skipped sessions are history and stay.
-    Without it, sessions are added next to what is there and a timed clash is skipped. */
+    Without it, sessions are added next to what is there and a timed clash is skipped.
+    options.fromDate (YYYY-MM-DD, usually today): days before it are over, so nothing is copied onto
+    them and replace leaves their sessions alone. Those copies count as skipped. */
  function copyWeek(fromWeek,toWeek,options={}){
   const from=Dates.weekStartOf(fromWeek),to=Dates.weekStartOf(toWeek);
   if(!from||!to)return {ok:false,reason:'invalidDate'};if(from===to)return {ok:false,reason:'sameWeek'};
+  const fromDate=options&&Dates.isValidDate(options.fromDate)?options.fromDate:null,open=d=>!fromDate||d>=fromDate;
   const toDays=Dates.weekDates(to),inTarget=s=>s.date>=toDays[0]&&s.date<=toDays[6];
   let list=read();const before=list.length;
-  if(options&&options.replace)list=list.filter(s=>!(inTarget(s)&&s.status==='planned'));
+  if(options&&options.replace)list=list.filter(s=>!(inTarget(s)&&s.status==='planned'&&open(s.date)));
   const removed=before-list.length;
   const fromDays=Dates.weekDates(from),created=[];let skipped=0;
   for(const s of list.filter(x=>x.date>=fromDays[0]&&x.date<=fromDays[6]).sort(byWhen)){
    const date=Dates.addDays(to,fromDays.indexOf(s.date));
-   if(clashes(list,date,s.time,null)){skipped++;continue;}
+   if(!open(date)||clashes(list,date,s.time,null)){skipped++;continue;}
    const c={id:Ids.newId('ss'),workoutId:s.workoutId,date,time:s.time,status:'planned'};list.push(c);created.push(c);
+  }
+  return write(list)?{ok:true,created:created.map(copy),skipped,removed}:{ok:false,reason:'storage'};
+ }
+ /* Puts a new plan into a week in ONE write: the week's planned sessions are replaced by `sessions`
+    ({workoutId,date,time}); done/skipped sessions stay. A new session outside the week, with an unknown
+    workout or bad values, or clashing with one that stays, is skipped. If storage fails nothing changes,
+    so the old plan is never lost half-way (unlike removing sessions one by one and then adding). */
+ function replaceWeekPlan(weekStart,sessions){
+  const start=Dates.weekStartOf(weekStart);if(!start||!Array.isArray(sessions))return {ok:false,reason:'invalidDate'};
+  const days=Dates.weekDates(start),inWeek=d=>d>=days[0]&&d<=days[6];
+  let list=read();const before=list.length;
+  list=list.filter(s=>!(inWeek(s.date)&&s.status==='planned'));
+  const removed=before-list.length,created=[];let skipped=0;
+  for(const s of sessions){
+   const time=s&&s.time!==undefined&&s.time!==null?s.time:null;
+   if(!s||typeof s.workoutId!=='string'||!workoutExists(s.workoutId)||!Dates.isValidDate(s.date)||!inWeek(s.date)||
+     (time!==null&&!Dates.isValidTime(time))||clashes(list,s.date,time,null)){skipped++;continue;}
+   const c={id:Ids.newId('ss'),workoutId:s.workoutId,date:s.date,time,status:'planned'};list.push(c);created.push(c);
   }
   return write(list)?{ok:true,created:created.map(copy),skipped,removed}:{ok:false,reason:'storage'};
  }
@@ -108,7 +136,7 @@ function createScheduleModel(storage,opts={}){
   }
   return added&&!write(list)?{ok:false,reason:'storage',added:0}:{ok:true,added};
  }
- return {listSessions,getSession,getWeekSchedule,addSession,updateSession,moveSession,removeSession,markSessionDone,copyWeek,getNextSession,migrateLegacy};
+ return {listSessions,getSession,getWeekSchedule,addSession,updateSession,moveSession,removeSession,markSessionDone,reopenSession,copyWeek,replaceWeekPlan,getNextSession,migrateLegacy};
 }
 const api={KEY,createScheduleModel};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FitLensScheduleModel=api;

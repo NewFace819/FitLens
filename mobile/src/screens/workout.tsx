@@ -3,6 +3,7 @@ import { usePreventRemove } from '@react-navigation/native';
 import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { goBackOrHome, useAppNavigation, useAppRoute } from '../navigation';
 import { getLastSets } from '../modules/history/history';
+import { formatDuration } from '../modules/history/history-summary';
 import {
   advanceClock,
   actOnSession,
@@ -11,6 +12,7 @@ import {
   extendRest,
   lastSetEdits,
   setElapsedMs,
+  skipTimeAway,
   type ActiveTraining,
 } from '../modules/training/session-model';
 import {
@@ -65,11 +67,18 @@ function Pill({ title, glyph, tone, disabled, onPress }: {
   );
 }
 
-const time = (ms: number) =>
-  `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(
-    2,
-    '0',
-  )}`;
+/** "4:05", or "1:04:05" once past an hour. */
+const time = (ms: number) => {
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor(total / 60) % 60;
+  const s = String(total % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+};
+
+/** Coming back to a running workout after this long asks whether the time away was training. */
+const AWAY_PROMPT_MS = 30 * 60 * 1000;
+const clockRunning = (s: ActiveTraining) => !s.finishedAt && s.training.phase !== 'paused';
 
 export default function WorkoutScreen() {
   const nav = useAppNavigation();
@@ -105,8 +114,19 @@ export default function WorkoutScreen() {
     message: string;
     buttonLabel: string;
     leaveOnClose?: boolean;
+    /** Saved workout to open in Check-in once the dialog is closed. */
+    checkInOnClose?: string;
   } | null>(null);
   const [acceptedSelection, setAcceptedSelection] = useState<{ activeId: string; key: string } | null>(null);
+  // A forgotten workout keeps counting (background time counts on purpose), so after a long gap ask
+  // whether that time was training. On open the gap is measured from the last action.
+  const [away, setAway] = useState<{ sessionId: string; fromMs: number } | null>(() => {
+    const s = initial.session;
+    return s && clockRunning(s) && Date.now() - s.clockMs >= AWAY_PROMPT_MS
+      ? { sessionId: s.id, fromMs: s.clockMs }
+      : null;
+  });
+  const leftAt = useRef<number | null>(null);
   const dirty = session !== null && ack < session.revision;
   usePreventRemove(dirty || pending > 0 || busy, () => {
     setInfoDialog({
@@ -119,9 +139,20 @@ export default function WorkoutScreen() {
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
-    const listener = AppState.addEventListener('change', () =>
-      setNow(Date.now()),
-    );
+    const listener = AppState.addEventListener('change', next => {
+      const at = Date.now();
+      setNow(at);
+      if (next !== 'active') {
+        leftAt.current ??= at;
+        return;
+      }
+      const from = leftAt.current;
+      leftAt.current = null;
+      const live = current.current;
+      if (from === null || !live || !clockRunning(live) || at - from < AWAY_PROMPT_MS) return;
+      // Keep the earlier start if the question is still open from a previous return.
+      setAway(open => (open?.sessionId === live.id ? open : { sessionId: live.id, fromMs: from }));
+    });
     return () => {
       clearInterval(timer);
       listener.remove();
@@ -211,16 +242,17 @@ export default function WorkoutScreen() {
       setAck(0);
       busyRef.current = false;
       setBusy(false);
-      if (result.missingSession) {
+      // Navigate after this render releases the unsaved-changes guard. When the planned session is
+      // gone, say so first: leaving at once would unmount this screen and the message with it.
+      if (result.history && result.missingSession)
         setInfoDialog({
           eyebrow: 'WORKOUT SAVED',
           title: 'Workout saved',
           message: 'The calendar session no longer exists. Your result is safe.',
           buttonLabel: 'Continue',
+          checkInOnClose: result.history.id,
         });
-      }
-      // Navigate after this render releases the unsaved-changes guard.
-      if (result.history) setCompletedHistory(result.history.id);
+      else if (result.history) setCompletedHistory(result.history.id);
       else
         setInfoDialog({
           eyebrow: 'WORKOUT ENDED',
@@ -237,6 +269,12 @@ export default function WorkoutScreen() {
     }
   };
   const [completedHistory, setCompletedHistory] = useState<string | null>(null);
+  const closeInfoDialog = () => {
+    const closed = infoDialog;
+    setInfoDialog(null);
+    if (closed?.checkInOnClose) setCompletedHistory(closed.checkInOnClose);
+    else if (closed?.leaveOnClose) goBackOrHome(nav);
+  };
   useEffect(() => {
     if (completedHistory && !busy && pending === 0 && !session) {
       nav.replace('CheckIn', { history: completedHistory, fromWorkout: true });
@@ -370,6 +408,16 @@ export default function WorkoutScreen() {
   const schedules = getWeekSchedule(weekStartOf(toDateKey(new Date()))).filter(
     s => s.status === 'planned',
   );
+  const awayOpen =
+    !!away && !!session && session.id === away.sessionId && clockRunning(session) && !showConflict;
+  // Keep the last duration on screen while the dialog fades out.
+  const lastAwayMs = useRef(0);
+  if (awayOpen && away) lastAwayMs.current = Math.max(0, now - away.fromMs);
+  const skipAway = () => {
+    const from = away?.fromMs;
+    setAway(null);
+    if (from !== undefined) change(s => skipTimeAway(s, from, Date.now()));
+  };
   const doneSets = view ? view.training.exercises.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0) : 0;
   const saveState = session
     ? pending || busy
@@ -762,6 +810,19 @@ export default function WorkoutScreen() {
         onConfirm={confirmUnfinished}
       />
       <ConfirmDialog
+        visible={awayOpen}
+        eyebrow="WELCOME BACK"
+        title="Still working out?"
+        message={`The workout timer kept running for ${formatDuration(lastAwayMs.current / 1000)} while you were away.`}
+        note="Don’t count it removes that time from Total and This exercise. Your sets stay as they are."
+        cancelLabel="Count it"
+        confirmLabel="Don’t count it"
+        cancelTestID="away-count"
+        confirmTestID="away-skip"
+        onCancel={() => setAway(null)}
+        onConfirm={skipAway}
+      />
+      <ConfirmDialog
         visible={confirmDiscardOpen}
         eyebrow="DISCARD WORKOUT"
         title="Discard this workout?"
@@ -779,22 +840,14 @@ export default function WorkoutScreen() {
           visible
           transparent
           animationType="fade"
-          onRequestClose={() => {
-            const shouldLeave = infoDialog.leaveOnClose;
-            setInfoDialog(null);
-            if (shouldLeave) goBackOrHome(nav);
-          }}
+          onRequestClose={closeInfoDialog}
         >
           <View style={styles.dialogBackdrop}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close dialog"
               style={StyleSheet.absoluteFill}
-              onPress={() => {
-                const shouldLeave = infoDialog.leaveOnClose;
-                setInfoDialog(null);
-                if (shouldLeave) goBackOrHome(nav);
-              }}
+              onPress={closeInfoDialog}
             />
             <View style={styles.dialogCard}>
               <View style={styles.dialogPill}>
@@ -807,11 +860,7 @@ export default function WorkoutScreen() {
               <View style={styles.dialogActions}>
                 <Button
                   title={infoDialog.buttonLabel}
-                  onPress={() => {
-                    const shouldLeave = infoDialog.leaveOnClose;
-                    setInfoDialog(null);
-                    if (shouldLeave) goBackOrHome(nav);
-                  }}
+                  onPress={closeInfoDialog}
                 />
               </View>
             </View>

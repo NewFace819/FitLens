@@ -327,9 +327,11 @@ function JournalGallery({
 function JournalPanel({
   stage,
   moments,
+  givenName,
 }: {
   stage: JournalStage;
   moments: RecapMoment[];
+  givenName?: string;
 }) {
   const { clock, width, height } = stage;
   const portrait = height > width;
@@ -442,7 +444,7 @@ function JournalPanel({
             eyebrow,
           ]}
         >
-          Hi, Thong
+          {givenName ? `Hi, ${givenName}` : 'Hi there'}
         </Animated.Text>
         <View style={[styles.headlineAnchor, { top: panelHeight * 0.34 }]}>
           <Animated.View style={[styles.typedMask, headline]}>
@@ -722,9 +724,11 @@ export function YearlyRecapJournal({
   moments,
   skipPanel = false,
   milestoneCover,
+  givenName,
 }: {
   stage: JournalStage;
   year: number;
+  givenName?: string;
   moments: RecapMoment[];
   skipPanel?: boolean;
   milestoneCover?: RecapMoment;
@@ -735,7 +739,7 @@ export function YearlyRecapJournal({
   }, [moments]);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {!skipPanel && <JournalPanel stage={stage} moments={picked} />}
+      {!skipPanel && <JournalPanel stage={stage} moments={picked} givenName={givenName} />}
       <JournalHandoff {...stage} />
       <YearCover stage={stage} year={year} moments={picked} milestoneCover={milestoneCover} />
     </View>

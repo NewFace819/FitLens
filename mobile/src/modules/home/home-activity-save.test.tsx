@@ -31,23 +31,36 @@ beforeEach(async () => {
   Renderer.act(() =>
     tree.root.findAllByProps({ label: 'Log activity' })[0].props.onPress(),
   );
+  Renderer.act(() =>
+    tree.root.findAllByProps({ testID: 'workout-compose' })[0].props.onPress(),
+  );
+  Renderer.act(() => press('activity-details'));
   Renderer.act(() => {
     tree.root
       .findAllByType(TextInput)
       .find(node => node.props.accessibilityLabel === 'Name (optional)')!
       .props.onChangeText('QA walk');
-    tree.root
-      .findAllByType(TextInput)
-      .find(node => node.props.accessibilityLabel === 'Duration · minutes')!
-      .props.onChangeText('15');
+  });
+  Renderer.act(() => press('activity-duration'));
+  Renderer.act(() => {
+    const wheel = tree.root
+      .findAllByProps({ testID: 'activity-minutes-scroll' })
+      .find(node => typeof node.props.onMomentumScrollEnd === 'function')!;
+    wheel.props.onMomentumScrollEnd({
+      nativeEvent: { contentOffset: { y: 15 * wheel.props.snapToInterval } },
+    });
   });
 });
 afterEach(() => {
   Renderer.act(() => tree.unmount());
   jest.restoreAllMocks();
 });
-const submit = () =>
-  tree.root.findByProps({ label: 'Save activity' }).props.onPress();
+const control = (testID: string) =>
+  tree.root
+    .findAllByProps({ testID })
+    .find(node => typeof node.props.onPress === 'function')!;
+const press = (testID: string) => control(testID).props.onPress();
+const submit = () => press('activity-save');
 test('the real form remains open and cannot be dismissed while its activity write is pending', async () => {
   let release!: () => void;
   jest.spyOn(storage, 'save').mockImplementation((key, value) =>
@@ -67,11 +80,9 @@ test('the real form remains open and cannot be dismissed while its activity writ
   });
   try {
     expect(getActivities()).toHaveLength(0);
-    expect(tree.root.findByProps({ label: 'Close ×' }).props.disabled).toBe(
-      true,
-    );
+    expect(control('activity-close').props.disabled).toBe(true);
     Renderer.act(() => {
-      tree.root.findByProps({ label: 'Close ×' }).props.onPress();
+      press('activity-close');
       tree.root
         .findAllByType(Modal)
         .find(node => node.props.visible)!
@@ -110,12 +121,7 @@ test('a failed save keeps the fields and mood, and a retry reuses the entry ID',
   expect(getActivities()).toHaveLength(0);
   expect(getMascotMood()).toBe('happy');
   expect(tree.root.findByType(ActivityScreen)).toBeDefined();
-  expect(
-    tree.root
-      .findAllByType(TextInput)
-      .find(node => node.props.accessibilityLabel === 'Duration · minutes')!
-      .props.value,
-  ).toBe('15');
+  expect(control('activity-duration').props.value).toBe('15 min');
   fail = false;
   await Renderer.act(async () => {
     await submit();

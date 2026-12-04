@@ -97,6 +97,32 @@ export function advanceClock(
   };
 }
 
+/** Leaves out time the user says was not training, e.g. the app was left open after the workout.
+ * Time counts up to `awayFromMs` as usual; from there to `nowMs` adds nothing, and a rest that was
+ * running is over. Paused and finished workouts are returned unchanged (their clock is not running). */
+export function skipTimeAway(
+  session: ActiveTraining,
+  awayFromMs: number,
+  nowMs: number,
+): ActiveTraining {
+  const phase = session.training.phase;
+  if (
+    !validTime(awayFromMs) ||
+    !validTime(nowMs) ||
+    awayFromMs > nowMs ||
+    phase === 'paused' ||
+    terminal(session.training)
+  )
+    return session;
+  const timed = advanceClock(session, awayFromMs);
+  return {
+    ...timed,
+    clockMs: Math.max(nowMs, timed.clockMs),
+    restMs: 0,
+    revision: session.revision + 1,
+  };
+}
+
 export function actOnSession(
   session: ActiveTraining,
   action: TrainingAction,
