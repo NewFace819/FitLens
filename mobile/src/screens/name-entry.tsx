@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { getProfile, isValidName, normalizeName, saveProfileName } from '../modules/profile/profile';
+import { NAME_MAX_LENGTH, getProfile, isValidName, normalizeName, saveProfileName } from '../modules/profile/profile';
 import { saveOnboardingStep } from '../modules/onboarding/onboarding';
 import { useAppNavigation, useScopedBackHandler } from '../navigation';
 import { Mascot } from '../ui/components';
@@ -199,7 +199,7 @@ export default function NameEntryScreen() {
                   autoComplete="name-given"
                   textContentType="givenName"
                   returnKeyType="done"
-                  maxLength={40}
+                  maxLength={NAME_MAX_LENGTH}
                   autoCorrect={false}
                   spellCheck={false}
                   accessibilityLabel="Your name"
@@ -240,6 +240,11 @@ export default function NameEntryScreen() {
               {errorMessage ? (
                 <Text style={styles.errorText} accessibilityRole="alert">
                   {errorMessage}
+                </Text>
+              ) : name.length >= NAME_MAX_LENGTH ? (
+                // The input stops taking letters here; say so instead of silently dropping them.
+                <Text style={styles.hintText} accessibilityLiveRegion="polite">
+                  {`That’s the ${NAME_MAX_LENGTH}-character limit.`}
                 </Text>
               ) : null}
             </View>
@@ -402,6 +407,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: '#8A3D28',
+    marginTop: 8,
+  },
+  hintText: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#5B6576',
     marginTop: 8,
   },
 });

@@ -216,6 +216,27 @@ test('Preferred Name rejects blank input and Back discards the draft', async () 
   expect(getProfile().name).toBe('Valid Name');
 });
 
+// Same 40-character limit as onboarding (QA 2026-12-02): reaching it is said, not silent.
+test('Preferred Name says when the 40-character limit is reached', async () => {
+  write(KEYS.profile, { ...DEFAULT_PROFILE, name: 'Valid Name' });
+  const renderer = await renderProfileScreen();
+  const root = renderer.root;
+  ReactTestRenderer.act(() => {
+    root.findByProps({ accessibilityLabel: 'Valid Name, FitLens Account' }).props.onPress();
+  });
+  const limitShown = () =>
+    root.findAllByType(Text).some((t) => t.props.children === 'That’s the 40-character limit.');
+
+  ReactTestRenderer.act(() => {
+    root.findByType(TextInput).props.onChangeText('b'.repeat(39));
+  });
+  expect(limitShown()).toBe(false);
+  ReactTestRenderer.act(() => {
+    root.findByType(TextInput).props.onChangeText('b'.repeat(40));
+  });
+  expect(limitShown()).toBe(true);
+});
+
 test('Training Plan row opens full editor; selecting options and saving updates profile', async () => {
   write(KEYS.profile, {
     ...DEFAULT_PROFILE,

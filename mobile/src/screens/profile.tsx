@@ -55,6 +55,7 @@ import {
   EQUIPMENT_OPTIONS,
   EXPERIENCE_OPTIONS,
   GOAL_OPTIONS,
+  NAME_MAX_LENGTH,
   REGION_OPTIONS,
   SESSIONS_PER_WEEK_OPTIONS,
   getProfile,
@@ -458,7 +459,7 @@ export default function ProfileScreen({
               submitBehavior="submit"
               editable={!isSavingName}
               accessibilityState={{ busy: isSavingName }}
-              maxLength={40}
+              maxLength={NAME_MAX_LENGTH}
               autoFocus
               autoCapitalize="words"
               autoCorrect={false}
@@ -487,6 +488,11 @@ export default function ProfileScreen({
           {nameError ? (
             <Text style={[styles.editorSectionFooter, styles.nameFieldError]} accessibilityLiveRegion="polite">
               {nameError}
+            </Text>
+          ) : nameInput.length >= NAME_MAX_LENGTH ? (
+            // The field stops taking letters here; say so instead of silently dropping them.
+            <Text style={styles.editorSectionFooter} accessibilityLiveRegion="polite">
+              {`That’s the ${NAME_MAX_LENGTH}-character limit.`}
             </Text>
           ) : null}
         </ScrollView>
