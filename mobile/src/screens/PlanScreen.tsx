@@ -73,6 +73,8 @@ type PlanProps = {
   onBuilderOpened?: () => void;
   /** Called after Build my week adds timed sessions, so their reminders can be switched on. */
   onTimedPlan?: () => void;
+  /** Opens the workout library (browse, create and edit workouts, train something extra). Card hidden when absent. */
+  onOpenLibrary?: () => void;
 };
 
 /** AI state for the draft preview: off, waiting, arranged by AI, or kept on the on-device rules. */
@@ -124,7 +126,7 @@ export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): 
   return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
 }
 
-export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit, openBuilder, onBuilderOpened, onTimedPlan }: PlanProps) {
+export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit, openBuilder, onBuilderOpened, onTimedPlan, onOpenLibrary }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
@@ -667,6 +669,21 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
           </View>
         );
       })}
+
+      {onOpenLibrary && (
+        <Pressable
+          testID="open-library"
+          accessibilityRole="button"
+          accessibilityLabel="Open workout library"
+          onPress={onOpenLibrary}
+          style={styles.library}>
+          <View style={styles.libraryText}>
+            <Text style={styles.focusTitle}>Workout library</Text>
+            <Text style={styles.focusHint}>Browse routines, make your own, or train something extra.</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+      )}
 
       <Sheet visible={menuOpen} title={label} onClose={() => setMenuOpen(false)}>
         <View style={styles.stack}>
@@ -1261,6 +1278,8 @@ const styles = StyleSheet.create({
   heroTitle: { fontSize: 17, fontWeight: '900', color: colors.ink },
   heroText: { fontSize: 13, fontWeight: '600', color: colors.muted, lineHeight: 18 },
   heroLink: { alignItems: 'center', paddingVertical: 6 },
+  library: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 14, marginTop: 4 },
+  libraryText: { flex: 1, gap: 2 },
   link: { fontSize: 13, fontWeight: '800', color: colors.accent },
   focus: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 14, gap: 6 },
   focusTitle: { fontSize: 15, fontWeight: '900', color: colors.ink },

@@ -363,7 +363,7 @@ export const WorkoutTargets = forwardRef<TargetsHandle, NavigatorProps>(
           </>
         )}
         <View style={styles.dock} pointerEvents="box-none">
-          <HomeDock current={ROUTES.workouts} onSelect={onTab} />
+          <HomeDock current={ROUTES.plan} onSelect={onTab} />
         </View>
       </View>
     );
