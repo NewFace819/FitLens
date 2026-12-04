@@ -721,6 +721,29 @@ test('Plan: Saved workouts warn about areas to avoid before adding, like a singl
   await ReactTestRenderer.act(async () => tree.unmount());
 });
 
+// The last add path without the area warning (#130 bug 7 covered saved workouts and single exercises).
+test('Plan: Build your own warns when a ticked exercise loads an area to avoid, without blocking', async () => {
+  await render();
+  const store = getStore();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanScreen store={store} today={TODAY} exerciseCautionRegions={{ profile: ['knees'] }} />,
+    );
+  });
+  await press(tree, `add-${TODAY}`);
+  await press(tree, 'add-tab-build');
+  await press(tree, 'combo-biceps-curl');
+  expect(has(tree, 'combo-caution')).toBe(false);
+  await press(tree, 'combo-goblet-squat');
+  expect(byId(tree, 'combo-caution').props.children.join('')).toContain('knees');
+  expect(byId(tree, 'combo-add').props.disabled).toBe(false);
+  // Unticking the squat clears the warning again.
+  await press(tree, 'combo-goblet-squat');
+  expect(has(tree, 'combo-caution')).toBe(false);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
 test('WorkoutDetail warns on recent pain or avoided regions without blocking Start, and clears when offending exercises are removed', async () => {
   await hydrate(null);
   const store = getStore();
