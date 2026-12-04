@@ -164,3 +164,36 @@ test('copyWeek without replace keeps adding (old behaviour, for callers that wan
  const r=m.copyWeek(WEEK,'2026-11-16');
  assert.equal(r.removed,0);assert.equal(m.getWeekSchedule('2026-11-16').length,2);
 });
+test('copyWeek with fromDate copies nothing onto days already over and leaves their sessions alone',()=>{
+ const {m}=fresh();
+ m.addSession({workoutId:'tpl-core',date:'2026-11-09'});                 // Mon
+ m.addSession({workoutId:'tpl-bands',date:'2026-11-12'});                // Thu
+ const oldMon=m.addSession({workoutId:'tpl-full',date:'2026-11-16'}).session; // next Mon, planned, already over
+ const r=m.copyWeek(WEEK,'2026-11-16',{replace:true,fromDate:'2026-11-18'});  // today = next Wed
+ assert.equal(r.ok,true);assert.equal(r.removed,0);assert.equal(r.skipped,1);
+ assert.deepEqual(r.created.map(s=>s.date),['2026-11-19']);
+ assert.ok(m.getSession(oldMon.id));
+});
+test('replaceWeekPlan swaps the planned sessions in one write; done sessions stay; bad rows skipped',()=>{
+ const {m}=fresh({workoutExists:id=>id!=='wk-gone'});
+ const oldPlan=m.addSession({workoutId:'tpl-core',date:'2026-11-10'}).session;
+ const done=m.addSession({workoutId:'tpl-full',date:'2026-11-11',time:'07:00'}).session;m.markSessionDone(done.id);
+ const r=m.replaceWeekPlan(WEEK,[
+  {workoutId:'tpl-bands',date:'2026-11-12',time:'18:00'},
+  {workoutId:'tpl-core',date:'2026-11-11',time:'07:00'},  // clashes with the done one that stays
+  {workoutId:'wk-gone',date:'2026-11-13',time:null},       // unknown workout
+  {workoutId:'tpl-core',date:'2026-11-20',time:null},      // outside the week
+ ]);
+ assert.equal(r.ok,true);assert.equal(r.removed,1);assert.equal(r.skipped,3);assert.equal(r.created.length,1);
+ assert.equal(m.getSession(oldPlan.id),null);
+ assert.equal(m.getSession(done.id).status,'done');
+ assert.equal(m.replaceWeekPlan('x',[]).reason,'invalidDate');
+});
+test('replaceWeekPlan keeps the old plan when storage fails',()=>{
+ const s=new MemoryStorage(),m=Sch.createScheduleModel(s);
+ const old=m.addSession({workoutId:'tpl-core',date:'2026-11-10'}).session;
+ const setItem=s.setItem.bind(s);s.setItem=()=>{throw new Error('full');};
+ assert.equal(m.replaceWeekPlan(WEEK,[{workoutId:'tpl-bands',date:'2026-11-12'}]).ok,false);
+ s.setItem=setItem;
+ assert.ok(m.getSession(old.id));
+});

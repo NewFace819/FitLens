@@ -114,6 +114,8 @@ export default function WorkoutScreen() {
     message: string;
     buttonLabel: string;
     leaveOnClose?: boolean;
+    /** Saved workout to open in Check-in once the dialog is closed. */
+    checkInOnClose?: string;
   } | null>(null);
   const [acceptedSelection, setAcceptedSelection] = useState<{ activeId: string; key: string } | null>(null);
   // A forgotten workout keeps counting (background time counts on purpose), so after a long gap ask
@@ -240,16 +242,17 @@ export default function WorkoutScreen() {
       setAck(0);
       busyRef.current = false;
       setBusy(false);
-      if (result.missingSession) {
+      // Navigate after this render releases the unsaved-changes guard. When the planned session is
+      // gone, say so first: leaving at once would unmount this screen and the message with it.
+      if (result.history && result.missingSession)
         setInfoDialog({
           eyebrow: 'WORKOUT SAVED',
           title: 'Workout saved',
           message: 'The calendar session no longer exists. Your result is safe.',
           buttonLabel: 'Continue',
+          checkInOnClose: result.history.id,
         });
-      }
-      // Navigate after this render releases the unsaved-changes guard.
-      if (result.history) setCompletedHistory(result.history.id);
+      else if (result.history) setCompletedHistory(result.history.id);
       else
         setInfoDialog({
           eyebrow: 'WORKOUT ENDED',
@@ -266,6 +269,12 @@ export default function WorkoutScreen() {
     }
   };
   const [completedHistory, setCompletedHistory] = useState<string | null>(null);
+  const closeInfoDialog = () => {
+    const closed = infoDialog;
+    setInfoDialog(null);
+    if (closed?.checkInOnClose) setCompletedHistory(closed.checkInOnClose);
+    else if (closed?.leaveOnClose) goBackOrHome(nav);
+  };
   useEffect(() => {
     if (completedHistory && !busy && pending === 0 && !session) {
       nav.replace('CheckIn', { history: completedHistory, fromWorkout: true });
@@ -831,22 +840,14 @@ export default function WorkoutScreen() {
           visible
           transparent
           animationType="fade"
-          onRequestClose={() => {
-            const shouldLeave = infoDialog.leaveOnClose;
-            setInfoDialog(null);
-            if (shouldLeave) goBackOrHome(nav);
-          }}
+          onRequestClose={closeInfoDialog}
         >
           <View style={styles.dialogBackdrop}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close dialog"
               style={StyleSheet.absoluteFill}
-              onPress={() => {
-                const shouldLeave = infoDialog.leaveOnClose;
-                setInfoDialog(null);
-                if (shouldLeave) goBackOrHome(nav);
-              }}
+              onPress={closeInfoDialog}
             />
             <View style={styles.dialogCard}>
               <View style={styles.dialogPill}>
@@ -859,11 +860,7 @@ export default function WorkoutScreen() {
               <View style={styles.dialogActions}>
                 <Button
                   title={infoDialog.buttonLabel}
-                  onPress={() => {
-                    const shouldLeave = infoDialog.leaveOnClose;
-                    setInfoDialog(null);
-                    if (shouldLeave) goBackOrHome(nav);
-                  }}
+                  onPress={closeInfoDialog}
                 />
               </View>
             </View>

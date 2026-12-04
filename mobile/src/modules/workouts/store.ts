@@ -21,7 +21,7 @@ function build(): AppStore {
     ...base,
     generateDraft: (profile: Partial<Profile>, weekStart: string, loadAdjust = 0, options: DraftOptions = {}): Draft | null =>
       DraftModel.generateDraft(profile, weekStart, base.listWorkouts(), loadAdjust, options),
-    applyDraft: (draft: Draft) => DraftModel.applyDraft(draft, base),
+    applyDraft: (draft: Draft, options?: { replace?: boolean }) => DraftModel.applyDraft(draft, base, options),
     listExercises: () => Exercises.listExercises(),
     weekDates: (weekStart: string): string[] => Dates.weekDates(weekStart),
     addDays: (date: string, n: number): string | null => Dates.addDays(date, n),

@@ -11,7 +11,7 @@ import { getStore } from '../src/modules/workouts/store';
 import { getProfile, saveProfilePreferences } from '../src/modules/profile/profile';
 import { submitCheckIn } from '../src/modules/checkin/checkin';
 import { getNextWeekAdjustment } from '../src/modules/checkin/next-week';
-import PlanScreen, { adjustNote, type WeekAdjustment } from '../src/screens/PlanScreen';
+import PlanScreen, { adjustNote, overlappingSessions, type WeekAdjustment } from '../src/screens/PlanScreen';
 import WorkoutsScreen from '../src/screens/WorkoutsScreen';
 import { hydrate, KEYS, localStorageView, write } from '../src/shared/storage';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -163,6 +163,7 @@ test('Plan tab: build a week, apply it, then mark one done and remove one', asyn
 
   await press(tree, unique[1]);
   await press(tree, 'remove-session');
+  await press(tree, 'remove-confirm');
   expect([...new Set(tree.root.findAll(n => typeof n.props.testID === 'string' && n.props.testID.startsWith('session-') && typeof n.props.onPress === 'function').map(n => n.props.testID))]).toHaveLength(2);
 });
 
@@ -181,7 +182,7 @@ test('Plan tab: avoiding every area gives a clear message and applies nothing', 
 test('Plan tab: week navigation and copying a week', async () => {
   const { tree } = await render();
   await press(tree, 'tab-plan');
-  await press(tree, 'add-2026-11-10');
+  await press(tree, 'add-2026-11-13');
   await press(tree, 'pick-tpl-core');
   expect(byId(tree, 'plan-status').props.children).toContain('Added');
   await press(tree, 'copy-week');
@@ -196,7 +197,7 @@ test('Plan tab: week navigation and copying a week', async () => {
 test('copying onto a week that already has a plan asks first, then replaces instead of piling up', async () => {
   const { tree } = await render();
   await press(tree, 'tab-plan');
-  await press(tree, 'add-2026-11-10');
+  await press(tree, 'add-2026-11-13');
   await press(tree, 'pick-tpl-core');
   await press(tree, 'copy-week'); // next week was empty: copies straight away
   expect(byId(tree, 'plan-status').props.children).toContain('Copied 1 session');
@@ -279,7 +280,7 @@ test('detail: a workout on the plan cannot be deleted; after removing it from th
   await press(tree, 'create-workout');
   await press(tree, 'back');
   await press(tree, 'tab-plan');
-  await press(tree, 'add-2026-11-10');
+  await press(tree, 'add-2026-11-13');
   const pickId = tree.root
     .findAll(n => typeof n.props.testID === 'string' && n.props.testID.startsWith('pick-wk-') && typeof n.type === 'string')
     .map(n => n.props.testID as string)[0];
@@ -297,6 +298,7 @@ test('detail: a workout on the plan cannot be deleted; after removing it from th
   await press(tree, 'tab-plan');
   await press(tree, sessionId);
   await press(tree, 'remove-session');
+  await press(tree, 'remove-confirm');
   await press(tree, 'tab-workouts');
   await press(tree, pickId.replace('pick-', 'workout-'));
   await press(tree, 'delete-workout');
@@ -311,8 +313,8 @@ test('Plan: set a time and move a session to another day; a clash is refused', a
     await press(tree, `add-${date}`);
     await press(tree, 'pick-tpl-core');
   };
-  await addOn('2026-11-10');
-  await addOn('2026-11-11');
+  await addOn('2026-11-13');
+  await addOn('2026-11-14');
   const ids = [...new Set(tree.root
     .findAll(n => typeof n.props.testID === 'string' && n.props.testID.startsWith('session-') && typeof n.type === 'string')
     .map(n => n.props.testID as string))];
@@ -326,7 +328,7 @@ test('Plan: set a time and move a session to another day; a clash is refused', a
   expect(text(tree)).toContain('· 18:30');
 
   await press(tree, ids[1]);
-  await press(tree, 'day-chip-2026-11-10'); // same day as the first one
+  await press(tree, 'day-chip-2026-11-13'); // same day as the first one
   await press(tree, 'time-other');
   await press(tree, 'save-session');
   expect(byId(tree, 'edit-error').props.children).toContain('already have a workout');
@@ -441,7 +443,8 @@ test('Build my week starts from the saved profile; profile areas to avoid cannot
   await press(tree, 'avoid-back');
   expect(checked(tree, 'avoid-back')).toBe(false);
   await press(tree, 'preview-draft');
-  expect(nativeRows(tree, 'draft-row')).toHaveLength(4);
+  // Thursday: Thu–Sun are left, and a beginner never trains more than 2 days in a row, so 3 of the 4 fit.
+  expect(nativeRows(tree, 'draft-row')).toHaveLength(3);
   expect(text(tree)).not.toContain('Lower-body foundations');
 });
 
@@ -476,7 +479,7 @@ test('workout and planned-session start callbacks carry the owner IDs', async ()
 test('Plan: build your own combination, saved as your workout and planned on that day', async () => {
   const { tree } = await render();
   await press(tree, 'tab-plan');
-  await press(tree, 'add-2026-11-10');
+  await press(tree, 'add-2026-11-13');
   await press(tree, 'add-tab-build');
   expect(byId(tree, 'combo-add').props.disabled).toBe(true);
   await press(tree, 'combo-goblet-squat');
@@ -488,14 +491,14 @@ test('Plan: build your own combination, saved as your workout and planned on tha
   });
   await press(tree, 'combo-add');
   expect(byId(tree, 'plan-status').props.children).toBe('Added Leg + arm day.');
-  expect(byId(tree, 'day-2026-11-10').findAllByProps({ children: 'Leg + arm day' }).length).toBeGreaterThan(0);
+  expect(byId(tree, 'day-2026-11-13').findAllByProps({ children: 'Leg + arm day' }).length).toBeGreaterThan(0);
 
   const mine = getStore().listWorkouts().find(w => w.title === 'Leg + arm day');
   expect(mine?.source).toBe('custom');
   expect(mine?.items.map(i => i.exerciseId)).toEqual(['goblet-squat', 'biceps-curl']);
 
   // It can be picked again from saved workouts, and the builder starts empty next time.
-  await press(tree, 'add-2026-11-11');
+  await press(tree, 'add-2026-11-14');
   expect(has(tree, `pick-${mine!.id}`)).toBe(true);
   await press(tree, 'add-tab-build');
   expect(byId(tree, 'combo-add').props.disabled).toBe(true);
@@ -649,7 +652,7 @@ test('Plan: the 1 exercise tab has the same filters and badges', async () => {
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(<PlanScreen store={store} today={TODAY} />);
   });
-  await press(tree, 'add-2026-11-10');
+  await press(tree, `add-${TODAY}`);
   await press(tree, 'add-tab-exercise');
   expect(byId(tree, 'plan-level-bench-press').findAllByProps({ children: 'Hard' }).length).toBeGreaterThan(0);
   await press(tree, 'filter-level-3');
@@ -672,7 +675,7 @@ test('Plan: 1 exercise tab warns on painful regions and adds a single exercise t
     );
   });
 
-  await press(tree, 'add-2026-11-10');
+  await press(tree, 'add-2026-11-13');
   await press(tree, 'add-tab-exercise');
   await ReactTestRenderer.act(async () => {
     byId(tree, 'plan-exercise-search').props.onChangeText('goblet');
@@ -682,7 +685,7 @@ test('Plan: 1 exercise tab warns on painful regions and adds a single exercise t
   expect(has(tree, 'plan-caution-confirm')).toBe(true);
   await press(tree, 'plan-caution-confirm');
   expect(byId(tree, 'plan-status').props.children).toBe('Added Goblet Squat.');
-  expect(byId(tree, 'day-2026-11-10').findAllByProps({ children: 'Goblet Squat' }).length).toBeGreaterThan(0);
+  expect(byId(tree, 'day-2026-11-13').findAllByProps({ children: 'Goblet Squat' }).length).toBeGreaterThan(0);
   await ReactTestRenderer.act(async () => tree.unmount());
 });
 
@@ -956,7 +959,7 @@ describe('Plan redesign: muscles, compact days, menu', () => {
   test('a planned week shows the summary, the week heatmap and muscle chips on each card', async () => {
     const { tree } = await render();
     await press(tree, 'tab-plan');
-    await press(tree, 'add-2026-11-10');
+    await press(tree, 'add-2026-11-13');
     await press(tree, 'pick-tpl-upper');
     expect(has(tree, 'week-muscles')).toBe(true);
     expect(text(tree)).toMatch(/0 of 1 done · \d+ min planned/);
@@ -974,7 +977,7 @@ describe('Plan redesign: muscles, compact days, menu', () => {
   test('tapping a session shows what it works, with the exercises behind it', async () => {
     const { tree } = await render();
     await press(tree, 'tab-plan');
-    await press(tree, 'add-2026-11-10');
+    await press(tree, 'add-2026-11-13');
     await press(tree, 'pick-tpl-upper');
     const id = getStore().getWeekSchedule('2026-11-09')[0].id;
     await press(tree, `session-${id}`);
@@ -1008,12 +1011,13 @@ describe('Plan redesign: muscles, compact days, menu', () => {
     expect(byId(tree, 'plan-status').props.children).toContain('replacing 1 planned');
   });
 
-  test('an empty week can copy last week in one tap', async () => {
+  test('an empty week can copy last week in one tap, onto the days still ahead', async () => {
     const { tree } = await render();
-    getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-03', time: null });
+    getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-03', time: null }); // Tue: this Tue is over
+    getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-06', time: null }); // Fri
     await press(tree, 'tab-plan');
     await press(tree, 'copy-last-week');
-    expect(getStore().getWeekSchedule('2026-11-09').map(s => s.date)).toEqual(['2026-11-10']);
+    expect(getStore().getWeekSchedule('2026-11-09').map(s => s.date)).toEqual(['2026-11-13']);
   });
 });
 
@@ -1085,8 +1089,14 @@ test('with fewer days left than sessions, the builder says so and can plan next 
   profile = { goal: 'habit', daysPerWeek: 5, minutes: 30, equipment: [], avoidRegions: [], trainingPlanConfigured: true };
   await press(tree, 'tab-plan');
   await press(tree, 'build-week');
-  // A configured profile goes straight to the preview: only Thu–Sun are left.
-  expect(text(tree)).toContain('this week has 4 of your 5 sessions');
+  // A configured profile goes straight to the preview: only Thu–Sun are left, and a beginner
+  // keeps a rest day after 2 days in a row (QA bug 16), so Thu, Fri and Sun.
+  expect(byId(tree, 'draft-missed-note').props.children.join('')).toContain('To keep rest days between workouts, this week has 3 of your 5 sessions.');
+  expect(nativeRows(tree, 'draft-day').map(n => JSON.stringify(n.props.children))).toEqual([
+    expect.stringContaining('Nov 12'),
+    expect.stringContaining('Nov 13'),
+    expect.stringContaining('Nov 15'),
+  ]);
   await press(tree, 'plan-next-week');
   expect(byId(tree, 'week-label').props.children).toBe('Next week');
   expect(has(tree, 'draft-missed-note')).toBe(false);
@@ -1147,4 +1157,118 @@ test('"No set time" is remembered and explains that reminders need a time', asyn
   await press(tree, 'apply-draft');
   expect(getStore().getWeekSchedule('2026-11-09').every(s => s.time === null)).toBe(true);
   expect(getProfile().trainingTime).toBeNull();
+});
+
+describe('Plan: days that are over, the session sheet and overlapping times', () => {
+  // render() empties storage, so every test starts with it and plans its sessions afterwards.
+  beforeEach(async () => { await render(); });
+  const renderPlan = async (props: Partial<React.ComponentProps<typeof PlanScreen>> = {}) => {
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<PlanScreen store={getStore()} today={TODAY} onStart={jest.fn()} {...props} />);
+    });
+    return tree;
+  };
+  const plan = (date: string, time: string | null = null, workoutId = 'tpl-core') => {
+    const r = getStore().addSession({ workoutId, date, time });
+    if (!r.ok) throw new Error('setup');
+    return r.session;
+  };
+
+  test('days already over have no + button; today and later do', async () => {
+    const tree = await renderPlan();
+    expect(has(tree, 'add-2026-11-10')).toBe(false);
+    expect(has(tree, 'add-2026-11-11')).toBe(false);
+    expect(has(tree, `add-${TODAY}`)).toBe(true);
+    expect(has(tree, 'add-2026-11-15')).toBe(true);
+    await ReactTestRenderer.act(async () => tree.unmount());
+  });
+
+  test('the sheet offers only days still ahead (plus the current one) and Mark as done only once the day has come', async () => {
+    const future = plan('2026-11-14');
+    const today = plan(TODAY);
+    const tree = await renderPlan();
+    await press(tree, `session-${future.id}`);
+    expect(has(tree, 'day-chip-2026-11-10')).toBe(false);
+    expect(has(tree, `day-chip-${TODAY}`)).toBe(true);
+    expect(has(tree, 'mark-done')).toBe(false);
+    await press(tree, `session-${today.id}`);
+    expect(has(tree, 'mark-done')).toBe(true);
+    await ReactTestRenderer.act(async () => tree.unmount());
+  });
+
+  test('a done session is read-only; one marked by hand can be marked as not done', async () => {
+    const byHand = plan(TODAY);
+    getStore().markSessionDone(byHand.id);
+    const recorded = plan('2026-11-11');
+    getStore().markSessionDone(recorded.id);
+    const tree = await renderPlan({ sessionHasWorkout: id => id === recorded.id });
+
+    await press(tree, `session-${recorded.id}`);
+    expect(has(tree, 'save-session')).toBe(false);
+    expect(has(tree, `day-chip-${TODAY}`)).toBe(false);
+    expect(has(tree, 'mark-not-done')).toBe(false);
+    expect(JSON.stringify(byId(tree, 'done-note').props.children)).toContain('delete it there');
+
+    await press(tree, `session-${byHand.id}`);
+    await press(tree, 'mark-not-done');
+    expect(getStore().getWeekSchedule('2026-11-09').find(s => s.id === byHand.id)?.status).toBe('planned');
+    expect(byId(tree, 'plan-status').props.children).toBe('Marked as not done.');
+    await ReactTestRenderer.act(async () => tree.unmount());
+  });
+
+  test('without History info no done session offers an undo', async () => {
+    const s = plan(TODAY);
+    getStore().markSessionDone(s.id);
+    const tree = await renderPlan();
+    await press(tree, `session-${s.id}`);
+    expect(has(tree, 'mark-not-done')).toBe(false);
+    await ReactTestRenderer.act(async () => tree.unmount());
+  });
+
+  test('Remove from plan asks first; Keep it changes nothing', async () => {
+    const s = plan('2026-11-14');
+    const tree = await renderPlan();
+    const exists = () => getStore().getWeekSchedule('2026-11-09').some(x => x.id === s.id);
+    await press(tree, `session-${s.id}`);
+    await press(tree, 'remove-session');
+    expect(exists()).toBe(true);
+    await press(tree, 'remove-cancel');
+    expect(exists()).toBe(true);
+    await press(tree, `session-${s.id}`);
+    await press(tree, 'remove-session');
+    await press(tree, 'remove-confirm');
+    expect(exists()).toBe(false);
+    expect(byId(tree, 'plan-status').props.children).toBe('Removed from your plan.');
+    await ReactTestRenderer.act(async () => tree.unmount());
+  });
+
+  test('a time that overlaps another workout that day is flagged but can still be saved', async () => {
+    plan('2026-11-14', '18:00', 'tpl-upper');
+    const second = plan('2026-11-14', null, 'tpl-core');
+    const tree = await renderPlan();
+    await press(tree, `session-${second.id}`);
+    expect(has(tree, 'edit-overlap')).toBe(false);
+    clock.nextTime = '18:30';
+    await press(tree, 'time-other');
+    expect(has(tree, 'edit-overlap')).toBe(true);
+    expect(byId(tree, 'edit-overlap').props.children).toContain('Upper Body at 18:00');
+    await press(tree, 'save-session');
+    expect(byId(tree, 'plan-status').props.children).toBe('Saved.');
+    await ReactTestRenderer.act(async () => tree.unmount());
+  });
+});
+
+test('overlappingSessions compares estimated time ranges, ignores untimed and skipped sessions', () => {
+  const s = (id: string, time: string | null, status: 'planned' | 'done' | 'skipped' = 'planned') =>
+    ({ id, workoutId: 'w', date: '2026-11-14', time, status });
+  const list = [s('a', '18:00'), s('b', '19:30'), s('c', null), s('d', '18:10', 'skipped')];
+  const mins = () => 60;
+  const at = (time: string | null) =>
+    overlappingSessions(list, { id: 'x', date: '2026-11-14', time, minutes: 30 }, mins).map(o => o.id);
+  expect(at('18:30')).toEqual(['a']);
+  expect(at('19:00')).toEqual([]);      // 19:00–19:30 starts as a ends and ends as b starts
+  expect(at('19:15')).toEqual(['b']);
+  expect(at('17:00')).toEqual([]);      // 17:00–17:30 ends before a starts
+  expect(at(null)).toEqual([]);
 });
