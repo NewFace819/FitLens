@@ -51,7 +51,7 @@ export function selectYearlyMoments(moments: RecapMoment[]) {
   const photographed = moments.filter(moment => moment.photo);
   const candidates = photographed.length ? photographed : moments;
   const outdoor = candidates.filter(
-    ({ kind }) => kind === 'walk' || kind === 'run' || kind === 'cycle',
+    ({ kind }) => kind === 'walk' || kind === 'run' || kind === 'cycle' || kind === 'hike',
   );
   const ranked = [...(outdoor.length ? outdoor : candidates)].sort(
     (a, b) => b.duration - a.duration,
@@ -174,6 +174,7 @@ const KINDS: Record<ActivityKind, string> = {
   run: 'Running',
   cycle: 'Cycling',
   swim: 'Swimming',
+  hike: 'Hiking',
   other: 'Other movement',
 };
 

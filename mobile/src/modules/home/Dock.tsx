@@ -33,7 +33,8 @@ export function tabState(target: TabRoute) {
   return { index: routes.length - 1, routes };
 }
 
-export function HomeDock({ current, onSelect }: { current: TabRoute; onSelect: (route: TabRoute) => void }) {
+/** `current` is null on a page that shows the dock but is not one of the tabs (the activity logging overlay opened from Home). */
+export function HomeDock({ current, onSelect }: { current: TabRoute | null; onSelect: (route: TabRoute) => void }) {
   return (
     <View
       accessibilityRole="tablist"

@@ -19,3 +19,12 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+subprojects { dependency ->
+    if (dependency.name == "maplibre_maplibre-react-native") {
+        dependency.pluginManager.withPlugin("com.android.library") {
+            // The MapLibre bridge declares its version in BuildConfig on AGP 9.
+            dependency.android.buildFeatures.buildConfig = true
+        }
+    }
+}

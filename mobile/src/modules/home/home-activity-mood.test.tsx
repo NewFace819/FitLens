@@ -34,6 +34,9 @@ test('saving from the real Home activity form preserves a recent concerned mood'
     Renderer.act(() =>
       tree!.root.findByProps({ label: 'Log activity' }).props.onPress(),
     );
+    Renderer.act(() =>
+      tree!.root.findAllByProps({ testID: 'workout-compose' })[0].props.onPress(),
+    );
     await Renderer.act(async () => {
       const saved = await tree!.root.findByType(ActivityScreen).props.save({
         id: 'ac-gentle',

@@ -11,6 +11,7 @@ import { getHistory, saveHistory } from '../src/modules/history/history';
 import { getActiveTraining } from '../src/modules/training/training-service';
 import type { RootStackParamList } from '../src/shared/routes';
 import { usePreventRemove } from '@react-navigation/native';
+import { AppState } from 'react-native';
 import { cameraTargetReps } from '../src/modules/training/camera-handoff';
 
 const mockNav = { replace: jest.fn(), navigate: jest.fn(), setParams: jest.fn() };
@@ -662,4 +663,81 @@ test('the exercise card speaks plain English: "3 sets of 8–12 reps", everyday 
   expect(t).not.toMatch(/\d+ × \d/);
   expect(t).not.toContain('Quads');
   expect(t).toContain('Front thighs');
+});
+
+// Background time counts on purpose, so a workout left running is caught by asking, not by guessing.
+const awayDialogOpen = () => JSON.stringify(app.toJSON()).includes('Still working out?');
+const NO_ACTIVITY_START = Date.parse('2026-11-19T03:02:00Z');
+/** Starts tpl-upper at 03:00, completes a set at 03:02, then reopens Workout `hours` later. */
+const leaveRunning = async (hours: number, pause = false) => {
+  await click(getStore().getWorkout('tpl-upper')!.title);
+  jest.setSystemTime(NO_ACTIVITY_START);
+  await enter('Set 1 weight in kg', '0');
+  await enter('Set 1 repetitions', '10');
+  await click('Complete set');
+  if (pause) await click('Pause');
+  const left = getActiveTraining()!;
+  await act(async () => app.unmount());
+  await hydrate(persistence);
+  jest.setSystemTime(NO_ACTIVITY_START + hours * 3600000);
+  await act(async () => { app = Renderer.create(<TrainingScreen />); });
+  return left;
+};
+
+test('a workout left running for hours asks on reopen, and Don’t count it removes that time', async () => {
+  const left = await leaveRunning(3);
+  expect(left.elapsedMs).toBe(120000);
+  expect(awayDialogOpen()).toBe(true);
+  expect(JSON.stringify(app.toJSON())).toContain('3 h 00 min');
+  expect(JSON.stringify(app.toJSON())).toContain('Total 3:02:00'); // hours, not "182:00"
+  await pressTestId('away-skip');
+  expect(awayDialogOpen()).toBe(false);
+  expect(getActiveTraining()?.elapsedMs).toBe(120000);
+  expect(getActiveTraining()?.training.exercises[0].sets[0].done).toBe(true);
+  expect(JSON.stringify(app.toJSON())).toContain('Total 2:00');
+  await hydrate(persistence);
+  expect(getActiveTraining()?.elapsedMs).toBe(120000);
+});
+
+test('Count it keeps the time away in the workout', async () => {
+  await leaveRunning(3);
+  await pressTestId('away-count');
+  expect(awayDialogOpen()).toBe(false);
+  await click('Pause');
+  expect(getActiveTraining()?.elapsedMs).toBe(120000 + 3 * 3600000);
+});
+
+test('a paused workout or a short gap does not ask', async () => {
+  await leaveRunning(3, true);
+  expect(awayDialogOpen()).toBe(false);
+  await act(async () => app.unmount());
+  await act(async () => { app = Renderer.create(<TrainingScreen />); });
+  await click('Resume');
+  jest.setSystemTime(Date.now() + 29 * 60000);
+  await reopenTraining();
+  expect(awayDialogOpen()).toBe(false);
+});
+
+test('coming back to the app after 30 minutes or more asks; a shorter break does not', async () => {
+  let onChange: (state: string) => void = () => {};
+  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, cb: (state: string) => void) => {
+    onChange = cb;
+    return { remove: jest.fn() };
+  }) as any);
+  try {
+    await reopenTraining({ workout: 'tpl-upper' }); // starts at 03:00
+    await act(async () => onChange('background'));
+    jest.setSystemTime(new Date('2026-11-19T03:10:00Z'));
+    await act(async () => onChange('active'));
+    expect(awayDialogOpen()).toBe(false);
+    await act(async () => onChange('background'));
+    jest.setSystemTime(new Date('2026-11-19T03:55:00Z'));
+    await act(async () => onChange('active'));
+    expect(awayDialogOpen()).toBe(true);
+    expect(JSON.stringify(app.toJSON())).toContain('45 min');
+    await pressTestId('away-skip');
+    expect(getActiveTraining()?.elapsedMs).toBe(10 * 60000);
+  } finally {
+    spy.mockRestore();
+  }
 });

@@ -57,6 +57,13 @@ function createScheduleModel(storage,opts={}){
   const list=read(),i=list.findIndex(s=>s.id===id);if(i<0)return null;
   list[i]={...list[i],status:'done'};return write(list)?copy(list[i]):null;
  }
+ /* Undo of markSessionDone, for when the workout recorded for a session is deleted: a done session
+    goes back to planned. Planned and skipped sessions are returned unchanged. null = not found or storage. */
+ function reopenSession(id){
+  const list=read(),i=list.findIndex(s=>s.id===id);if(i<0)return null;
+  if(list[i].status!=='done')return copy(list[i]);
+  list[i]={...list[i],status:'planned'};return write(list)?copy(list[i]):null;
+ }
  /* Copies a week's sessions to the same weekdays of another week, as new planned sessions.
     options.replace: first remove the target week's PLANNED sessions, so the target week ends up
     matching the source week instead of piling up. Done/skipped sessions are history and stay.
@@ -108,7 +115,7 @@ function createScheduleModel(storage,opts={}){
   }
   return added&&!write(list)?{ok:false,reason:'storage',added:0}:{ok:true,added};
  }
- return {listSessions,getSession,getWeekSchedule,addSession,updateSession,moveSession,removeSession,markSessionDone,copyWeek,getNextSession,migrateLegacy};
+ return {listSessions,getSession,getWeekSchedule,addSession,updateSession,moveSession,removeSession,markSessionDone,reopenSession,copyWeek,getNextSession,migrateLegacy};
 }
 const api={KEY,createScheduleModel};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FitLensScheduleModel=api;

@@ -24,6 +24,21 @@ export const effortColors = [
   '#E7B781', '#E8A173', '#D99687', '#C18DA3', '#A497C8',
 ] as const;
 
+/**
+ * Difficulty colours, 1 easy → 3 hard: soft sage, warm gold, strong terracotta. The harder it is the
+ * stronger the colour. `bar` is the card edge; `bg`/`fg` are the badge (all pass 4.5:1 contrast).
+ * The badge always carries a word as well, so colour is never the only signal.
+ */
+export const levelColors = {
+  1: { bg: '#DCE9D5', fg: '#2F5240', bar: '#8DB587' },
+  2: { bg: '#F3DE9A', fg: '#6B4F08', bar: '#D9B73F' },
+  3: { bg: '#B9552F', fg: '#FFFFFF', bar: '#B9552F' },
+} as const;
+
+/** Left edge of a card or row, in the colour of its difficulty (none for an unknown level). */
+export const levelEdge = (level: 1 | 2 | 3 | null | undefined) =>
+  level ? { borderLeftWidth: 6, borderLeftColor: levelColors[level].bar } : null;
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 } as const;
 

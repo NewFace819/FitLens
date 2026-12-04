@@ -15,7 +15,11 @@ const stars = [
 const mainBurst = 'M1 -8Q2 -18 5 -35 M7 -6Q15 -20 25 -27 M10 -2Q21 -9 36 -11 M10 4Q22 4 35 10 M7 9Q16 17 22 29 M1 10Q4 23 4 35 M-4 8Q-10 20 -16 28 M-9 4Q-21 10 -33 13 M-9 -2Q-23 -7 -34 -11 M-6 -7Q-16 -17 -22 -25 M-2 -9Q-6 -23 -8 -33';
 const smallBurst = 'M0 -4Q0 -9 2 -15 M3 -3Q6 -8 11 -10 M4 0Q8 -2 14 0 M4 3Q9 5 11 10 M0 4Q1 10 0 14 M-3 3Q-7 7 -9 12 M-4 0Q-9 2 -14 1 M-3 -3Q-8 -6 -10 -10';
 
-export function YearlyRecapCover({ year, width, height }: { year: number; width: number; height: number }) {
+/** The cover line fits about 12 letters; a longer given name falls back to "YOUR". */
+const COVER_NAME_MAX = 12;
+
+export function YearlyRecapCover({ year, givenName, width, height }: { year: number; givenName?: string; width: number; height: number }) {
+  const owner = givenName && givenName.length <= COVER_NAME_MAX ? `${givenName}’s` : 'Your';
   const prefix = 'yearly-cover-' + year;
   const fill = (name: string) => `url(#${prefix}-${name})`;
   const clipTransform = `scale(1, ${height / 200})`;
@@ -96,7 +100,7 @@ export function YearlyRecapCover({ year, width, height }: { year: number; width:
 
           <SvgText x={25} y={28} fill="#E4DFC3" fontFamily="SFProRounded-Semibold"
             fontWeight={android ? undefined : '600'} fontSize={11} letterSpacing={2}>
-            THONG’S
+            {owner.toUpperCase()}
           </SvgText>
           <SvgText x={24} y={56} fill="#F4EAF4" fontFamily="SFProRounded-Bold"
             fontWeight={android ? undefined : '700'} fontSize={22} letterSpacing={0.85}>

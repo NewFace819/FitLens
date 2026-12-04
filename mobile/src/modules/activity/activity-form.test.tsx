@@ -1,4 +1,3 @@
-/** Choosing the day of an activity without typing YYYY-MM-DD. */
 import React from 'react';
 import { TextInput } from 'react-native';
 import Renderer from 'react-test-renderer';
@@ -7,8 +6,10 @@ import { addDays, toDateKey } from '../../shared/dates';
 import type { Activity } from './activity';
 import { ActivityScreen } from './ActivityForm';
 
-const picker = DateTimePickerAndroid as unknown as { nextTime: string | null; open: jest.Mock };
-
+const picker = DateTimePickerAndroid as unknown as {
+  nextTime: string | null;
+  open: jest.Mock;
+};
 let tree: Renderer.ReactTestRenderer;
 let saved: Activity[];
 const today = toDateKey(new Date());
@@ -17,7 +18,14 @@ async function open(date = today) {
   saved = [];
   await Renderer.act(async () => {
     tree = Renderer.create(
-      <ActivityScreen date={date} enabled save={async e => { saved.push(e); return true; }} />,
+      <ActivityScreen
+        date={date}
+        enabled
+        save={async entry => {
+          saved.push(entry);
+          return true;
+        }}
+      />,
     );
   });
 }
@@ -26,46 +34,78 @@ afterEach(async () => {
   picker.nextTime = null;
   picker.open.mockClear();
 });
-const byId = (id: string) => tree.root.findAll(n => n.props.testID === id && typeof n.props.onPress === 'function')[0];
+const byId = (id: string) =>
+  tree.root
+    .findAllByProps({ testID: id })
+    .find(node => typeof node.props.onPress === 'function')!;
 const press = async (id: string) => {
   await Renderer.act(async () => {
     await byId(id).props.onPress();
   });
 };
-const selected = (id: string) => byId(id).props.accessibilityState.selected;
 
-test('there is no date to type; Today is chosen by default', async () => {
+test('opens on Today with duration unset and its picker unmounted', async () => {
   await open();
-  expect(tree.root.findAllByType(TextInput).some(i => i.props.accessibilityLabel?.includes('YYYY'))).toBe(false);
-  expect(selected('activity-day-today')).toBe(true);
-  expect(selected('activity-day-yesterday')).toBe(false);
+  expect(byId('activity-date').props.value).toBe('Today');
+  expect(byId('activity-save').props.disabled).toBe(true);
+  expect(byId('activity-minutes-20')).toBeUndefined();
 });
 
-test('Yesterday saves the walk on yesterday’s date', async () => {
-  await open();
-  await press('activity-day-yesterday');
-  expect(selected('activity-day-yesterday')).toBe(true);
-  const minutes = tree.root.findAllByType(TextInput).find(i => i.props.accessibilityLabel === 'Duration · minutes')!;
-  await Renderer.act(async () => minutes.props.onChangeText('20'));
-  const saveButton = tree.root.findAll(n => n.props.label === 'Save activity' && typeof n.props.onPress === 'function')[0]
-    ?? tree.root.findAll(n => typeof n.props.label === 'string' && /save/i.test(n.props.label) && typeof n.props.onPress === 'function')[0];
+test('saves the selected day, start time, workout duration and active calories', async () => {
+  const yesterday = addDays(today, -1);
+  await open(yesterday);
+  picker.nextTime = '10:00';
+  await press('activity-time');
+  await press('activity-duration');
   await Renderer.act(async () => {
-    await saveButton.props.onPress();
+    const wheel = tree.root
+      .findAllByProps({ testID: 'activity-minutes-scroll' })
+      .find(node => typeof node.props.onMomentumScrollEnd === 'function')!;
+    wheel.props.onMomentumScrollEnd({
+      nativeEvent: { contentOffset: { y: 20 * wheel.props.snapToInterval } },
+    });
   });
-  expect(saved[0].date).toBe(addDays(today, -1));
-  expect(saved[0].durationSec).toBe(1200);
+  await Renderer.act(async () => {
+    tree.root
+      .findAllByType(TextInput)
+      .find(
+        input =>
+          input.props.accessibilityLabel ===
+          'Active calories · kcal (optional)',
+      )!
+      .props.onChangeText('140');
+  });
+  await press('activity-save');
+  expect(saved[0]).toMatchObject({
+    date: yesterday,
+    durationSec: 1200,
+    activeKcal: 140,
+  });
+  expect(toDateKey(new Date(saved[0].at))).toBe(yesterday);
+  expect(new Date(saved[0].at).getHours()).toBe(10);
 });
 
-test('Other day… opens the date picker, capped at today, and shows the chosen day', async () => {
+test('opens a native date picker capped at today and displays the chosen day', async () => {
+  await open(addDays(today, -5));
+  expect(byId('activity-date').props.value).not.toBe('Today');
+  picker.nextTime = '10:00';
+  await press('activity-date');
+  expect(picker.open).toHaveBeenCalledWith(
+    expect.objectContaining({ mode: 'date', maximumDate: expect.any(Date) }),
+  );
+  expect(byId('activity-date').props.value).toBe('Today');
+});
+
+test('changes workout type from the wheel and hides unsupported distance', async () => {
   await open();
-  picker.nextTime = '10:00'; // the mock answers "set" with today's date
-  await press('activity-day-other');
-  expect(picker.open).toHaveBeenCalledWith(expect.objectContaining({ mode: 'date', maximumDate: expect.any(Date) }));
-});
-
-test('an activity opened for an earlier day shows that day as the choice', async () => {
-  const earlier = addDays(today, -5);
-  await open(earlier);
-  expect(selected('activity-day-other')).toBe(true);
-  expect(JSON.stringify(tree.toJSON())).not.toContain('Other day…');
+  await press('activity-type');
+  await press('activity-type-wheel-5');
+  expect(byId('activity-type').props.value).toBe('Other movement');
+  expect(
+    tree.root
+      .findAllByType(TextInput)
+      .some(
+        input => input.props.accessibilityLabel === 'Distance · km (optional)',
+      ),
+  ).toBe(false);
 });

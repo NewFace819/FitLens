@@ -71,7 +71,7 @@ function ChatQuestion({ clock, width, top }: { clock: SharedValue<number>; width
   );
 }
 
-export function YearlyWorkoutChat({ stage }: { stage: JournalStage }) {
+export function YearlyWorkoutChat({ stage, givenName }: { stage: JournalStage; givenName?: string }) {
   const { clock, width, height } = stage;
   const { left, top, panelWidth, panelHeight, promptTop, maxZoom } = workoutChatLayout(width, height);
   const starSize = panelWidth * 0.184;
@@ -129,7 +129,7 @@ export function YearlyWorkoutChat({ stage }: { stage: JournalStage }) {
           </Svg>
         </Animated.View>
         <Animated.Text allowFontScaling={false} style={[styles.centeredText, { top: panelHeight * 0.315, fontSize: panelWidth * 0.059, color: '#427ADB' }, greeting]}>
-          Hi, <Text style={{ color: '#BC3F72' }}>Thong</Text>
+          {givenName ? <>Hi, <Text style={{ color: '#BC3F72' }}>{givenName}</Text></> : 'Hi there'}
         </Animated.Text>
         <Animated.Text allowFontScaling={false} numberOfLines={1} style={[styles.centeredText, { top: panelHeight * 0.42, fontSize: panelWidth * 0.068 }, headline]}>
           What can I help you with?

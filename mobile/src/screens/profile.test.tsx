@@ -1,5 +1,15 @@
 import React from 'react';
-import { AccessibilityInfo, BackHandler, Text, TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  AppState,
+  BackHandler,
+  Linking,
+  PermissionsAndroid,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import ProfileScreen, { AccountAvatar, getInitials, VectorClose, VectorCheckmark } from './profile';
 import { clearAll, hydrate, KEYS, write, type Persistence } from '../shared/storage';
@@ -644,7 +654,7 @@ test('Privacy & Data page displays explanations and Back returns to overview', a
   const root = renderer.root;
   const privacyRow = root.findByProps({ accessibilityLabel: 'Privacy & Data' });
 
-  ReactTestRenderer.act(() => {
+  await ReactTestRenderer.act(async () => {
     privacyRow.props.onPress();
   });
 
@@ -653,7 +663,8 @@ test('Privacy & Data page displays explanations and Back returns to overview', a
   expect(texts).toContain('Local-First Storage');
   expect(texts).toContain('Health Connect Permissions');
   expect(texts).toContain('Workout Reminders');
-  expect(texts).toContain('On-Device Camera Coaching');
+  expect(texts).toContain('Camera');
+  expect(texts).toContain('Location (GPS)');
   expect(texts).toContain(
     'FitLens does not collect diagnostic analytics, tracking IDs, or personal telemetry. Clearing FitLens app data removes data stored locally by the app.'
   );
@@ -664,6 +675,57 @@ test('Privacy & Data page displays explanations and Back returns to overview', a
   });
 
   expect(root.findByProps({ children: 'Settings', accessibilityRole: 'header' })).toBeTruthy();
+});
+
+test('Privacy & Data shows Android permissions and refreshes them after system settings', async () => {
+  const originalOS = Platform.OS;
+  Platform.OS = 'android';
+  const { CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION } = PermissionsAndroid.PERMISSIONS;
+  const granted = new Set<Parameters<typeof PermissionsAndroid.check>[0]>([ACCESS_COARSE_LOCATION]);
+  const check = jest.spyOn(PermissionsAndroid, 'check').mockImplementation(async (permission) => granted.has(permission));
+  const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+  const appState = jest.spyOn(AppState, 'addEventListener');
+  let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
+
+  try {
+    renderer = await renderProfileScreen();
+    const root = renderer.root;
+    await ReactTestRenderer.act(async () => {
+      root.findByProps({ accessibilityLabel: 'Privacy & Data' }).props.onPress();
+    });
+
+    const findText = (label: string) => root.findAllByType(Text).find(({ props }) => props.children === label);
+    expect(StyleSheet.flatten(findText('Camera')?.props.style).fontFamily).toBe('SFProText-Medium');
+    expect(findText('Not allowed')).toBeDefined();
+    expect(findText('Approximate location only')).toBeDefined();
+
+    await ReactTestRenderer.act(async () => {
+      await root.findByProps({
+        accessibilityHint: 'Manage Camera and Location permissions for FitLens',
+      }).props.onPress();
+    });
+    expect(openSettings).toHaveBeenCalledTimes(1);
+
+    granted.add(CAMERA);
+    granted.add(ACCESS_FINE_LOCATION);
+    const [, resume] = appState.mock.calls[appState.mock.calls.length - 1];
+    await ReactTestRenderer.act(async () => resume('active'));
+    expect(findText('Allowed')).toBeDefined();
+    expect(findText('Precise location allowed')).toBeDefined();
+    expect(findText('Approximate location only')).toBeUndefined();
+
+    granted.delete(ACCESS_FINE_LOCATION);
+    granted.delete(ACCESS_COARSE_LOCATION);
+    await ReactTestRenderer.act(async () => resume('active'));
+    expect(findText('Not allowed')).toBeDefined();
+    expect(findText('Precise location allowed')).toBeUndefined();
+  } finally {
+    ReactTestRenderer.act(() => renderer?.unmount());
+    Platform.OS = originalOS;
+    check.mockRestore();
+    openSettings.mockRestore();
+    appState.mockRestore();
+  }
 });
 
 test('Failed persistence in Training Plan editor displays error and keeps edits for retry', async () => {
