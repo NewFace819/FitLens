@@ -361,7 +361,7 @@ test('Start: a workout opens the workout screen with its id; an empty workout ca
 test('Start: a planned session opens the workout screen with the session id; a done one does not', async () => {
   const { tree } = await render();
   await press(tree, 'tab-plan');
-  await press(tree, 'add-2026-11-10');
+  await press(tree, `add-${TODAY}`);
   await press(tree, 'pick-tpl-core');
   const id = [...new Set(tree.root
     .findAll(n => typeof n.props.testID === 'string' && n.props.testID.startsWith('session-') && typeof n.type === 'string')
@@ -374,6 +374,20 @@ test('Start: a planned session opens the workout screen with the session id; a d
   await press(tree, 'mark-done');
   await press(tree, id);
   expect(has(tree, 'start-session')).toBe(false);
+});
+
+test('Start: a planned session on another day cannot be started, like its day card', async () => {
+  const { tree } = await render();
+  const past = getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-10' });
+  const future = getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-13' });
+  if (!past.ok || !future.ok) throw new Error('setup');
+  await press(tree, 'tab-plan');
+  for (const s of [past.session, future.session]) {
+    expect(has(tree, `start-${s.id}`)).toBe(false);
+    await press(tree, `session-${s.id}`);
+    expect(has(tree, 'start-session')).toBe(false);
+  }
+  expect(onStartSession).not.toHaveBeenCalled();
 });
 
 const nativeRows = (tree: ReactTestRenderer.ReactTestRenderer, id: string) =>
@@ -649,6 +663,38 @@ test('Plan: 1 exercise tab warns on painful regions and adds a single exercise t
   await press(tree, 'plan-caution-confirm');
   expect(byId(tree, 'plan-status').props.children).toBe('Added Goblet Squat.');
   expect(byId(tree, 'day-2026-11-10').findAllByProps({ children: 'Goblet Squat' }).length).toBeGreaterThan(0);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('Plan: Saved workouts warn about areas to avoid before adding, like a single exercise', async () => {
+  await render();
+  const store = getStore();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanScreen store={store} today={TODAY} exerciseCautionRegions={{ profile: ['knees'] }} />,
+    );
+  });
+  const plannedOn = (day: string) => store.getWeekSchedule(store.weekStartOf(day) as string).filter(s => s.date === day).length;
+  const before = plannedOn(TODAY);
+
+  await press(tree, `add-${TODAY}`);
+  // Lower Body has squats (knees); the core routine loads no avoided area.
+  expect(has(tree, 'pick-caution-tpl-lower')).toBe(true);
+  expect(has(tree, 'pick-caution-tpl-core')).toBe(false);
+  await press(tree, 'pick-tpl-lower');
+  expect(has(tree, 'plan-workout-caution-confirm')).toBe(true);
+  expect(plannedOn(TODAY)).toBe(before);
+
+  // Cancel goes back to the list without adding anything.
+  await press(tree, 'plan-workout-caution-cancel');
+  expect(has(tree, 'pick-tpl-lower')).toBe(true);
+  expect(plannedOn(TODAY)).toBe(before);
+
+  await press(tree, 'pick-tpl-lower');
+  await press(tree, 'plan-workout-caution-confirm');
+  expect(byId(tree, 'plan-status').props.children).toBe('Added Lower Body.');
+  expect(plannedOn(TODAY)).toBe(before + 1);
   await ReactTestRenderer.act(async () => tree.unmount());
 });
 

@@ -196,3 +196,30 @@ test('workout targets survive a snapshot but never count as performed reps', () 
     null,
   );
 });
+test('skipping time away counts up to when the user left and nothing after', () => {
+  // Rest starts at 5 s with 60 s to go; the user leaves at 20 s and comes back after 3 hours.
+  const away = 20000;
+  const back = away + 3 * 3600000;
+  const skipped = m.skipTimeAway(rest(), away, back);
+  assert.equal(skipped.elapsedMs, 19000);
+  assert.equal(skipped.restMs, 0);
+  assert.equal(skipped.clockMs, back);
+  assert.equal(skipped.revision, rest().revision + 1);
+  assert.equal(skipped.training.phase, 'rest');
+  assert.deepEqual(m.restoreTraining(skipped), skipped);
+  // From here the clock runs normally again.
+  assert.equal(m.advanceClock(skipped, back + 5000).elapsedMs, 24000);
+  // While working, the per-exercise timer loses the same time as Total.
+  const working = m.skipTimeAway(start(), 61000, back);
+  assert.equal(working.elapsedMs, 60000);
+  assert.equal(m.setElapsedMs(working), 60000);
+});
+test('skipping time away leaves paused, finished and impossible requests unchanged', () => {
+  const paused = act(rest(), 'pause', 15000);
+  assert.equal(m.skipTimeAway(paused, 20000, 9000000), paused);
+  const finished = act(rest(), 'finish', 15000);
+  assert.equal(m.skipTimeAway(finished, 20000, 9000000), finished);
+  const s = rest();
+  assert.equal(m.skipTimeAway(s, 9000000, 20000), s);
+  assert.equal(m.skipTimeAway(s, -1, 20000), s);
+});

@@ -89,6 +89,26 @@ export default function HomeScreen({
     [overlay, setOverlay] = useState<'activity' | 'steps' | 'camera' | null>(null),
     [logDate, setLogDate] = useState(date),
     [pendingCameraEx, setPendingCameraEx] = useState<{ id: string; name: string; summary: string } | null>(null);
+  // Follow the calendar day when the app stays open past midnight or comes back another day:
+  // if Home was showing today it moves to the new today; a day the user picked stays picked.
+  const [today, setToday] = useState(date);
+  useEffect(() => {
+    const roll = () => {
+      const now = toDateKey(new Date());
+      if (now === today) return;
+      setDate(shown => (shown === today ? now : shown));
+      setToday(now);
+    };
+    roll();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') roll();
+    });
+    const timer = setInterval(roll, 60000);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [today]);
   const cautionRegions = {
     profile: getProfile().avoidRegions,
   };

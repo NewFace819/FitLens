@@ -56,6 +56,15 @@ test('removeSession and markSessionDone',()=>{
  assert.equal(m.removeSession(a.id),false);
  assert.equal(m.getSession(a.id),null);
 });
+test('reopenSession puts a done session back to planned and leaves others alone',()=>{
+ const {m}=fresh();
+ const a=m.addSession({workoutId:'tpl-core',date:WEEK}).session;
+ assert.equal(m.reopenSession(a.id).status,'planned'); // already planned: unchanged
+ m.markSessionDone(a.id);
+ assert.equal(m.reopenSession(a.id).status,'planned');
+ assert.equal(m.getSession(a.id).status,'planned');
+ assert.equal(m.reopenSession('ss-none'),null);
+});
 test('getNextSession: before first, between, after last, done ones skipped, past time today skipped',()=>{
  const {m}=fresh();
  const at=(d,t)=>new Date(d+'T'+t+':00+07:00'); // Ho Chi Minh local

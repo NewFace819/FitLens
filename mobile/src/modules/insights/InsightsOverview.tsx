@@ -238,8 +238,11 @@ export function InsightsOverview({
   onOpenTrainingFocus,
   onOpenChat,
   chatHint,
+  givenName,
 }: {
   year: number;
+  /** Shown on the yearly recap cover; absent = "Your Activity Recap". */
+  givenName?: string;
   recapMonths: RecapCarouselMonth[];
   onSelectMonth: (monthKey: string) => void;
   onOpenFlipbook?: () => void;
@@ -327,11 +330,11 @@ export function InsightsOverview({
             {onOpenFlipbook && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Thong’s Activity Recap ${year}`}
+                accessibilityLabel={`${givenName ? `${givenName}’s` : 'Your'} Activity Recap ${year}`}
                 onPress={onOpenFlipbook}
                 style={({ pressed }) => [{ width: cardWidth, height: yearlyCardHeight }, pressed && styles.pressed]}
               >
-                <YearlyRecapCover year={year} width={MONTH_CARD_WIDTH} height={MONTH_CARD_HEIGHT + YEARLY_CARD_EXTRA_HEIGHT} />
+                <YearlyRecapCover year={year} givenName={givenName} width={MONTH_CARD_WIDTH} height={MONTH_CARD_HEIGHT + YEARLY_CARD_EXTRA_HEIGHT} />
               </Pressable>
             )}
             {recapMonths.map((month) => (
