@@ -21,6 +21,9 @@ export const KEYS = {
   rhythm: 'fitlens.rhythm',
   reminders: 'fitlens.reminders',
   activities: 'fitlens.activities',
+  outdoorWorkoutSettings: 'fitlens.outdoor-workout-settings',
+  outdoorWorkoutPhoto: 'fitlens.outdoor-workout-photo',
+  outdoorWorkoutReview: 'fitlens.outdoor-workout-review',
   mascot: 'fitlens.mascot',
   seed: 'fitlens.seed',
   welcome: 'fitlens.welcome',
@@ -28,6 +31,8 @@ export const KEYS = {
   activeTraining: 'fitlens.active-training',
   /** Hải: anonymous install id + AI week suggestions used this week (workouts/ai-plan.ts). */
   aiPlan: 'fitlens.ai-plan',
+  /** Daily step totals synced from Health Connect (pruned to last 90 days). */
+  steps: 'fitlens.steps',
 } as const;
 
 export const PREFIX = 'fitlens.';

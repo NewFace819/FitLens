@@ -37,7 +37,7 @@ function createStore(host){
   // Workouts (Hải)
   getWorkout:wk.getWorkout,updateWorkout:wk.updateWorkout,listWorkouts:wk.listWorkouts,createWorkout:wk.createWorkout,deleteWorkout:wk.deleteWorkout,
   // Schedule (Hải)
-  getWeekSchedule:sch.getWeekSchedule,getNextSession:sch.getNextSession,markSessionDone:sch.markSessionDone,
+  getWeekSchedule:sch.getWeekSchedule,getNextSession:sch.getNextSession,markSessionDone:sch.markSessionDone,reopenSession:sch.reopenSession,replaceWeekPlan:sch.replaceWeekPlan,
   updateSession:sch.updateSession,addSession:sch.addSession,moveSession:sch.moveSession,removeSession:sch.removeSession,copyWeek:sch.copyWeek,listSessions:sch.listSessions,
   // helpers
   estimateMinutes:WM.estimateMinutes,equipmentOf:WM.equipmentOf,musclesOf:WM.musclesOf,regionsOf:WM.regionsOf,

@@ -18,7 +18,7 @@ import {
   saveActivityDurable,
   type Activity,
 } from '../modules/activity/activity';
-import { ActivityScreen as ActivityForm } from '../modules/activity/ActivityForm';
+import { WorkoutFlow, type WorkoutFlowHandle } from '../modules/activity/WorkoutFlow';
 import { HomeScreen as HomeView, NextStepBar } from '../modules/home/HomeView';
 import { nextStep } from '../modules/home/next-step';
 import { StepsScreen } from '../modules/home/StepsView';
@@ -45,6 +45,7 @@ import { useStore } from '../ui/use-store';
 import { getActiveTraining } from '../modules/training/training-service';
 import { nativeHealthConnectAdapter, type HealthConnectAdapter } from '../modules/health/health-connect';
 import { readTodaySteps, type TodaySteps } from '../modules/health/today-steps';
+import { getStoredSteps, syncStepsHistory, type StepsByDate } from '../modules/health/steps-history';
 import type { ActiveTraining } from '../modules/training/session-model';
 import { exerciseCaution } from './WorkoutsScreen';
 
@@ -66,11 +67,15 @@ export default function HomeScreen({
   // Real steps for today from Health Connect, re-read when the app comes back to the front
   // (for example after connecting Health Connect in its own settings).
   const [steps, setSteps] = useState<TodaySteps>({ status: 'loading' });
+  const [stepsHistory, setStepsHistory] = useState<StepsByDate>(() => getStoredSteps());
   useEffect(() => {
     let alive = true;
     const refresh = () => {
       readTodaySteps(healthAdapter).then(next => {
         if (alive) setSteps(next);
+      });
+      syncStepsHistory(healthAdapter, 30).then(nextHistory => {
+        if (alive) setStepsHistory(nextHistory);
       });
     };
     refresh();
@@ -83,11 +88,32 @@ export default function HomeScreen({
     };
   }, [healthAdapter]);
   const activitySaveLock = useRef(false);
+  const workoutFlow = useRef<WorkoutFlowHandle>(null);
   const [activitySaving, setActivitySaving] = useState(false);
   const [date, setDate] = useState(toDateKey(new Date())),
     [overlay, setOverlay] = useState<'activity' | 'steps' | 'camera' | null>(null),
     [logDate, setLogDate] = useState(date),
     [pendingCameraEx, setPendingCameraEx] = useState<{ id: string; name: string; summary: string } | null>(null);
+  // Follow the calendar day when the app stays open past midnight or comes back another day:
+  // if Home was showing today it moves to the new today; a day the user picked stays picked.
+  const [today, setToday] = useState(date);
+  useEffect(() => {
+    const roll = () => {
+      const now = toDateKey(new Date());
+      if (now === today) return;
+      setDate(shown => (shown === today ? now : shown));
+      setToday(now);
+    };
+    roll();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') roll();
+    });
+    const timer = setInterval(roll, 60000);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [today]);
   const cautionRegions = {
     profile: getProfile().avoidRegions,
   };
@@ -158,14 +184,14 @@ export default function HomeScreen({
       source: 'manual' as const,
     })),
   ];
-  async function save(value: Activity) {
+  async function save(value: Activity, close = true) {
     if (activitySaveLock.current) return false;
     activitySaveLock.current = true;
     setActivitySaving(true);
     try {
       await saveActivityDurable(value);
       noteActivityMood(value.date);
-      setOverlay(null);
+      if (close) setOverlay(null);
       return true;
     } catch {
       Alert.alert(
@@ -207,6 +233,7 @@ export default function HomeScreen({
           inProgress={inProgress}
           onPracticeCamera={() => setOverlay('camera')}
           steps={steps}
+          stepsHistory={stepsHistory}
           onConnectSteps={() => nav.navigate('Profile')}
           strength={{
             level: strength.level,
@@ -236,10 +263,37 @@ export default function HomeScreen({
         visible={overlay !== null}
         animationType="slide"
         onRequestClose={() => {
-          if (!activitySaveLock.current) setOverlay(null);
+          if (overlay === 'activity') workoutFlow.current?.back();
+          else if (!activitySaveLock.current) setOverlay(null);
         }}
       >
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }}>
+          {overlay === 'activity' ? (
+            <WorkoutFlow
+              ref={workoutFlow}
+              date={logDate}
+              saving={activitySaving}
+              save={save}
+              onClose={() => setOverlay(null)}
+              onTab={route => {
+                setOverlay(null);
+                if (route !== 'Home') nav.navigate(route);
+              }}
+              stepsForDate={dayKey =>
+                typeof stepsHistory[dayKey] === 'number'
+                  ? stepsHistory[dayKey]
+                  : dayKey === toDateKey(new Date()) && steps.status === 'steps'
+                    ? steps.steps
+                    : null
+              }
+              readCurrentSteps={async () => {
+                const next = await readTodaySteps(healthAdapter);
+                setSteps(next);
+                return next.status === 'steps' ? next.steps : null;
+              }}
+            />
+          ) : (
+          <>
           <View
             style={{
               alignSelf: 'center',
@@ -268,25 +322,8 @@ export default function HomeScreen({
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 12 }}
             >
-              {overlay === 'activity' ? (
-                <ActivityForm
-                  key={logDate}
-                  date={logDate}
-                  save={save}
-                  enabled
-                  stepsForDate={dayKey =>
-                    dayKey === toDateKey(new Date()) && steps.status === 'steps'
-                      ? steps.steps
-                      : null
-                  }
-                  readCurrentSteps={async () => {
-                    const next = await readTodaySteps(healthAdapter);
-                    setSteps(next);
-                    return next.status === 'steps' ? next.steps : null;
-                  }}
-                />
-              ) : overlay === 'steps' ? (
-                <StepsScreen today={steps} />
+              {overlay === 'steps' ? (
+                <StepsScreen today={steps} history={stepsHistory} initialDate={date} />
               ) : overlay === 'camera' ? (
                 <>
                   <Text style={s.title}>Practice with camera</Text>
@@ -371,6 +408,8 @@ export default function HomeScreen({
               ) : null}
             </ScrollView>
           </KeyboardAvoidingView>
+          </>
+          )}
         </SafeAreaView>
       </Modal>
       <ConfirmDialog

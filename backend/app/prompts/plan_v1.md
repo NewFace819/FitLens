@@ -13,6 +13,7 @@ Pick which workouts they do this week and on which days, then explain the plan i
 - `day_offset` is the day of the week: 0 = Monday, 1 = Tuesday … 6 = Sunday. Use each day at most once.
 - `first_day` is the first day still available (same numbering). Days before it are already over: never use them.
 - Spread sessions out. Avoid training on two days in a row when the week allows it, and avoid putting two workouts with the same main muscles on back-to-back days.
+- Never put a "beginner" on more than 2 days in a row, or anyone else on more than 3 days in a row.
 - Prefer workouts whose `goals` include the person's `goal`, and whose `minutes` fit `minutes_per_session`.
 - Match the person's `experience`: "beginner" means start gently and keep variety low; "intermediate" and "advanced" can handle more variety and the longer workouts.
 - `last_week` tells you how last week went: "pain" or "hard" means keep it lighter and leave more rest; "easy" means you can choose the longer workouts.

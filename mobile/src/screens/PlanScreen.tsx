@@ -12,7 +12,9 @@ import { bodyAreas, plainLabels, weekMuscles, workoutMuscles } from '../modules/
 import type { BodyGender } from '../modules/insights/anatomy-paths';
 import { read } from '../shared/storage';
 import ExerciseGuideButton from '../ui/exercise-guide';
-import { colors } from '../ui/theme';
+import { ExerciseFilterBar, LevelBadge } from '../ui/exercise-filter-bar';
+import { EMPTY_FILTER, exerciseFilterable, filterExercises, type ExerciseFilter } from '../modules/workouts/exercise-filter';
+import { colors, levelEdge } from '../ui/theme';
 import { exerciseCaution, type ExerciseCautionRegions } from './WorkoutsScreen';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -71,7 +73,35 @@ type PlanProps = {
   onBuilderOpened?: () => void;
   /** Called after Build my week adds timed sessions, so their reminders can be switched on. */
   onTimedPlan?: () => void;
+  /** Opens the workout library (browse, create and edit workouts, train something extra). Card hidden when absent. */
+  onOpenLibrary?: () => void;
+  /**
+   * True when a saved workout in History completed this session. Such a session is undone by deleting
+   * that workout (History keeps Plan in step), so the sheet offers no "Mark as not done" for it.
+   * Absent = every done session counts as recorded (safe default).
+   */
+  sessionHasWorkout?: (sessionId: string) => boolean;
 };
+
+/**
+ * Sessions on the same day whose estimated time overlaps [time, time + minutes). A session with no
+ * time never overlaps. Used to warn, not to refuse: the schedule model only refuses the same minute.
+ */
+export function overlappingSessions(
+  sessions: readonly Session[],
+  target: { id: string | null; date: string; time: string | null; minutes: number },
+  minutesOf: (workoutId: string) => number,
+): Session[] {
+  if (target.time === null) return [];
+  const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const start = at(target.time);
+  const end = start + Math.max(1, target.minutes);
+  return sessions.filter(s => {
+    if (s.id === target.id || s.date !== target.date || s.time === null || s.status === 'skipped') return false;
+    const otherStart = at(s.time);
+    return otherStart < end && start < otherStart + Math.max(1, minutesOf(s.workoutId));
+  });
+}
 
 /** AI state for the draft preview: off, waiting, arranged by AI, or kept on the on-device rules. */
 type AiState =
@@ -122,7 +152,7 @@ export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): 
   return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
 }
 
-export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit, openBuilder, onBuilderOpened, onTimedPlan }: PlanProps) {
+export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit, openBuilder, onBuilderOpened, onTimedPlan, onOpenLibrary, sessionHasWorkout }: PlanProps) {
   const todayStr = today ?? store.todayStr();
   const thisWeek = store.weekStartOf(todayStr) as string;
   const [week, setWeek] = useState(thisWeek);
@@ -138,6 +168,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   const [gender] = useState<BodyGender>(bodyGender);
   // Planned sessions already in next week; set while asking whether to replace them.
   const [replaceCount, setReplaceCount] = useState<number | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<Session | null>(null);
   const [addDate, setAddDate] = useState<string | null>(null);
   const [selected, setSelected] = useState<Session | null>(null);
   const [editDate, setEditDate] = useState('');
@@ -145,9 +176,11 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   // "Build your own": exercises in the order they were ticked, plus an optional name.
   const [addTab, setAddTab] = useState<'saved' | 'exercise' | 'build'>('saved');
   const [savedQuery, setSavedQuery] = useState('');
-  const [exerciseQuery, setExerciseQuery] = useState('');
+  const [exerciseFilter, setExerciseFilter] = useState<ExerciseFilter>(EMPTY_FILTER);
+  const exerciseAvoid = [...(exerciseCautionRegions?.profile ?? []), ...(exerciseCautionRegions?.recentPain ?? [])];
   const [comboQuery, setComboQuery] = useState('');
   const [pendingExercise, setPendingExercise] = useState<{ ex: ExerciseInfo; date: string; summary: string } | null>(null);
+  const [pendingWorkout, setPendingWorkout] = useState<{ id: string; title: string; date: string; summary: string } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [comboName, setComboName] = useState('');
   const [editError, setEditError] = useState('');
@@ -250,10 +283,16 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setAddDate(null);
     setAddTab('saved');
     setSavedQuery('');
-    setExerciseQuery('');
+    setExerciseFilter(EMPTY_FILTER);
     setComboQuery('');
     setPicked([]);
     setComboName('');
+  };
+  // A saved workout gets the same body warning as a single exercise, from the areas all its exercises load.
+  const workoutCaution = (items: readonly { exerciseId: string }[]) => {
+    const byId = new Map(store.listExercises().map(ex => [ex.id, ex] as const));
+    const regions = [...new Set(items.flatMap(it => byId.get(it.exerciseId)?.regions ?? []))];
+    return exerciseCaution({ regions }, exerciseCautionRegions);
   };
   const addSingleExercise = (ex: ExerciseInfo, targetDate = addDate) => {
     if (!targetDate) return;
@@ -311,7 +350,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
   /** Copy this week onto next week. Next week ends up matching this one: its planned sessions are replaced. */
   const runCopy = () => {
     setReplaceCount(null);
-    const r = store.copyWeek(week, nextWeek, { replace: true });
+    const r = store.copyWeek(week, nextWeek, { replace: true, fromDate: todayStr });
     if (!r.ok) {
       setMessage('Couldn’t copy this week.');
       return;
@@ -325,7 +364,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     );
   };
   const copy = () => {
-    const planned = store.getWeekSchedule(nextWeek).filter(s => s.status === 'planned').length;
+    const planned = store.getWeekSchedule(nextWeek).filter(s => s.status === 'planned' && s.date >= todayStr).length;
     if (planned > 0) setReplaceCount(planned);
     else runCopy();
   };
@@ -406,9 +445,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     setApplyError('');
     try {
       // The suggested week replaces what is still planned in that week (done sessions stay), like Copy week.
-      const replaced = store.getWeekSchedule(draft.weekStart).filter(s => s.status === 'planned');
-      replaced.forEach(s => store.removeSession(s.id));
-      const result = store.applyDraft(draft);
+      // One write: if saving fails, the old plan is still there.
+      const result = store.applyDraft(draft, { replace: true });
+      const replaced = result.removed ?? 0;
       if (!result.ok) {
         setApplyError('Couldn’t apply this plan. Please try again.');
         return;
@@ -430,7 +469,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
       }
       setBuild(false);
       setMessage(result.added
-        ? `Added ${result.added} ${result.added === 1 ? 'session' : 'sessions'} to your week${replaced.length ? `, replacing ${replaced.length} planned` : ''}.`
+        ? `Added ${result.added} ${result.added === 1 ? 'session' : 'sessions'} to your week${replaced ? `, replacing ${replaced} planned` : ''}.`
         : 'Those sessions are already in your plan.');
     } finally {
       applying.current = false;
@@ -448,6 +487,13 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     return w ? store.estimateMinutes(w) : 0;
   };
   const plannedMinutes = counted.reduce((n, s) => n + minutesOf(s.workoutId), 0);
+  const overlaps = selected
+    ? overlappingSessions(
+        store.getWeekSchedule(store.weekStartOf(editDate) ?? week),
+        { id: selected.id, date: editDate, time: editTime, minutes: minutesOf(selected.workoutId) },
+        minutesOf,
+      )
+    : [];
   const weekFocus = weekMuscles(store, sessions);
   const lastWeek = store.addDays(week, -7) as string;
   const lastWeekHasPlan = store.getWeekSchedule(lastWeek).length > 0;
@@ -465,7 +511,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openBuilder]);
   const copyLastWeek = () => {
-    const r = store.copyWeek(lastWeek, week, { replace: true });
+    // Days already over get nothing: a planned session there could never be started.
+    const r = store.copyWeek(lastWeek, week, { replace: true, fromDate: todayStr });
     bump();
     setMessage(
       !r.ok
@@ -577,7 +624,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   Today
                 </Text>
               )}
-              {addButton}
+              {date >= todayStr && addButton}
             </View>
           );
         }
@@ -645,18 +692,36 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                 </Pressable>
               );
             })}
-            <Pressable
-              testID={`add-${date}`}
-              accessibilityRole="button"
-              accessibilityLabel={`Add a workout on ${DAYS[i]} ${fmt(date)}`}
-              hitSlop={6}
-              style={styles.addAnother}
-              onPress={() => setAddDate(date)}>
-              <Text style={styles.addAnotherText}>+ Add another workout</Text>
-            </Pressable>
+            {/* Days already over take no new sessions: a planned session there could never be started. */}
+            {date >= todayStr && (
+              <Pressable
+                testID={`add-${date}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Add a workout on ${DAYS[i]} ${fmt(date)}`}
+                hitSlop={6}
+                style={styles.addAnother}
+                onPress={() => setAddDate(date)}>
+                <Text style={styles.addAnotherText}>+ Add another workout</Text>
+              </Pressable>
+            )}
           </View>
         );
       })}
+
+      {onOpenLibrary && (
+        <Pressable
+          testID="open-library"
+          accessibilityRole="button"
+          accessibilityLabel="Open workout library"
+          onPress={onOpenLibrary}
+          style={styles.library}>
+          <View style={styles.libraryText}>
+            <Text style={styles.focusTitle}>Workout library</Text>
+            <Text style={styles.focusHint}>Browse routines, make your own, or train something extra.</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+      )}
 
       <Sheet visible={menuOpen} title={label} onClose={() => setMenuOpen(false)}>
         <View style={styles.stack}>
@@ -711,46 +776,55 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   if (list.length === 0) {
                     return <Text style={styles.sessionMeta}>No workouts match your search.</Text>;
                   }
-                  return list.map(w => (
-                    <Pressable
-                      key={w.id}
-                      testID={`pick-${w.id}`}
-                      accessibilityRole="button"
-                      style={styles.pick}
-                      onPress={() => add(w.id)}>
-                      <Text style={styles.sessionTitle}>
-                        {w.title}
-                        {w.source === 'custom' ? ' (yours)' : ''}
-                      </Text>
-                      <Text style={styles.sessionMeta}>
-                        {w.items.length} exercises · about {store.estimateMinutes(w)} min
-                      </Text>
-                    </Pressable>
-                  ));
+                  return list.map(w => {
+                    const warn = workoutCaution(w.items);
+                    const choose = () => {
+                      if (warn && addDate) {
+                        const target = addDate;
+                        setAddDate(null);
+                        setPendingWorkout({ id: w.id, title: w.title, date: target, summary: warn.summary });
+                        return;
+                      }
+                      add(w.id);
+                    };
+                    return (
+                      <Pressable
+                        key={w.id}
+                        testID={`pick-${w.id}`}
+                        accessibilityRole="button"
+                        style={styles.pick}
+                        onPress={choose}>
+                        <Text style={styles.sessionTitle}>
+                          {w.title}
+                          {w.source === 'custom' ? ' (yours)' : ''}
+                        </Text>
+                        <Text style={styles.sessionMeta}>
+                          {w.items.length} exercises · about {store.estimateMinutes(w)} min
+                        </Text>
+                        {warn && (
+                          <Text style={styles.caution} testID={`pick-caution-${w.id}`}>
+                            ⚠ {warn.summary}
+                          </Text>
+                        )}
+                      </Pressable>
+                    );
+                  });
                 })()}
               </ScrollView>
             </View>
           ) : addTab === 'exercise' ? (
             <View style={styles.addTabPane}>
-              <TextInput
-                testID="plan-exercise-search"
-                accessibilityLabel="Search exercises"
-                style={styles.input}
-                value={exerciseQuery}
-                onChangeText={setExerciseQuery}
-                placeholder="Search exercises..."
-                placeholderTextColor={colors.muted}
+              <ExerciseFilterBar
+                items={store.listExercises().map(exerciseFilterable)}
+                value={exerciseFilter}
+                onChange={setExerciseFilter}
+                shown={filterExercises(store.listExercises(), exerciseFilter, exerciseAvoid).length}
+                canFilterSafe={exerciseAvoid.length > 0}
+                searchTestID="plan-exercise-search"
               />
               <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
                 {(() => {
-                  const q = exerciseQuery.trim().toLowerCase();
-                  const list = store.listExercises().filter(ex => {
-                    if (!q) return true;
-                    return (
-                      ex.name.toLowerCase().includes(q) ||
-                      ex.equipment.some(eq => eq.toLowerCase().includes(q))
-                    );
-                  });
+                  const list = filterExercises(store.listExercises(), exerciseFilter, exerciseAvoid);
                   if (list.length === 0) {
                     return <Text style={styles.sessionMeta}>No exercises match your search.</Text>;
                   }
@@ -766,7 +840,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                       addSingleExercise(ex);
                     };
                     return (
-                      <View key={ex.id} style={styles.pickRow}>
+                      <View key={ex.id} style={[styles.pickRow, levelEdge(ex.level), styles.edgePad]}>
                         <Pressable
                           testID={`plan-ex-${ex.id}`}
                           accessibilityRole="button"
@@ -777,6 +851,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                             {ex.defaults.sets} × {ex.defaults.reps} ·{' '}
                             {ex.equipment.length ? ex.equipment.join(', ') : 'No equipment'}
                           </Text>
+                          <LevelBadge level={ex.level} testID={`plan-level-${ex.id}`} />
                           {warn && (
                             <Text style={styles.caution} testID={`plan-ex-caution-${ex.id}`}>
                               ⚠ {warn.summary}
@@ -894,6 +969,53 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
           if (pending) addSingleExercise(pending.ex, pending.date);
         }}
       />
+      <ConfirmDialog
+        visible={pendingWorkout !== null}
+        eyebrow="HEADS UP"
+        title="Heads up for your body"
+        message={pendingWorkout ? `${pendingWorkout.title} ${pendingWorkout.summary.toLowerCase()}.` : ''}
+        note={SAFETY_NOTICE}
+        cancelLabel="Cancel"
+        confirmLabel="Add anyway"
+        tone="caution"
+        cancelTestID="plan-workout-caution-cancel"
+        confirmTestID="plan-workout-caution-confirm"
+        onCancel={() => {
+          const prevDate = pendingWorkout?.date ?? null;
+          setPendingWorkout(null);
+          if (prevDate) {
+            setAddDate(prevDate);
+            setAddTab('saved');
+          }
+        }}
+        onConfirm={() => {
+          const pending = pendingWorkout;
+          setPendingWorkout(null);
+          if (pending) add(pending.id, pending.date);
+        }}
+      />
+      <ConfirmDialog
+        visible={confirmRemove !== null}
+        eyebrow="REMOVE"
+        title="Remove from your plan?"
+        message={confirmRemove
+          ? `${titleOf(confirmRemove.workoutId)} on ${fmt(confirmRemove.date)}${confirmRemove.time ? ` at ${confirmRemove.time}` : ''} will be taken off your plan.${confirmRemove.status === 'done' ? ' Its saved workout stays in History.' : ''}`
+          : ''}
+        cancelLabel="Keep it"
+        confirmLabel="Remove"
+        tone="danger"
+        cancelTestID="remove-cancel"
+        confirmTestID="remove-confirm"
+        onCancel={() => setConfirmRemove(null)}
+        onConfirm={() => {
+          const target = confirmRemove;
+          setConfirmRemove(null);
+          if (!target) return;
+          store.removeSession(target.id);
+          setMessage('Removed from your plan.');
+          bump();
+        }}
+      />
 
       <Sheet
         visible={selected !== null}
@@ -922,37 +1044,57 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               )}
             </View>
           )}
-          <Text style={styles.group}>Day</Text>
-          <View style={styles.chips}>
-            {dates.map((d, i) => (
-              <Chip key={d} testID={`day-chip-${d}`} label={`${DAYS[i]} ${fmt(d)}`} selected={editDate === d} onPress={() => setEditDate(d)} />
-            ))}
-          </View>
-          <Text style={styles.group}>Time (optional)</Text>
-          <View style={styles.chips}>
-            <Chip testID="time-none" label="No time" selected={editTime === null} onPress={() => setEditTime(null)} />
-            {PRESETS.map(p => (
-              <Chip
-                key={p.time}
-                testID={`time-${p.time}`}
-                label={`${p.label} ${p.time}`}
-                selected={editTime === p.time}
-                onPress={() => setEditTime(p.time)}
-              />
-            ))}
-            <Chip
-              testID="time-other"
-              label={editTime !== null && !PRESETS.some(p => p.time === editTime) ? `${editTime} · Change` : 'Other time…'}
-              selected={editTime !== null && !PRESETS.some(p => p.time === editTime)}
-              onPress={pickOtherTime}
-            />
-          </View>
-          {editError !== '' && (
-            <Text style={styles.error} testID="edit-error">
-              {editError}
+          {selected && selected.status === 'done' ? (
+            // A finished session is history: its day and time stay as they were.
+            <Text style={styles.sessionMeta} testID="done-note">
+              {sessionHasWorkout?.(selected.id) ?? true
+                ? 'Done. This workout is saved in History; delete it there to undo.'
+                : 'Done. Marked by hand, so nothing is saved in History.'}
             </Text>
+          ) : (
+            <>
+              <Text style={styles.group}>Day</Text>
+              <View style={styles.chips}>
+                {/* Days already over are not offered, except the day the session is on now. */}
+                {dates.map((d, i) => (d >= todayStr || d === selected?.date) && (
+                  <Chip key={d} testID={`day-chip-${d}`} label={`${DAYS[i]} ${fmt(d)}`} selected={editDate === d} onPress={() => setEditDate(d)} />
+                ))}
+              </View>
+              <Text style={styles.group}>Time (optional)</Text>
+              <View style={styles.chips}>
+                <Chip testID="time-none" label="No time" selected={editTime === null} onPress={() => setEditTime(null)} />
+                {PRESETS.map(p => (
+                  <Chip
+                    key={p.time}
+                    testID={`time-${p.time}`}
+                    label={`${p.label} ${p.time}`}
+                    selected={editTime === p.time}
+                    onPress={() => setEditTime(p.time)}
+                  />
+                ))}
+                <Chip
+                  testID="time-other"
+                  label={editTime !== null && !PRESETS.some(p => p.time === editTime) ? `${editTime} · Change` : 'Other time…'}
+                  selected={editTime !== null && !PRESETS.some(p => p.time === editTime)}
+                  onPress={pickOtherTime}
+                />
+              </View>
+              {overlaps.length > 0 && (
+                <Text style={styles.caution} testID="edit-overlap">
+                  {`⚠ Overlaps ${overlaps.map(o => `${titleOf(o.workoutId)} at ${o.time} (about ${minutesOf(o.workoutId)} min)`).join(', ')}. You can still save it.`}
+                </Text>
+              )}
+              {editError !== '' && (
+                <Text style={styles.error} testID="edit-error">
+                  {editError}
+                </Text>
+              )}
+            </>
           )}
-          {selected && selected.status === 'planned' && onStart && store.getWorkout(selected.workoutId) && (
+          {/* Same rule as the Start button on the day card: only today's planned sessions start.
+              A workout records the day it is done, so starting another day's session would mark
+              that day done while History shows today. */}
+          {selected && selected.status === 'planned' && selected.date === todayStr && onStart && store.getWorkout(selected.workoutId) && (
             <Button
               label="Start workout"
               testID="start-session"
@@ -963,8 +1105,11 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               }}
             />
           )}
-          <Button label="Save changes" testID="save-session" onPress={saveEdits} />
           {selected && selected.status !== 'done' && (
+            <Button label="Save changes" testID="save-session" onPress={saveEdits} />
+          )}
+          {/* Only days that have come: a future session cannot be done yet. */}
+          {selected && selected.status !== 'done' && selected.date <= todayStr && (
             <Button
               kind="secondary"
               label="Mark as done"
@@ -977,16 +1122,28 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               }}
             />
           )}
+          {selected && selected.status === 'done' && sessionHasWorkout && !sessionHasWorkout(selected.id) && (
+            <Button
+              kind="secondary"
+              label="Mark as not done"
+              testID="mark-not-done"
+              onPress={() => {
+                store.reopenSession(selected.id);
+                setSelected(null);
+                setMessage('Marked as not done.');
+                bump();
+              }}
+            />
+          )}
           {selected && (
             <Button
               kind="danger"
               label="Remove from plan"
               testID="remove-session"
               onPress={() => {
-                store.removeSession(selected.id);
+                const target = selected;
                 setSelected(null);
-                setMessage('Removed from your plan.');
-                bump();
+                setConfirmRemove(target);
               }}
             />
           )}
@@ -1138,6 +1295,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   <Text style={styles.sessionMeta} testID="draft-missed-note">
                     {draft.sessions.length === 0
                       ? 'The days of this week are already over.'
+                      : draft.restLimited
+                      ? `To keep rest days between workouts, this week has ${draft.sessions.length} of your ${draft.adjust.daysPerWeek} sessions.`
                       : `Only ${draft.sessions.length} ${draft.sessions.length === 1 ? 'day fits' : 'days fit'} before the week ends, so this week has ${draft.sessions.length} of your ${draft.adjust.daysPerWeek} sessions.`}{' '}
                     You can plan next week instead.
                   </Text>
@@ -1213,6 +1372,8 @@ const styles = StyleSheet.create({
   heroTitle: { fontSize: 17, fontWeight: '900', color: colors.ink },
   heroText: { fontSize: 13, fontWeight: '600', color: colors.muted, lineHeight: 18 },
   heroLink: { alignItems: 'center', paddingVertical: 6 },
+  library: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 14, marginTop: 4 },
+  libraryText: { flex: 1, gap: 2 },
   link: { fontSize: 13, fontWeight: '800', color: colors.accent },
   focus: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 14, gap: 6 },
   focusTitle: { fontSize: 15, fontWeight: '900', color: colors.ink },
@@ -1316,6 +1477,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   exerciseList: { maxHeight: 320 },
+  edgePad: { paddingLeft: 10 },
   caution: { fontSize: 12, fontWeight: '800', color: '#9e472a', marginTop: 4 },
   stack: { gap: 10 },
   error: { fontSize: 13, fontWeight: '700', color: colors.danger },

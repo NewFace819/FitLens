@@ -22,8 +22,13 @@ export function getWorkout(id: string): Workout | null {
 
 export const getSession = (id: string): Session | null => createScheduleModel(localStorageView).getSession(id);
 
+type StatusModel = {
+  markSessionDone(id: string): Session | null;
+  reopenSession(id: string): Session | null;
+};
+
 /** Run the owner's model against the queued snapshot, then await device persistence. */
-export async function markSessionDoneDurable(sessionId: string): Promise<Session | null> {
+async function runModelDurable(run: (model: StatusModel) => Session | null): Promise<Session | null> {
   let result: Session | null = null;
   await updateDurable(KEYS.sessions, data => {
     let envelope = JSON.stringify({ v: 1, data: data ?? [] });
@@ -31,10 +36,20 @@ export async function markSessionDoneDurable(sessionId: string): Promise<Session
       getItem: () => envelope,
       setItem: (_key: string, raw: string) => { envelope = raw; },
     });
-    result = model.markSessionDone(sessionId);
+    result = run(model);
     return JSON.parse(envelope).data;
   });
   return result;
+}
+
+export function markSessionDoneDurable(sessionId: string): Promise<Session | null> {
+  return runModelDurable(model => model.markSessionDone(sessionId));
+}
+
+/** Undo of markSessionDone, used when the workout recorded for this session is deleted from History.
+ * Only a `done` session changes (back to `planned`); `null` if the session no longer exists. */
+export function reopenSessionDurable(sessionId: string): Promise<Session | null> {
+  return runModelDurable(model => model.reopenSession(sessionId));
 }
 
 /** Sessions of the week starting `weekStart` (Monday), sorted by date then time. */

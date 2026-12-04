@@ -1,6 +1,7 @@
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
 import { TextInput } from 'react-native';
+import { activityTypes } from './activity';
 import { ActivityScreen } from './ActivityForm';
 import { estimateMinutesFromSteps, stepsToDistanceKm } from './steps-distance';
 import { toDateKey } from '../../shared/dates';
@@ -30,9 +31,16 @@ test('Running activity can sync distance from Health Connect steps or live run t
     );
   });
 
-  // Switch to Running
+  // Switch to Running via the type wheel
   await act(async () => {
-    tree!.root.findByProps({ accessibilityLabel: 'Running' }).props.onPress();
+    tree!.root
+      .findAllByProps({ testID: 'activity-type' })
+      .find(n => typeof n.props.onPress === 'function')!
+      .props.onPress();
+  });
+  await act(async () => {
+    const runIndex = Object.keys(activityTypes).indexOf('run');
+    tree!.root.findByProps({ testID: 'activity-type-wheel' }).props.onChange(runIndex);
   });
 
   // Tap "Use steps" -> fills 4000 * 0.85m = 3.4 km
