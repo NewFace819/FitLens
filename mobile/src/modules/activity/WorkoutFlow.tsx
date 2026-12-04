@@ -60,6 +60,8 @@ type Props = {
   save: (entry: Activity, close?: boolean) => Promise<boolean>;
   onClose: () => void;
   onTab: (route: TabRoute) => void;
+  stepsForDate?: (dayKey: string) => number | null;
+  readCurrentSteps?: () => Promise<number | null>;
 };
 export type WorkoutFlowHandle = { back: () => void };
 
@@ -68,7 +70,7 @@ function message(error: unknown) {
 }
 
 export const WorkoutFlow = forwardRef<WorkoutFlowHandle, Props>(
-  function WorkoutFlowView({ date, saving, save, onClose, onTab }, ref) {
+  function WorkoutFlowView({ date, saving, save, onClose, onTab, stepsForDate, readCurrentSteps }, ref) {
     const [manual, setManual] = useState(false);
     const [settings, setSettings] = useState(readWorkoutSettings);
     const [goalsFor, setGoalsFor] = useState<OutdoorWorkout | null>(null);
@@ -429,6 +431,8 @@ export const WorkoutFlow = forwardRef<WorkoutFlowHandle, Props>(
           enabled={!saving}
           save={save}
           onClose={() => setManual(false)}
+          stepsForDate={stepsForDate}
+          readCurrentSteps={readCurrentSteps}
         />
       );
     }
