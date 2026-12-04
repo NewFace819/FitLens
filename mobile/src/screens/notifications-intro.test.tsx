@@ -440,6 +440,18 @@ test('Notification example uses native glass when the device supports refraction
   expect(root.findAllByProps({ id: 'exampleGlassFace' })).toHaveLength(0);
 });
 
+// QA 2026-12-02: the example said "6:30 PM" while Plan shows and stores times as 24-hour HH:MM.
+test('Notification example writes its time on the 24-hour clock, like Plan', async () => {
+  const adapter = createFakeNotificationAdapter();
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<NotificationsIntroScreen adapter={adapter} />);
+  });
+  const texts = renderer!.root.findAllByType(Text).map((t) => t.props.children);
+  expect(texts).toContain('Your scheduled workout begins at 18:30.');
+  expect(texts.some((t) => typeof t === 'string' && /[AP]M/.test(t))).toBe(false);
+});
+
 test.each(['runtime error', 'shader failure'])(
   'Notification example keeps its text and falls back to static glass after a %s',
   async (failure) => {
@@ -452,7 +464,7 @@ test.each(['runtime error', 'shader failure'])(
     const root = renderer!.root;
     const getExampleBody = () =>
       root.findAllByType(Text).filter(
-        (node) => node.props.children === 'Your scheduled workout begins at 6:30 PM.',
+        (node) => node.props.children === 'Your scheduled workout begins at 18:30.',
       );
     const [exampleBody] = getExampleBody();
     const glass = root.findByProps({ testID: 'liquid-glass-view' });
@@ -512,7 +524,7 @@ test('Regression: notification example remains visible with static glass after a
   const sampleBodies = texts.filter(
     (t) =>
       typeof t === 'string' &&
-      t === 'Your scheduled workout begins at 6:30 PM.'
+      t === 'Your scheduled workout begins at 18:30.'
   );
   expect(sampleBodies).toHaveLength(1);
 

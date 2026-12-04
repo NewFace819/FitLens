@@ -544,7 +544,7 @@ export default function NotificationsIntroScreen({
                     <Text style={styles.exampleTitle}>
                       {`A little time for yourself${name ? `, ${name}` : ''}?`}
                     </Text>
-                    <Text style={styles.exampleBody}>Your scheduled workout begins at 6:30 PM.</Text>
+                    <Text style={styles.exampleBody}>Your scheduled workout begins at 18:30.</Text>
                   </View>
                 </View>
               </View>
