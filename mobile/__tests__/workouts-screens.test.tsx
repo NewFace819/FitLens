@@ -361,7 +361,7 @@ test('Start: a workout opens the workout screen with its id; an empty workout ca
 test('Start: a planned session opens the workout screen with the session id; a done one does not', async () => {
   const { tree } = await render();
   await press(tree, 'tab-plan');
-  await press(tree, 'add-2026-11-10');
+  await press(tree, `add-${TODAY}`);
   await press(tree, 'pick-tpl-core');
   const id = [...new Set(tree.root
     .findAll(n => typeof n.props.testID === 'string' && n.props.testID.startsWith('session-') && typeof n.type === 'string')
@@ -374,6 +374,20 @@ test('Start: a planned session opens the workout screen with the session id; a d
   await press(tree, 'mark-done');
   await press(tree, id);
   expect(has(tree, 'start-session')).toBe(false);
+});
+
+test('Start: a planned session on another day cannot be started, like its day card', async () => {
+  const { tree } = await render();
+  const past = getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-10' });
+  const future = getStore().addSession({ workoutId: 'tpl-core', date: '2026-11-13' });
+  if (!past.ok || !future.ok) throw new Error('setup');
+  await press(tree, 'tab-plan');
+  for (const s of [past.session, future.session]) {
+    expect(has(tree, `start-${s.id}`)).toBe(false);
+    await press(tree, `session-${s.id}`);
+    expect(has(tree, 'start-session')).toBe(false);
+  }
+  expect(onStartSession).not.toHaveBeenCalled();
 });
 
 const nativeRows = (tree: ReactTestRenderer.ReactTestRenderer, id: string) =>
@@ -539,6 +553,111 @@ test('Plan: the Workout library card opens the library, and is hidden when there
   await ReactTestRenderer.act(async () => tree.unmount());
 });
 
+test('Workouts: routine cards show a difficulty badge and the filters narrow the list', async () => {
+  const { tree } = await render();
+  expect(byId(tree, 'workout-level-tpl-upper').findAllByProps({ children: 'Hard' }).length).toBeGreaterThan(0);
+  expect(byId(tree, 'workout-level-tpl-bodyweight').findAllByProps({ children: 'Easy' }).length).toBeGreaterThan(0);
+
+  await press(tree, 'routine-filter-toggle');
+  await press(tree, 'filter-level-1');
+  expect(has(tree, 'workout-tpl-bodyweight')).toBe(true);
+  expect(has(tree, 'workout-tpl-upper')).toBe(false);
+
+  await press(tree, 'filter-clear');
+  expect(has(tree, 'workout-tpl-upper')).toBe(true);
+
+  // an impossible combination shows the empty message, not a blank page
+  await press(tree, 'filter-level-3');
+  await press(tree, 'filter-more');
+  await press(tree, 'filter-equipment-none');
+  expect(has(tree, 'routine-empty')).toBe(true);
+});
+
+test('Workouts: the quick exercise picker filters by level, muscle and equipment, and hides unsafe exercises', async () => {
+  await render();
+  const store = getStore();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <WorkoutsScreen store={store} onStart={onStart} onStartExercise={jest.fn()} exerciseCautionRegions={{ profile: ['knees'] }} />,
+    );
+  });
+  await press(tree, 'quick-pick-exercise');
+  expect(has(tree, 'quick-ex-bench-press')).toBe(true);
+  expect(byId(tree, 'quick-level-bench-press').findAllByProps({ children: 'Hard' }).length).toBeGreaterThan(0);
+
+  await press(tree, 'filter-level-3');
+  expect(has(tree, 'quick-ex-bench-press')).toBe(true);
+  expect(has(tree, 'quick-ex-chair-squat')).toBe(false);
+
+  await press(tree, 'filter-clear');
+  await press(tree, 'filter-level-1');
+  await press(tree, 'filter-more'); // muscle and equipment rows
+  await press(tree, 'filter-muscle-core');
+  await press(tree, 'filter-equipment-none');
+  expect(has(tree, 'quick-ex-glute-bridge')).toBe(true);
+  expect(has(tree, 'quick-ex-dead-bug')).toBe(false); // core, but level 2
+
+  await press(tree, 'filter-clear');
+  expect(has(tree, 'quick-ex-chair-squat')).toBe(true);
+  await press(tree, 'filter-safe'); // knees are on the user's avoid list
+  expect(has(tree, 'quick-ex-chair-squat')).toBe(false);
+  expect(has(tree, 'quick-ex-biceps-curl')).toBe(true);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('Workouts: the "Safe for me" chip only appears when the user has regions to avoid', async () => {
+  await render();
+  const store = getStore();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(<WorkoutsScreen store={store} onStart={onStart} onStartExercise={jest.fn()} />);
+  });
+  await press(tree, 'quick-pick-exercise');
+  expect(has(tree, 'filter-level-1')).toBe(true);
+  expect(has(tree, 'filter-safe')).toBe(false);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('WorkoutDetail: shows the workout level, per-exercise badges, and filters the add-exercise list', async () => {
+  await render();
+  const store = getStore();
+  const w = store.createWorkout({ title: 'Mine', items: [{ exerciseId: 'chair-squat' }] })!;
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(<WorkoutsScreen store={store} onStart={onStart} />);
+  });
+  await press(tree, `workout-${w.id}`);
+  expect(byId(tree, 'workout-level').findAllByProps({ children: 'Easy' }).length).toBeGreaterThan(0);
+  expect(has(tree, 'item-level-0')).toBe(true);
+
+  await press(tree, 'add-exercise');
+  expect(has(tree, 'exercise-bench-press')).toBe(true);
+  expect(has(tree, 'exercise-chair-squat')).toBe(false); // already in the workout
+  await press(tree, 'filter-level-1');
+  expect(has(tree, 'exercise-bench-press')).toBe(false);
+  expect(has(tree, 'exercise-wall-push-up')).toBe(true);
+  await press(tree, 'exercise-wall-push-up');
+  expect(byId(tree, 'detail-status').props.children).toContain('added');
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('Plan: the 1 exercise tab has the same filters and badges', async () => {
+  await render();
+  const store = getStore();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(<PlanScreen store={store} today={TODAY} />);
+  });
+  await press(tree, 'add-2026-11-10');
+  await press(tree, 'add-tab-exercise');
+  expect(byId(tree, 'plan-level-bench-press').findAllByProps({ children: 'Hard' }).length).toBeGreaterThan(0);
+  await press(tree, 'filter-level-3');
+  expect(has(tree, 'plan-ex-bench-press')).toBe(true);
+  expect(has(tree, 'plan-ex-wall-push-up')).toBe(false);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
 test('Plan: 1 exercise tab warns on painful regions and adds a single exercise to a day', async () => {
   await render();
   const store = getStore();
@@ -564,6 +683,38 @@ test('Plan: 1 exercise tab warns on painful regions and adds a single exercise t
   await press(tree, 'plan-caution-confirm');
   expect(byId(tree, 'plan-status').props.children).toBe('Added Goblet Squat.');
   expect(byId(tree, 'day-2026-11-10').findAllByProps({ children: 'Goblet Squat' }).length).toBeGreaterThan(0);
+  await ReactTestRenderer.act(async () => tree.unmount());
+});
+
+test('Plan: Saved workouts warn about areas to avoid before adding, like a single exercise', async () => {
+  await render();
+  const store = getStore();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanScreen store={store} today={TODAY} exerciseCautionRegions={{ profile: ['knees'] }} />,
+    );
+  });
+  const plannedOn = (day: string) => store.getWeekSchedule(store.weekStartOf(day) as string).filter(s => s.date === day).length;
+  const before = plannedOn(TODAY);
+
+  await press(tree, `add-${TODAY}`);
+  // Lower Body has squats (knees); the core routine loads no avoided area.
+  expect(has(tree, 'pick-caution-tpl-lower')).toBe(true);
+  expect(has(tree, 'pick-caution-tpl-core')).toBe(false);
+  await press(tree, 'pick-tpl-lower');
+  expect(has(tree, 'plan-workout-caution-confirm')).toBe(true);
+  expect(plannedOn(TODAY)).toBe(before);
+
+  // Cancel goes back to the list without adding anything.
+  await press(tree, 'plan-workout-caution-cancel');
+  expect(has(tree, 'pick-tpl-lower')).toBe(true);
+  expect(plannedOn(TODAY)).toBe(before);
+
+  await press(tree, 'pick-tpl-lower');
+  await press(tree, 'plan-workout-caution-confirm');
+  expect(byId(tree, 'plan-status').props.children).toBe('Added Lower Body.');
+  expect(plannedOn(TODAY)).toBe(before + 1);
   await ReactTestRenderer.act(async () => tree.unmount());
 });
 

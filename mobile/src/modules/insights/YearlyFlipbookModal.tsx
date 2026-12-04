@@ -65,8 +65,11 @@ export function YearlyFlipbookModal({
   moments,
   energy,
   workouts,
+  givenName,
 }: {
   visible: boolean;
+  /** The user's given name for the recap greetings; absent = a generic greeting. */
+  givenName?: string;
   year: number;
   frames: FlipbookMomentFrame[];
   onClose: () => void;
@@ -175,6 +178,7 @@ export function YearlyFlipbookModal({
           moments={moments}
           energy={energy}
           workouts={workouts}
+          givenName={givenName}
           onClose={onClose}
         />
       ) : (

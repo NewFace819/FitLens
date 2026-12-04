@@ -305,9 +305,11 @@ export function YearlyRecapIntro({
   moments,
   energy,
   workouts,
+  givenName,
   onClose,
 }: {
   year: number;
+  givenName?: string;
   frames: FlipbookMomentFrame[];
   demo: boolean;
   activityTotal: number;
@@ -687,7 +689,7 @@ export function YearlyRecapIntro({
         {hasWorkoutStory ? (
           <>
             <YearlyRecapScene clock={workoutClock} start={JOURNAL.panelIn} end={JOURNAL.title + 6} prepareFrames={36}>
-              <YearlyWorkoutChat stage={{ ...stage, clock: workoutClock }} />
+              <YearlyWorkoutChat stage={{ ...stage, clock: workoutClock }} givenName={givenName} />
             </YearlyRecapScene>
             {workoutStory && (
               <YearlyRecapScene clock={workoutClock} start={JOURNAL.photoRight} end={workoutEnd - workoutOffset} prepareFrames={20}>
@@ -701,7 +703,7 @@ export function YearlyRecapIntro({
           </YearlyRecapScene>
         )}
         <YearlyRecapScene clock={clock} start={JOURNAL.panelIn} end={JOURNAL.end}>
-          <YearlyRecapJournal stage={stage} year={year} moments={storyMoments}
+          <YearlyRecapJournal stage={stage} year={year} moments={storyMoments} givenName={givenName}
             skipPanel={hasWorkoutStory} milestoneCover={milestones[0]?.moment} />
         </YearlyRecapScene>
         {milestoneEnd > 0 && (

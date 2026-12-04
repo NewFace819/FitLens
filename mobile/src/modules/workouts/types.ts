@@ -15,7 +15,19 @@ export type Workout = {
   goals?: Goal[];
   detail?: string;
 };
-export type ExerciseInfo = { id: string; name: string; equipment: Equipment[]; regions: Region[]; defaults: { sets: number; reps: string; rest: number } };
+/** 1 easy, 2 medium, 3 hard (prototype/shared/exercises.js). */
+export type Level = 1 | 2 | 3;
+export type MuscleGroup = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'glutes' | 'core';
+export type ExerciseInfo = {
+  id: string;
+  name: string;
+  level: Level;
+  /** The catalogue also has barbell and machine; the Equipment type above is only what a user can own at home. */
+  equipment: string[];
+  muscles: MuscleGroup[];
+  regions: Region[];
+  defaults: { sets: number; reps: string; rest: number };
+};
 export type Session = { id: string; workoutId: string; date: string; time: string | null; status: SessionStatus };
 
 export type Profile = {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import { Stop } from 'react-native-svg';
 import InsightsScreen from './insights';
 import {
   InsightsLongMonthFixtureScreen,
@@ -126,7 +127,10 @@ describe('InsightsScreen', () => {
       'May 2026 Monthly, no activity',
       'April 2026 Monthly, no activity',
     ]);
-    const mutedTints = emptyCards.map(card => card.findAllByProps({ fillOpacity: 0.56 })[0].props.fill);
+    const mutedTints = emptyCards.map(card => {
+      expect(card.findAllByProps({ fillOpacity: 0.68 })[0].props.fill).toMatch(/^url\(#recap-/);
+      return card.findAllByType(Stop).map(stop => stop.props.stopColor).join(':');
+    });
     expect(new Set(mutedTints).size).toBe(emptyCards.length);
     expect(emptyCards[0].props.onPress).toBeUndefined();
 
@@ -152,7 +156,7 @@ describe('InsightsScreen', () => {
     ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Close photo highlights' }).props.onPress());
 
     ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Back to Insights' }).props.onPress());
-    ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Thong’s Activity Recap 2026' }).props.onPress());
+    ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Your Activity Recap 2026' }).props.onPress());
     const yearly = root.findByType(YearlyRecapIntro);
     expect(yearly.props.sampleRecap).toBe(true);
     expect(yearly.props.workouts.sample.cards.length).toBeGreaterThan(0);
@@ -244,6 +248,19 @@ describe('InsightsScreen', () => {
 
     // Overview is visible again with October featured
     expect(root.findByProps({ accessibilityLabel: 'October 2026 Monthly' })).toBeTruthy();
+  });
+
+  test('the yearly recap cover uses the profile given name, never a fixed one', () => {
+    ReactTestRenderer.act(() => {
+      write(KEYS.history, mockHistory);
+      write(KEYS.profile, { name: 'Nguyễn Đức Huy' });
+    });
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<InsightsScreen />); });
+    const root = renderer!.root;
+    expect(root.findAllByProps({ accessibilityLabel: 'Huy’s Activity Recap 2026' }).length).toBeGreaterThan(0);
+    expect(root.findAll(node => node.props.children === 'HUY’S').length).toBeGreaterThan(0);
+    expect(JSON.stringify(renderer!.toJSON())).not.toMatch(/thong/i);
   });
 
   test('opens general chat, varies the Account greeting and answers a question about a specific month', () => {
@@ -447,7 +464,7 @@ describe('InsightsScreen', () => {
 
     // Decorative year renders final two digits "26" using the October cover palette
     const text26 = artworkContainer.find(
-      (n) => n.props?.children === '26' && n.props?.fill === '#D39A7F',
+      (n) => n.props?.children === '26' && n.props?.fill === '#A14739',
     );
     expect(text26).toBeTruthy();
 
@@ -465,7 +482,7 @@ describe('InsightsScreen', () => {
 
     const artwork2025 = featured2025.findByProps({ importantForAccessibility: 'no' });
     const text25 = artwork2025.find(
-      (n) => n.props?.children === '25' && n.props?.fill === '#86CBD5',
+      (n) => n.props?.children === '25' && n.props?.fill === '#1B728D',
     );
     expect(text25).toBeTruthy();
   });
@@ -481,11 +498,11 @@ describe('InsightsScreen', () => {
     });
 
     const root = renderer!.root;
-    const flipbookBtn = root.findByProps({ accessibilityLabel: 'Thong’s Activity Recap 2026' });
+    const flipbookBtn = root.findByProps({ accessibilityLabel: 'Your Activity Recap 2026' });
     const carousel = root.findAllByType(ScrollView).find(scroll => scroll.props.horizontal);
     const cardLabels = carousel?.findAll(node => Boolean(node.props.accessibilityLabel))
       .map(node => node.props.accessibilityLabel);
-    expect(cardLabels?.[0]).toBe('Thong’s Activity Recap 2026');
+    expect(cardLabels?.[0]).toBe('Your Activity Recap 2026');
     expect(cardLabels).toContain('October 2026 Monthly');
     expect(carousel?.props.contentContainerStyle.alignItems).toBe('flex-end');
     const monthly = root.findByProps({ accessibilityLabel: 'October 2026 Monthly' });
