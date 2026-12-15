@@ -9,6 +9,7 @@ import TrainingScreen from '../src/screens/workout';
 import { hydrate, KEYS, type Persistence } from '../src/shared/storage';
 import { getHistory, saveHistory } from '../src/modules/history/history';
 import { getActiveTraining } from '../src/modules/training/training-service';
+import { saveProfilePreferences } from '../src/modules/profile/profile';
 import type { RootStackParamList } from '../src/shared/routes';
 import { usePreventRemove } from '@react-navigation/native';
 import { AppState } from 'react-native';
@@ -755,4 +756,28 @@ test('a workout whose planned session was removed says so before opening Check-i
   expect(mockNav.replace).not.toHaveBeenCalled();
   await click('Continue');
   expect(mockNav.replace).toHaveBeenCalledWith('CheckIn', { history: getHistory()[0].id, fromWorkout: true });
+});
+
+// QA 2026-12-15: with knees on the avoid list, Plan warned about this workout but the start list did not.
+test('the start list warns before a workout that loads an area to avoid', async () => {
+  const lower = getStore().listWorkouts().find(w => w.title === 'Lower-body foundations')!;
+  const upper = getStore().listWorkouts().find(w => w.title === 'Upper Body')!;
+  expect(app.root.findAllByProps({ testID: `start-caution-${lower.id}` })).toHaveLength(0);
+
+  await act(async () => { saveProfilePreferences({ avoidRegions: ['knees'] }); });
+  await reopenTraining();
+  expect(app.root.findAllByProps({ testID: `start-caution-${lower.id}` }).length).toBeGreaterThan(0);
+  expect(app.root.findAllByProps({ testID: `start-caution-${upper.id}` })).toHaveLength(0);
+
+  const tapDialog = async (testID: string) => act(async () => {
+    await app.root.findAll(n => n.props.testID === testID && typeof n.props.onPress === 'function')[0].props.onPress();
+  });
+  await click(lower.title);
+  expect(getActiveTraining()).toBeNull();
+  await tapDialog('start-caution-cancel');
+  expect(getActiveTraining()).toBeNull();
+
+  await click(lower.title);
+  await tapDialog('start-caution-confirm');
+  expect(getActiveTraining()?.workoutId).toBe(lower.id);
 });
