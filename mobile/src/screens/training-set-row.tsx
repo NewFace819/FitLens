@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { SetRecord } from '../modules/history/history-model';
 import { validSetValues, withBodyweightDefault, type SetValues, type TrainingSet } from '../modules/training/training-model';
 import {
@@ -10,6 +10,11 @@ import {
   parseSetInput,
 } from '../modules/training/set-input';
 import { colors } from '../ui/theme';
+
+/** Phones narrower than this (360 dp is common) get narrower kg/reps boxes; otherwise the
+ * "last time" column is about 48 dp, which splits "Camera" and cuts off last time's numbers. */
+const COMPACT_BELOW = 400;
+const useCompactTable = () => useWindowDimensions().width < COMPACT_BELOW;
 
 const durationText = (seconds: number | null | undefined) => seconds == null
   ? ''
@@ -55,7 +60,7 @@ function CameraChip({ title, disabled, onPress }: { title: string; disabled: boo
       hitSlop={6}
       onPress={onPress}
       style={[styles.camChip, disabled && styles.tickOff]}>
-      <Text style={styles.camText}>Camera</Text>
+      <Text style={styles.camText} numberOfLines={1} maxFontSizeMultiplier={1.2}>Camera</Text>
     </Pressable>
   );
 }
@@ -91,6 +96,7 @@ export default function TrainingSetRow({
   /** Opens Camera to count this set's reps. Hidden when absent, for done or timed sets. */
   onCamera?: () => void;
 }) {
+  const compact = useCompactTable();
   const [kg, setKg] = useState(set.kg?.toString() ?? '');
   const [reps, setReps] = useState(set.reps?.toString() ?? '');
   const [duration, setDuration] = useState(durationText(set.durationSec));
@@ -134,13 +140,13 @@ export default function TrainingSetRow({
   // Reps alone are enough: an empty kg completes as bodyweight (0 kg).
   const canComplete = parsed !== null && validSetValues(withBodyweightDefault(parsed), true);
   const editable = !locked && !set.done;
-  const field = [styles.cell, set.done && styles.cellDone, current && !set.done && styles.cellCurrent];
+  const field = [styles.cell, compact && styles.cellCompact, set.done && styles.cellDone, current && !set.done && styles.cellCurrent];
   return (
     <View style={[styles.row, set.done && styles.rowDone, current && !set.done && styles.rowCurrent]}>
       <View style={styles.line}>
         <Text style={styles.num}>{index + 1}</Text>
         <View style={styles.lastCol}>
-          <Text style={styles.last} numberOfLines={1}>{lastTimeText(last)}</Text>
+          <Text style={styles.last} numberOfLines={2}>{lastTimeText(last)}</Text>
           {onCamera && !set.done && !showDuration ? (
             <CameraChip title="Count reps with camera" disabled={locked} onPress={onCamera} />
           ) : null}
@@ -148,7 +154,7 @@ export default function TrainingSetRow({
         {showDuration ? (
           <TextInput
             accessibilityLabel={`Set ${index + 1} duration`}
-            style={[...field, styles.durationCell]}
+            style={[...field, compact ? styles.durationCompact : styles.durationCell]}
             editable={editable}
             value={duration}
             placeholder="m:ss"
@@ -206,16 +212,17 @@ export default function TrainingSetRow({
 
 /** Column titles, aligned with the row above. */
 export function SetTableHeader({ timed }: { timed: boolean }) {
+  const compact = useCompactTable();
   return (
     <View style={[styles.line, styles.header]}>
-      <Text style={[styles.th, styles.numHead]} numberOfLines={1}>SET</Text>
+      <Text style={[styles.th, styles.numHead]} numberOfLines={1} maxFontSizeMultiplier={1}>SET</Text>
       <Text style={[styles.th, styles.lastCol]}>LAST TIME</Text>
       {timed ? (
-        <Text style={[styles.th, styles.durationHead]}>TIME</Text>
+        <Text style={[styles.th, styles.durationHead, compact && styles.durationCompact]}>TIME</Text>
       ) : (
         <>
-          <Text style={[styles.th, styles.cellHead]}>KG</Text>
-          <Text style={[styles.th, styles.cellHead]}>REPS</Text>
+          <Text style={[styles.th, styles.cellHead, compact && styles.cellHeadCompact]}>KG</Text>
+          <Text style={[styles.th, styles.cellHead, compact && styles.cellHeadCompact]}>REPS</Text>
         </>
       )}
       <View style={styles.tickHead} />
@@ -224,6 +231,7 @@ export function SetTableHeader({ timed }: { timed: boolean }) {
 }
 
 const CELL = 62;
+const CELL_COMPACT = 48;
 const TICK = 40;
 const styles = StyleSheet.create({
   row: { borderRadius: 14, paddingVertical: 6, paddingHorizontal: 6, gap: 4 },
@@ -252,7 +260,10 @@ const styles = StyleSheet.create({
   },
   cellCurrent: { backgroundColor: colors.white, borderColor: colors.gold },
   cellDone: { borderColor: 'transparent', backgroundColor: 'transparent', color: colors.accent },
+  cellCompact: { width: CELL_COMPACT, fontSize: 16 },
+  cellHeadCompact: { width: CELL_COMPACT },
   durationCell: { width: CELL * 2 + 8 },
+  durationCompact: { width: CELL_COMPACT * 2 + 8 },
   cellHead: { width: CELL, textAlign: 'center' },
   durationHead: { width: CELL * 2 + 8, textAlign: 'center' },
   tickHead: { width: TICK },
