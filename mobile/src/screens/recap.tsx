@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { getCheckInContext } from '../modules/checkin/checkin';
+import { regionList } from '../modules/checkin/next-week';
 import { deleteCheckInPhoto, shareCheckInToFacebook } from '../modules/checkin/photo';
 import { DEFAULT_RPE, effortLevel } from '../modules/checkin/review-model';
 import {
@@ -90,6 +91,8 @@ export default function RecapScreen() {
   }
 
   const { entry, existing } = recap;
+  // Ask where it hurt only until the check-in says so.
+  const painAreas = existing?.discomfortRegions ?? [];
   const session = totals([entry]);
   const month = monthTotals(getHistory(), entry.date);
   const streak = getRhythm().streakWeeks;
@@ -173,7 +176,9 @@ export default function RecapScreen() {
         <Text style={type.title} accessibilityRole="header">{recap.title}</Text>
         {entry.stoppedByPain ? (
           <Text style={[styles.status, styles.pain]}>
-            Stopped for pain. Rest, and tell us where it hurt in the check-in.
+            {painAreas.length
+              ? `Stopped for pain: ${regionList(painAreas)}. Rest, and don’t train through it.`
+              : 'Stopped for pain. Rest, and tell us where it hurt in the check-in.'}
           </Text>
         ) : (
           <Text style={[styles.status, styles.done]}>✓ Complete</Text>

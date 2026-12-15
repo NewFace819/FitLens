@@ -251,3 +251,24 @@ test('a recap calls a set without weight "Body weight", not 0 kg', async () => {
   expect(shows('Set 1 · Body weight · 12 reps')).toBe(true);
   expect(shows('0 kg · 12 reps')).toBe(false);
 });
+
+// QA 2026-12-15: Recap kept asking where it hurt after the check-in had already answered.
+test('a pain-stopped recap names the area once the check-in has it', async () => {
+  const ASK = 'tell us where it hurt in the check-in';
+  await seed();
+  mockRecapId = 'hs-pain';
+  // Checked in, but no area picked: the question still stands.
+  await appendReviewDurable(buildReview({
+    historyId: 'hs-pain', rpe: 5, discomfort: [], scores: {}, note: '',
+  } as any));
+  await render(<RecapScreen />);
+  expect(shows(ASK)).toBe(true);
+  await act(async () => app.unmount());
+
+  await appendReviewDurable(buildReview({
+    historyId: 'hs-pain', rpe: 5, discomfort: [{ region: 'knees', severity: 'mild' }], scores: {}, note: '',
+  } as any));
+  await render(<RecapScreen />);
+  expect(shows('Stopped for pain: knees.')).toBe(true);
+  expect(shows(ASK)).toBe(false);
+});
