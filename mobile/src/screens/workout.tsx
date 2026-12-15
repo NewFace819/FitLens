@@ -22,17 +22,20 @@ import {
   getActiveTraining,
   saveActiveTraining,
 } from '../modules/training/training-service';
+import { getProfile } from '../modules/profile/profile';
 import { isDurationTarget, type TrainingAction } from '../modules/training/training-model';
 import { getExercise } from '../modules/workouts/exercises';
 import { getStore } from '../modules/workouts/store';
 import { getSession, getWeekSchedule } from '../modules/workouts/schedule';
 import { dayLabel, toDateKey, weekStartOf } from '../shared/dates';
+import { SAFETY_NOTICE } from '../shared/safety';
 import { storageReady } from '../shared/storage';
 import { Button, Divider, Screen, TopBar } from '../ui/components';
 import { ConfirmDialog } from '../ui/parts';
 import SafetyNotice from '../ui/safety-notice';
 import { colors, space, type } from '../ui/theme';
 import TrainingSetRow, { SetTableHeader } from './training-set-row';
+import { exerciseCaution } from './WorkoutsScreen';
 import ExerciseGuideButton from '../ui/exercise-guide';
 import { resolveMapping } from '../modules/insights/training-focus-model';
 import { plainLabels } from '../modules/workouts/plan-muscles';
@@ -66,6 +69,13 @@ function Pill({ title, glyph, tone, disabled, onPress }: {
     </Pressable>
   );
 }
+
+/** The same body warning Plan shows before adding a workout: areas to avoid that its exercises load. */
+const workoutCaution = (items: readonly { exerciseId: string }[]) =>
+  exerciseCaution(
+    { regions: [...new Set(items.flatMap(item => getExercise(item.exerciseId)?.regions ?? []))] },
+    { profile: getProfile().avoidRegions },
+  );
 
 /** "4:05", or "1:04:05" once past an hour. */
 const time = (ms: number) => {
@@ -315,6 +325,8 @@ export default function WorkoutScreen() {
   const [discarded, setDiscarded] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [endDialogOpen, setEndDialogOpen] = useState(false);
+  // Picked from the start list, but it loads an area the user avoids: ask once, never block.
+  const [cautionStart, setCautionStart] = useState<{ workout: string; message: string } | null>(null);
   useEffect(() => {
     if (discarded && !busy && pending === 0 && !session) {
       goBackOrHome(nav);
@@ -630,7 +642,7 @@ export default function WorkoutScreen() {
               />
             ))}
             <View style={styles.links}>
-              <Button title="Add set" trailing="+" variant="text" disabled={locked} onPress={() => act({ type: 'addSet' })} />
+              <Button title="Add set" trailing="+" variant="text" style={styles.addSet} disabled={locked} onPress={() => act({ type: 'addSet' })} />
               <Button
                 title={canUseLastSets ? 'Use last time' : 'No sets to reuse'}
                 variant="text"
@@ -704,17 +716,33 @@ export default function WorkoutScreen() {
               }}
             />
           ) : null}
-          {getStore().listWorkouts().map(workout => (
-            <Button
-              key={workout.id}
-              title={workout.title}
-              variant="secondary"
-              disabled={busy || !!initial.error || !storageReady()}
-              onPress={() => {
-                begin({ workout: workout.id });
-              }}
-            />
-          ))}
+          {getStore().listWorkouts().map(workout => {
+            const warn = workoutCaution(workout.items);
+            return (
+              <View key={workout.id} style={styles.startRow}>
+                <Button
+                  title={workout.title}
+                  variant="secondary"
+                  disabled={busy || !!initial.error || !storageReady()}
+                  onPress={() => {
+                    if (warn) {
+                      setCautionStart({
+                        workout: workout.id,
+                        message: `${workout.title} ${warn.summary.toLowerCase()}.`,
+                      });
+                      return;
+                    }
+                    begin({ workout: workout.id });
+                  }}
+                />
+                {warn ? (
+                  <Text style={styles.caution} testID={`start-caution-${workout.id}`}>
+                    ⚠ {warn.summary}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })}
           <Divider />
           <Text style={type.h2}>This week’s planned sessions</Text>
           {schedules.length ? (
@@ -801,7 +829,7 @@ export default function WorkoutScreen() {
         visible={unfinished !== null}
         eyebrow="UNFINISHED SETS"
         title={`${shownUnfinished.count} ${shownUnfinished.count === 1 ? 'set is' : 'sets are'} not completed`}
-        message={`You entered numbers but did not tap Complete set, so ${shownUnfinished.count === 1 ? 'it' : 'they'} will not be saved.`}
+        message={`You entered numbers but did not tap ✓ to complete ${shownUnfinished.count === 1 ? 'the set, so it' : 'the sets, so they'} will not be saved.`}
         cancelLabel="Go back"
         confirmLabel={shownUnfinished.next ? 'Skip and continue' : 'Finish without them'}
         cancelTestID="unfinished-cancel"
@@ -821,6 +849,24 @@ export default function WorkoutScreen() {
         confirmTestID="away-skip"
         onCancel={() => setAway(null)}
         onConfirm={skipAway}
+      />
+      <ConfirmDialog
+        visible={cautionStart !== null}
+        eyebrow="HEADS UP"
+        title="Heads up for your body"
+        message={cautionStart?.message ?? ''}
+        note={SAFETY_NOTICE}
+        cancelLabel="Cancel"
+        confirmLabel="Start anyway"
+        tone="caution"
+        cancelTestID="start-caution-cancel"
+        confirmTestID="start-caution-confirm"
+        onCancel={() => setCautionStart(null)}
+        onConfirm={() => {
+          const picked = cautionStart;
+          setCautionStart(null);
+          if (picked) begin({ workout: picked.workout });
+        }}
       />
       <ConfirmDialog
         visible={confirmDiscardOpen}
@@ -871,6 +917,9 @@ export default function WorkoutScreen() {
   );
 }
 const styles = StyleSheet.create({
+  startRow: { gap: 4 },
+  addSet: { gap: 6 },
+  caution: { ...type.caption, color: colors.danger, paddingHorizontal: space.sm },
   stack: { gap: space.md },
   footer: { gap: 8 },
   timerBar: { flexDirection: 'row', alignItems: 'center', gap: space.md },

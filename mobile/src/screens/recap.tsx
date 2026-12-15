@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { getCheckInContext } from '../modules/checkin/checkin';
+import { regionList } from '../modules/checkin/next-week';
 import { deleteCheckInPhoto, shareCheckInToFacebook } from '../modules/checkin/photo';
-import { DEFAULT_RPE, effortLevel } from '../modules/checkin/review-model';
+import { effortLevel } from '../modules/checkin/review-model';
 import {
   deleteHistoryBatchDurable,
   deleteReviewDurable,
@@ -33,8 +34,8 @@ function timeLabel(seconds: number): string {
 
 function setLabel(set: SetRecord): string {
   if (set.durationSec !== undefined) return timeLabel(set.durationSec);
-  if (set.kg === null) return `${set.reps} reps`;
-  return `${set.kg} kg · ${set.reps} reps`;
+  // A bodyweight set is saved as 0 kg; say it the way the workout's "last time" column does.
+  return `${set.kg ? `${set.kg} kg` : 'Body weight'} · ${plural(set.reps, 'rep')}`;
 }
 
 function RecapPhoto({ uri }: { uri: string }) {
@@ -90,27 +91,27 @@ export default function RecapScreen() {
   }
 
   const { entry, existing } = recap;
+  // Ask where it hurt only until the check-in says so.
+  const painAreas = existing?.discomfortRegions ?? [];
   const session = totals([entry]);
   const month = monthTotals(getHistory(), entry.date);
   const streak = getRhythm().streakWeeks;
-  const rpe = existing?.rpe ?? DEFAULT_RPE;
-  const level = effortLevel(rpe);
   const shareToFacebook = async () => {
-    if (sharing) return;
+    if (sharing || !existing) return;
     setSharing(true);
     setShareError('');
     try {
       await shareCheckInToFacebook({
         title: recap.title,
         dateLabel: shortDate(entry.date),
-        durationMin: Math.max(1, Math.round(entry.durationSec / 60)),
+        durationMin: Math.max(1, Math.floor(entry.durationSec / 60)),
         setCount: recap.setCount,
         exerciseCount: recap.exercises.length,
-        rpe,
-        effortName: level.name,
-        effortColor: effortColors[rpe - 1],
+        rpe: existing.rpe,
+        effortName: effortLevel(existing.rpe).name,
+        effortColor: effortColors[existing.rpe - 1],
         headline: entry.stoppedByPain ? 'Taking care of my body.' : 'A little stronger.',
-        photoUri: existing?.photoUri ?? null,
+        photoUri: existing.photoUri ?? null,
       });
     } catch {
       setShareError('Couldn’t open Facebook share. Please try again.');
@@ -173,7 +174,9 @@ export default function RecapScreen() {
         <Text style={type.title} accessibilityRole="header">{recap.title}</Text>
         {entry.stoppedByPain ? (
           <Text style={[styles.status, styles.pain]}>
-            Stopped for pain. Rest, and tell us where it hurt in the check-in.
+            {painAreas.length
+              ? `Stopped for pain: ${regionList(painAreas)}. Rest, and don’t train through it.`
+              : 'Stopped for pain. Rest, and tell us where it hurt in the check-in.'}
           </Text>
         ) : (
           <Text style={[styles.status, styles.done]}>✓ Complete</Text>
@@ -182,13 +185,16 @@ export default function RecapScreen() {
 
       {existing?.photoUri ? <RecapPhoto uri={existing.photoUri} /> : null}
 
-      <Button
-        title={sharing ? 'Preparing card…' : 'Share to Facebook'}
-        trailing="↗"
-        disabled={sharing}
-        style={styles.facebookBtn}
-        onPress={shareToFacebook}
-      />
+      {/* The card says "Check-in complete" and shows the effort, so it needs a real check-in. */}
+      {existing ? (
+        <Button
+          title={sharing ? 'Preparing card…' : 'Share to Facebook'}
+          trailing="↗"
+          disabled={sharing}
+          style={styles.facebookBtn}
+          onPress={shareToFacebook}
+        />
+      ) : null}
       {shareError ? <Text style={[type.caption, styles.shareError]}>{shareError}</Text> : null}
 
       <View style={styles.tiles}>

@@ -242,3 +242,68 @@ test('recap lets the user delete a check-in while keeping the workout', async ()
   expect(getReview('hs-fri')).toBeNull();
   expect(getHistory().some(h => h.id === 'hs-fri')).toBe(true);
 });
+
+// QA 2026-12-15: bodyweight sets read "0 kg · 12 reps" here but "Body weight × 12" in the workout.
+test('a recap calls a set without weight "Body weight", not 0 kg', async () => {
+  await seed();
+  mockRecapId = 'hs-oct';
+  await render(<RecapScreen />);
+  expect(shows('Set 1 · Body weight · 12 reps')).toBe(true);
+  expect(shows('0 kg · 12 reps')).toBe(false);
+});
+
+// QA 2026-12-15: Recap kept asking where it hurt after the check-in had already answered.
+test('a pain-stopped recap names the area once the check-in has it', async () => {
+  const ASK = 'tell us where it hurt in the check-in';
+  await seed();
+  mockRecapId = 'hs-pain';
+  // Checked in, but no area picked: the question still stands.
+  await appendReviewDurable(buildReview({
+    historyId: 'hs-pain', rpe: 5, discomfort: [], scores: {}, note: '',
+  } as any));
+  await render(<RecapScreen />);
+  expect(shows(ASK)).toBe(true);
+  await act(async () => app.unmount());
+
+  await appendReviewDurable(buildReview({
+    historyId: 'hs-pain', rpe: 5, discomfort: [{ region: 'knees', severity: 'mild' }], scores: {}, note: '',
+  } as any));
+  await render(<RecapScreen />);
+  expect(shows('Stopped for pain: knees.')).toBe(true);
+  expect(shows(ASK)).toBe(false);
+});
+
+// QA 2026-12-15: with the check-in skipped, the shared card still said "Check-in complete" and "Moderate · 5/10".
+test('a recap without a check-in does not offer the check-in card', async () => {
+  await seed();
+  mockRecapId = 'hs-oct';
+  await render(<RecapScreen />);
+  expect(shows('Not checked in yet')).toBe(true);
+  expect(shows('Share to Facebook')).toBe(false);
+  expect(shows('Add check-in')).toBe(true);
+});
+
+// QA 2026-12-15: 3 min 40 s read "3 min" in Recap and "4 min" on the card.
+test('the shared card shows the same minutes as the recap', async () => {
+  const { NativeModules } = require('react-native');
+  const shareMock = jest.fn(async () => 'facebook');
+  NativeModules.FitLensCheckInPhoto = { shareCheckInCard: shareMock };
+  try {
+    await saveHistory({
+      id: 'hs-220s', workoutId: 'tpl-full', sessionId: null,
+      date: '2026-11-27', durationSec: 220, stoppedByPain: false,
+      sets: [{ exerciseId: 'push-up', kg: 0, reps: 12 }],
+      completedAt: '2026-11-27T10:00:00.000Z',
+    });
+    await appendReviewDurable(buildReview({
+      historyId: 'hs-220s', rpe: 6, discomfort: [], scores: {}, note: '',
+    } as any));
+    mockRecapId = 'hs-220s';
+    await render(<RecapScreen />);
+    expect(shows('3 min')).toBe(true);
+    await press('Share to Facebook');
+    expect(shareMock).toHaveBeenCalledWith(expect.objectContaining({ durationMin: 3, rpe: 6 }));
+  } finally {
+    delete NativeModules.FitLensCheckInPhoto;
+  }
+});
