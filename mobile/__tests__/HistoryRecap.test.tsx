@@ -272,3 +272,38 @@ test('a pain-stopped recap names the area once the check-in has it', async () =>
   expect(shows('Stopped for pain: knees.')).toBe(true);
   expect(shows(ASK)).toBe(false);
 });
+
+// QA 2026-12-15: with the check-in skipped, the shared card still said "Check-in complete" and "Moderate · 5/10".
+test('a recap without a check-in does not offer the check-in card', async () => {
+  await seed();
+  mockRecapId = 'hs-oct';
+  await render(<RecapScreen />);
+  expect(shows('Not checked in yet')).toBe(true);
+  expect(shows('Share to Facebook')).toBe(false);
+  expect(shows('Add check-in')).toBe(true);
+});
+
+// QA 2026-12-15: 3 min 40 s read "3 min" in Recap and "4 min" on the card.
+test('the shared card shows the same minutes as the recap', async () => {
+  const { NativeModules } = require('react-native');
+  const shareMock = jest.fn(async () => 'facebook');
+  NativeModules.FitLensCheckInPhoto = { shareCheckInCard: shareMock };
+  try {
+    await saveHistory({
+      id: 'hs-220s', workoutId: 'tpl-full', sessionId: null,
+      date: '2026-11-27', durationSec: 220, stoppedByPain: false,
+      sets: [{ exerciseId: 'push-up', kg: 0, reps: 12 }],
+      completedAt: '2026-11-27T10:00:00.000Z',
+    });
+    await appendReviewDurable(buildReview({
+      historyId: 'hs-220s', rpe: 6, discomfort: [], scores: {}, note: '',
+    } as any));
+    mockRecapId = 'hs-220s';
+    await render(<RecapScreen />);
+    expect(shows('3 min')).toBe(true);
+    await press('Share to Facebook');
+    expect(shareMock).toHaveBeenCalledWith(expect.objectContaining({ durationMin: 3, rpe: 6 }));
+  } finally {
+    delete NativeModules.FitLensCheckInPhoto;
+  }
+});
