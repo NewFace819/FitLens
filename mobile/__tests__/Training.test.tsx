@@ -466,6 +466,7 @@ test('Done workout with typed but uncompleted sets asks first and loses nothing 
   await click('Done workout');
   expect(unfinishedDialogOpen()).toBe(true);
   expect(JSON.stringify(app.toJSON())).toContain('1 set is not completed');
+  expect(JSON.stringify(app.toJSON())).toContain('did not tap ✓ to complete the set, so it will not be saved');
   expect(getHistory()).toHaveLength(0);
 
   await pressTestId('unfinished-cancel');

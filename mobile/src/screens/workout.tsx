@@ -642,7 +642,7 @@ export default function WorkoutScreen() {
               />
             ))}
             <View style={styles.links}>
-              <Button title="Add set" trailing="+" variant="text" disabled={locked} onPress={() => act({ type: 'addSet' })} />
+              <Button title="Add set" trailing="+" variant="text" style={styles.addSet} disabled={locked} onPress={() => act({ type: 'addSet' })} />
               <Button
                 title={canUseLastSets ? 'Use last time' : 'No sets to reuse'}
                 variant="text"
@@ -829,7 +829,7 @@ export default function WorkoutScreen() {
         visible={unfinished !== null}
         eyebrow="UNFINISHED SETS"
         title={`${shownUnfinished.count} ${shownUnfinished.count === 1 ? 'set is' : 'sets are'} not completed`}
-        message={`You entered numbers but did not tap Complete set, so ${shownUnfinished.count === 1 ? 'it' : 'they'} will not be saved.`}
+        message={`You entered numbers but did not tap ✓ to complete ${shownUnfinished.count === 1 ? 'the set, so it' : 'the sets, so they'} will not be saved.`}
         cancelLabel="Go back"
         confirmLabel={shownUnfinished.next ? 'Skip and continue' : 'Finish without them'}
         cancelTestID="unfinished-cancel"
@@ -918,6 +918,7 @@ export default function WorkoutScreen() {
 }
 const styles = StyleSheet.create({
   startRow: { gap: 4 },
+  addSet: { gap: 6 },
   caution: { ...type.caption, color: colors.danger, paddingHorizontal: space.sm },
   stack: { gap: space.md },
   footer: { gap: 8 },
