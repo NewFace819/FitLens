@@ -33,8 +33,8 @@ function timeLabel(seconds: number): string {
 
 function setLabel(set: SetRecord): string {
   if (set.durationSec !== undefined) return timeLabel(set.durationSec);
-  if (set.kg === null) return `${set.reps} reps`;
-  return `${set.kg} kg · ${set.reps} reps`;
+  // A bodyweight set is saved as 0 kg; say it the way the workout's "last time" column does.
+  return `${set.kg ? `${set.kg} kg` : 'Body weight'} · ${plural(set.reps, 'rep')}`;
 }
 
 function RecapPhoto({ uri }: { uri: string }) {

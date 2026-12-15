@@ -242,3 +242,12 @@ test('recap lets the user delete a check-in while keeping the workout', async ()
   expect(getReview('hs-fri')).toBeNull();
   expect(getHistory().some(h => h.id === 'hs-fri')).toBe(true);
 });
+
+// QA 2026-12-15: bodyweight sets read "0 kg · 12 reps" here but "Body weight × 12" in the workout.
+test('a recap calls a set without weight "Body weight", not 0 kg', async () => {
+  await seed();
+  mockRecapId = 'hs-oct';
+  await render(<RecapScreen />);
+  expect(shows('Set 1 · Body weight · 12 reps')).toBe(true);
+  expect(shows('0 kg · 12 reps')).toBe(false);
+});
