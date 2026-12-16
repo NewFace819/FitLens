@@ -1,0 +1,24 @@
+{
+  "name": "fitlens-promo-video",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts FitLensPromo out/fitlens-promo.mp4 --codec=h264 --crf=18",
+    "still": "remotion still src/index.ts FitLensPromo",
+    "render:three": "remotion render src/index.ts FitLensThreePeople out/fitlens-three-people.mp4 --codec=h264 --crf=18",
+    "render:three-v2": "remotion render src/index.ts FitLensThreePeopleV2 out/fitlens-three-people-v2.mp4 --codec=h264 --crf=18",
+    "vo:three":"python generate_vo_three.py"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.290",
+    "@remotion/transitions": "^4.0.290",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.290"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.2"
+  }
+}
