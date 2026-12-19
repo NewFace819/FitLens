@@ -25,6 +25,9 @@ poc/rep_counter/models/*.task
 
 Progress.csv
 
+# Pitch demo raw captures & APKs (too large for git)
+pitch-demo/raw/
+
 # IDE & OS
 .vs/
 .idea/
