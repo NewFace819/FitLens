@@ -7,6 +7,7 @@ import {
   getWorkout,
   getSession,
   getWeekSchedule,
+  lightenWorkout,
   markSessionDoneDurable,
 } from '../workouts/schedule';
 import { completedSets } from './training-model';
@@ -105,7 +106,9 @@ export async function beginWorkout(
       throw new Error('Scheduled session no longer exists.');
     if (scheduled && params.workout && params.workout !== scheduled.workoutId)
       throw new Error('Workout and schedule do not match.');
-    const workout = getWorkout(scheduled?.workoutId ?? params.workout ?? '');
+    const template = getWorkout(scheduled?.workoutId ?? params.workout ?? '');
+    // A session planned after a hard or pain week runs with fewer sets (Plan's `light` flag).
+    const workout = template && scheduled?.light ? lightenWorkout(template, scheduled.light) : template;
     if (!workout || workout.items.some(item => !getExercise(item.exerciseId)))
       throw new Error('Workout is unavailable.');
     startInput = {

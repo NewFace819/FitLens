@@ -8,6 +8,7 @@
  *
  * Privacy: only goal, experience, numbers, enum lists and workout names are sent. No name, no email.
  * Safety: workouts are filtered here, again on the server, and every answer is checked here again.
+ * Lighter week: after a hard or pain check-in an answer heavier than the on-device week is dropped.
  */
 import { AI_WEEKLY_LIMIT } from '../../shared/config';
 import { EXPERIENCES } from '../../shared/constants';
@@ -145,6 +146,20 @@ export function buildRequest(draft: Draft, experience: string | undefined, candi
   };
 }
 
+/** Total load of a week of plan workouts once `light` sets are taken off each (draft-model.js loadOf). null = unknown workout. */
+function weekLoad(sessions: Draft['sessions'], light: 1 | 2): { seconds: number; effort: number } | null {
+  const total = { seconds: 0, effort: 0 };
+  for (const s of sessions) {
+    // Candidates are goal-tagged plan workouts, and only templates carry goals.
+    const w = (WorkoutModel.TEMPLATES as Workout[]).find(t => t.id === s.workoutId);
+    if (!w) return null;
+    const load = DraftModel.loadOf(DraftModel.lightenWorkout(w, light)) as { seconds: number; effort: number };
+    total.seconds += load.seconds;
+    total.effort += load.effort;
+  }
+  return total;
+}
+
 /** Checks the server answer against the request again; returns null if anything is off. */
 export function readResponse(body: unknown, draft: Draft, candidates: Candidate[], weekDates: string[], firstDay = 0): AiSuggestion | null {
   if (!body || typeof body !== 'object') return null;
@@ -165,6 +180,15 @@ export function readResponse(body: unknown, draft: Draft, candidates: Candidate[
   // Same rest-day rule as the on-device draft: a beginner never trains more than 2 days in a row.
   const offsets = sessions.map(s => weekDates.indexOf(s.date));
   if (DraftModel.longestRun(offsets) > DraftModel.maxRunFor(draft.profile.experience)) return null;
+  // After a hard or pain week the on-device draft is the lighter week: the workouts of a normal week,
+  // each with fewer sets. The AI may pick other workouts. If its week (with the same sets taken off)
+  // is heavier than the on-device one, in time or in sets x level, the on-device week stays.
+  const light = DraftModel.lightFor(draft.adjust.reason);
+  if (light) {
+    const mine = weekLoad(draft.sessions, light);
+    const theirs = weekLoad(sessions, light);
+    if (!mine || !theirs || theirs.seconds > mine.seconds || theirs.effort > mine.effort) return null;
+  }
   sessions.sort((a, z) => (a.date < z.date ? -1 : 1));
   return {
     draft: { ...draft, sessions },

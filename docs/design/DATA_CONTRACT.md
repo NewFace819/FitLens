@@ -185,7 +185,7 @@ File này **chỉ** định nghĩa phần dùng chung. Cấu trúc chi tiết c�
 
 **Trường tối thiểu mà người khác cần đọc** (phần giao nhau, người sở hữu có thể thêm trường nhưng không được bỏ các trường này):
 - `Profile`: `goal`, `experience`, `daysPerWeek`, `minutes`, `equipment`, `avoidRegions`. Mặc định khi chưa onboarding: `habit`, `new`, `3`, `30`, `[]`, `[]`.
-- `Session`: `id`, `workoutId`, `date`, `time`, `status`.
+- `Session`: `id`, `workoutId`, `date`, `time`, `status`. Trường tùy chọn `light` (`1` hoặc `2`): buổi được Plan xếp sau tuần nặng/đau, chạy với ít hơn `light` set (`lightenWorkout`, xem `WORKOUT_SCHEDULE_DESIGN.md` mục 5). Vắng mặt = tập đúng như workout ghi.
 - `HistoryEntry`: `id`, `sessionId`, `workoutId`, `date`, `durationSec`, `stoppedByPain`.
   Bản ghi mới có thể lưu `workoutTitle` theo tên lúc bắt đầu. Khi dừng vì đau, `stoppedExerciseId` là bài đang hiển thị để người dùng chọn khi check-in. Hai trường có thể vắng mặt trong bản ghi cũ.
 - `SetRecord` trong `HistoryEntry.sets` có `exerciseId` và số đo thực tế. Set theo số lần dùng `kg` và `reps`. Set theo thời gian dùng `durationSec`.

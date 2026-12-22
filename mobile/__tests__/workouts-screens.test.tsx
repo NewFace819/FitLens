@@ -11,7 +11,7 @@ import { getStore } from '../src/modules/workouts/store';
 import { getProfile, saveProfilePreferences } from '../src/modules/profile/profile';
 import { submitCheckIn } from '../src/modules/checkin/checkin';
 import { getNextWeekAdjustment } from '../src/modules/checkin/next-week';
-import PlanScreen, { adjustNote, overlappingSessions, type WeekAdjustment } from '../src/screens/PlanScreen';
+import PlanScreen, { adjustEffect, adjustNote, overlappingSessions, type WeekAdjustment } from '../src/screens/PlanScreen';
 import WorkoutsScreen from '../src/screens/WorkoutsScreen';
 import { hydrate, KEYS, localStorageView, write } from '../src/shared/storage';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -825,7 +825,9 @@ async function draftMinutes(tree: ReactTestRenderer.ReactTestRenderer) {
   try {
     await press(tree, 'build-week');
     await press(tree, 'preview-draft');
-    expect(spy).toHaveBeenCalledTimes(1);
+    // The first call is the draft itself. An easy week asks once more for the normal week, to say
+    // "a bit longer" only when the minutes really went up.
+    expect(spy).toHaveBeenCalled();
     return spy.mock.results[0].value!.adjust.minutes;
   } finally {
     spy.mockRestore();
@@ -841,7 +843,7 @@ test('check-in RPE 10 last week → a lighter week, with the reason from the che
   expect(await draftMinutes(tree)).toBeLessThan(45);
   const note = byId(tree, 'draft-adjust-note').props.children as string;
   expect(note).toContain('Last week felt very hard (average effort 10/10).');
-  expect(note).toContain('a bit shorter');
+  expect(note).toContain('Each workout this week has one set less.');
 });
 
 test('check-in RPE 2 last week → a slightly harder week', async () => {
@@ -876,13 +878,52 @@ test('areas with pain last week are ticked and locked for this week only, with a
   expect(checked(tree, 'avoid-knees')).toBe(true);
   await press(tree, 'preview-draft');
   expect(byId(tree, 'draft-adjust-note').props.children).toBe(
-    'You reported pain in your knees last week. This week has one session fewer and shorter workouts.',
+    'You reported pain in your knees last week. This week has one session fewer, and each workout has two sets less.',
   );
 });
 
 test('adjustNote falls back to a general reason when none comes with the adjustment', () => {
-  expect(adjustNote('hard')).toBe('Last week felt hard. This week’s workouts are a bit shorter.');
+  expect(adjustNote('hard')).toBe('Last week felt hard. Each workout this week has one set less.');
+  expect(adjustNote('pain')).toBe('You reported pain last week. This week has one session fewer, and each workout has two sets less.');
   expect(adjustNote('easy', '  ')).toBe('Last week felt easy. This week’s workouts are a bit longer.');
+});
+
+test('the adjust note says what really changed in this week', () => {
+  const facts = { fewerSessions: true, dose: 'sets' as const, longer: true };
+  // Two days a week already: a pain week cannot drop a session, so it does not say so.
+  expect(adjustEffect('pain', { ...facts, fewerSessions: false })).toBe('Each workout this week has two sets less.');
+  // Walks and cardio have timed blocks, not sets.
+  expect(adjustEffect('hard', { ...facts, dose: 'timed' })).toBe('Each workout this week is a few minutes shorter.');
+  expect(adjustEffect('pain', { ...facts, dose: 'mixed' })).toBe(
+    'This week has one session fewer, and each workout has two sets less or is a few minutes shorter.',
+  );
+  // An easy week that came out the same as a normal week says nothing.
+  expect(adjustEffect('easy', { ...facts, longer: false })).toBe('');
+  expect(adjustNote('easy', 'Last week felt easy.', { ...facts, longer: false })).toBe('');
+});
+
+test('a hard week shows the lighter minutes on the draft and on the planned sessions', async () => {
+  const { tree } = await render();
+  profile = { goal: 'strength', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] };
+  getAdjustment = () => ({ loadAdjust: -0.2, message: 'Last week felt very hard.' });
+  const store = getStore();
+  await press(tree, 'tab-plan');
+  await press(tree, 'build-week');
+  await press(tree, 'preview-draft');
+  const shown = tree.root.findAll(n => n.props.testID === 'draft-minutes' && typeof n.type === 'string').map(n => n.props.children as string);
+  expect(shown).toHaveLength(3);
+  for (const text of shown) expect(text).toMatch(/^about \d+ min · lighter$/);
+  await press(tree, 'apply-draft');
+  const planned = store.getWeekSchedule(store.weekStartOf(TODAY)!);
+  expect(planned.length).toBeGreaterThan(0);
+  for (const s of planned) {
+    expect(s.light).toBe(1);
+    const w = store.getWorkout(s.workoutId)!;
+    const lighter = store.estimateMinutes(store.lightenWorkout(w, 1));
+    expect(lighter).toBeLessThan(store.estimateMinutes(w));
+    const card = tree.root.findAll(n => n.props.testID === `session-${s.id}`)[0];
+    expect(JSON.stringify(card.findAllByType('Text' as any).map(t => t.props.children))).toContain(`${lighter} min · lighter`);
+  }
 });
 
 describe('Plan: AI week suggestion', () => {

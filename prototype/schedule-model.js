@@ -1,5 +1,7 @@
 /* Schedule model: Session[] in localStorage. Pure logic, no DOM. Pass the Storage object in.
-   Session = { id, workoutId, date 'YYYY-MM-DD', time 'HH:mm'|null, status 'planned'|'done'|'skipped' }
+   Session = { id, workoutId, date 'YYYY-MM-DD', time 'HH:mm'|null, status 'planned'|'done'|'skipped', light? 1|2 }
+   light: set by the draft after a hard (1) or pain (2) week; the workout is run with that many sets fewer
+   (draft-model.js lightenWorkout). Missing = the workout as written.
    Mutations return { ok:true, ... } or { ok:false, reason }, so the UI can explain a refusal. */
 (function(root){
 'use strict';
@@ -12,10 +14,12 @@ const C=CJS?require('./shared/constants.js'):root.FitLensConstants;
 const KEY='fitlens.sessions';
 const LEGACY_LIBRARY_TO_TEMPLATE={bodyweight:'tpl-bodyweight',upper:'tpl-upper-plan',lower:'tpl-lower-plan',core:'tpl-core',bands:'tpl-bands',walk:'tpl-walk',cardio:'tpl-cardio',full:'tpl-full-plan'};
 
+const isLight=v=>v===1||v===2;
 function cleanSession(raw){
  if(!raw||typeof raw.id!=='string'||!raw.id||typeof raw.workoutId!=='string'||!raw.workoutId||!Dates.isValidDate(raw.date))return null;
  const s={id:raw.id,workoutId:raw.workoutId,date:raw.date,time:Dates.isValidTime(raw.time)?raw.time:null,status:C.SessionStatus.includes(raw.status)?raw.status:'planned'};
  if(typeof raw.legacyKey==='string')s.legacyKey=raw.legacyKey;
+ if(isLight(raw.light))s.light=raw.light;
  return s;
 }
 const byWhen=(a,b)=>Dates.compare(a.date,b.date)||Dates.compare(a.time||'99:99',b.time||'99:99')||Dates.compare(a.id,b.id);
@@ -41,6 +45,7 @@ function createScheduleModel(storage,opts={}){
   if(time!==null&&!Dates.isValidTime(time))return {ok:false,reason:'invalidTime'};
   const list=read();if(clashes(list,data.date,time,null))return {ok:false,reason:'conflict'};
   const s={id:Ids.newId('ss'),workoutId:data.workoutId,date:data.date,time,status:'planned'};
+  if(isLight(data.light))s.light=data.light;
   list.push(s);return write(list)?{ok:true,session:copy(s)}:{ok:false,reason:'storage'};
  }
  function updateSession(id,patch={}){
@@ -68,6 +73,7 @@ function createScheduleModel(storage,opts={}){
     options.replace: first remove the target week's PLANNED sessions, so the target week ends up
     matching the source week instead of piling up. Done/skipped sessions are history and stay.
     Without it, sessions are added next to what is there and a timed clash is skipped.
+    The light flag is NOT copied: a lighter week answers one check-in, it should not repeat by copy.
     options.fromDate (YYYY-MM-DD, usually today): days before it are over, so nothing is copied onto
     them and replace leaves their sessions alone. Those copies count as skipped. */
  function copyWeek(fromWeek,toWeek,options={}){
@@ -87,7 +93,7 @@ function createScheduleModel(storage,opts={}){
   return write(list)?{ok:true,created:created.map(copy),skipped,removed}:{ok:false,reason:'storage'};
  }
  /* Puts a new plan into a week in ONE write: the week's planned sessions are replaced by `sessions`
-    ({workoutId,date,time}); done/skipped sessions stay. A new session outside the week, with an unknown
+    ({workoutId,date,time,light?}); done/skipped sessions stay. A new session outside the week, with an unknown
     workout or bad values, or clashing with one that stays, is skipped. If storage fails nothing changes,
     so the old plan is never lost half-way (unlike removing sessions one by one and then adding). */
  function replaceWeekPlan(weekStart,sessions){
@@ -100,7 +106,7 @@ function createScheduleModel(storage,opts={}){
    const time=s&&s.time!==undefined&&s.time!==null?s.time:null;
    if(!s||typeof s.workoutId!=='string'||!workoutExists(s.workoutId)||!Dates.isValidDate(s.date)||!inWeek(s.date)||
      (time!==null&&!Dates.isValidTime(time))||clashes(list,s.date,time,null)){skipped++;continue;}
-   const c={id:Ids.newId('ss'),workoutId:s.workoutId,date:s.date,time,status:'planned'};list.push(c);created.push(c);
+   const c={id:Ids.newId('ss'),workoutId:s.workoutId,date:s.date,time,status:'planned'};if(isLight(s.light))c.light=s.light;list.push(c);created.push(c);
   }
   return write(list)?{ok:true,created:created.map(copy),skipped,removed}:{ok:false,reason:'storage'};
  }
