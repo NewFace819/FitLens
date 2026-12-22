@@ -30,6 +30,7 @@ import {
   getNextSession,
   getWeekSchedule,
   getWorkout,
+  lightenWorkout,
 } from '../modules/workouts/schedule';
 import { getStore } from '../modules/workouts/store';
 import { supportsCameraExercise } from '../modules/camera/camera-session';
@@ -142,7 +143,9 @@ export default function HomeScreen({
         id: session.id,
         date: session.date,
         name: workout?.title ?? 'Workout',
-        minutes: workout ? getStore().estimateMinutes(workout) : undefined,
+        minutes: workout
+          ? getStore().estimateMinutes(session.light ? lightenWorkout(workout, session.light) : workout)
+          : undefined,
         exercises: workout?.items.length,
         time: session.time,
       };

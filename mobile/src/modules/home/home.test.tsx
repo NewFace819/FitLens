@@ -93,6 +93,24 @@ test('Home renders shared planned session and opens Workout with its session id'
   expect(mockNavigate).toHaveBeenCalledWith('Workout', { session: 'ss-home' });
   Renderer.act(() => tree!.unmount());
 });
+
+test.each([
+  { workoutId: 'tpl-bodyweight', light: undefined, minutes: 10 },
+  { workoutId: 'tpl-bodyweight', light: 1, minutes: 8 },
+  { workoutId: 'tpl-bodyweight', light: 2, minutes: 7 },
+  { workoutId: 'tpl-walk', light: 2, minutes: 9 },
+] as const)('Home shows $minutes min for $workoutId (light=$light)', async ({ workoutId, light, minutes }) => {
+  const day = toDateKey(new Date());
+  write(KEYS.sessions, [{ id: 'ss-home-light', workoutId, date: day, time: null, status: 'planned', light }]);
+  let tree!: Renderer.ReactTestRenderer;
+  await Renderer.act(async () => {
+    tree = Renderer.create(<Home healthAdapter={fakeHealth({})} />);
+  });
+  expect(tree.root.findAllByType(Text).map(node => node.props.children)).toContain(`${minutes} min · 3 exercises`);
+  Renderer.act(() => pinned(tree).props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith('Workout', { session: 'ss-home-light' });
+  Renderer.act(() => tree.unmount());
+});
 test('Home omits Saved on this day history list and Camera practice opens supported exercises', () => {
   let tree: Renderer.ReactTestRenderer;
   Renderer.act(() => {
