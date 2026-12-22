@@ -42,7 +42,8 @@ export function totals(entries: readonly HistoryEntry[]): Totals {
   }
   // Round once so 0.1 kg steps don't show float noise.
   return {
-    sessions: entries.length,
+    // A workout stopped before its first set stays in the list but is not a session (same rule as Rhythm).
+    sessions: entries.filter(entry => entry.sets.length > 0).length,
     sets,
     exercises: exercises.size,
     volumeKg: Math.round(volumeKg * 10) / 10,

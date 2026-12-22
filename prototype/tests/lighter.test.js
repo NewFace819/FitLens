@@ -16,7 +16,8 @@ const secs=w=>w.items.reduce((s,i)=>{const m=timed(i);return s+i.sets*((m?Number
 const sets=w=>w.items.reduce((n,i)=>n+i.sets,0);
 const L=w=>w.items.reduce((n,i)=>n+i.sets*Ex.getExercise(i.exerciseId).level,0);
 const load=list=>({n:list.length,sec:list.reduce((s,w)=>s+secs(w),0),L:list.reduce((s,w)=>s+L(w),0)});
-const week=(d,n)=>d.sessions.map(s=>n?Dr.lightenWorkout(byId[s.workoutId],n):byId[s.workoutId]);
+const week=d=>d.sessions.map(s=>Dr.sessionWorkout(byId[s.workoutId],s));
+const bare=s=>{const {extra,light,...rest}=s;return rest;};
 
 test('lightenWorkout: templates are not changed; same exercises in the same order; nothing drops below 1',()=>{
  const before=JSON.stringify(W.TEMPLATES);
@@ -66,23 +67,25 @@ test('EXHAUSTIVE: hard and pain weeks keep the normal week’s workouts, stay sa
   if(!N){nulls++;assert.equal(h1,null);assert.equal(h2,null);assert.equal(pain,null);continue;}drafts++;
   assert.ok(N.sessions.every(s=>!('light' in s)));
   // Same workouts on the same days as a normal week, each flagged.
-  for(const h of [h1,h2])assert.deepEqual(h.sessions,N.sessions.map(s=>({...s,light:1})));
+  for(const h of [h1,h2]){assert.deepEqual(h.sessions.map(bare),N.sessions.map(bare));assert.ok(h.sessions.every(s=>s.light===1));}
   assert.equal(pain.sessions.length,Math.max(2,daysPerWeek-1));
-  assert.deepEqual(pain.sessions.map(s=>s.workoutId),N.sessions.slice(0,pain.sessions.length).map(s=>s.workoutId));
+  // One session fewer means other weekdays, so which workouts follow each other can differ from a normal week;
+  // it starts with the same one, and the load checks below hold for all of them.
+  assert.equal(pain.sessions[0].workoutId,N.sessions[0].workoutId);assert.ok(pain.sessions.every(s=>!('extra' in s)));
   assert.ok(pain.sessions.every(s=>s.light===2));
   // Safety is untouched.
-  for(const w of [...week(h2,1),...week(pain,2)]){
+  for(const w of [...week(h2),...week(pain)]){
    assert.ok(!W.regionsOf(w).some(r=>avoidRegions.includes(r)),w.id);
    assert.ok(W.equipmentOf(w).every(e=>equipment.includes(e)),w.id);
   }
-  const ln=load(week(N)),lh=load(week(h2,1)),lp=load(week(pain,2));
+  const ln=load(week(N)),lh=load(week(h2)),lp=load(week(pain));
   assert.ok(lh.sec<ln.sec&&lh.L<=ln.L&&lh.n===ln.n,'hard is strictly lighter than normal');
   assert.ok(lp.sec<lh.sec&&lp.L<=lh.L&&lp.n<=lh.n,'pain is strictly lighter than hard');
  }
  assert.ok(drafts>0&&nulls>0,'both outcomes should occur: drafts '+drafts+', null '+nulls);
 });
 test('easy week: never fewer minutes than a normal week, and never a light flag',()=>{
- const mins=d=>d.sessions.reduce((n,s)=>n+W.estimateMinutes(byId[s.workoutId]),0);
+ const mins=d=>week(d).reduce((n,w)=>n+W.estimateMinutes(w),0);
  for(const goal of C.Goal)for(const experience of ['beginner','intermediate','advanced'])for(const daysPerWeek of [2,3,4,5])
  for(const equipment of subsets(['dumbbells','bands']))for(const avoidRegions of subsets([...C.Region]))for(const minutes of [10,30,60]){
   const p={goal,experience,daysPerWeek,equipment,avoidRegions,minutes},N=Dr.generateDraft(p,WEEK,workouts,0),easy=Dr.generateDraft(p,WEEK,workouts,0.1);

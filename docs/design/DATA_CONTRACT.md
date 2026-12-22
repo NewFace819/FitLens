@@ -22,7 +22,7 @@
 | `Goal` | `habit`, `strength`, `muscle`, `endurance` | Lấy từ `setup-plan-model.js` hiện có. |
 | `Experience` | `new`, `returning`, `regular` | Khớp `setup-plan-model.js` đang dùng. Thông xác nhận. |
 | `Place` | `home`, `gym` | Khớp `setup-plan-model.js`. Thêm giá trị khi UI thật sự cần. |
-| `SessionStatus` | `planned`, `done`, `skipped` | Chủ sở hữu: Hải. Buổi dừng vì đau vẫn là `done`, cờ `stoppedByPain` nằm ở `HistoryEntry`. |
+| `SessionStatus` | `planned`, `done`, `skipped` | Chủ sở hữu: Hải. Buổi dừng vì đau sau ít nhất 1 set vẫn là `done`, cờ `stoppedByPain` nằm ở `HistoryEntry`; dừng trước set đầu tiên là `skipped` (không tính là buổi tập ở History, Rhythm, Recap). |
 | `ActivityType` | `walk`, `run`, `cycle`, `swim`, `other` | Đỗ Huy. |
 | `Muscle` | `chest`, `back`, `shoulders`, `arms`, `legs`, `glutes`, `core` | **[ĐỀ XUẤT]** Nhóm cơ của bài tập, dùng cho training focus (Thông). |
 | `ExerciseFeedback` | `tooEasy`, `justRight`, `tooHard`, `painful` | **[ĐỀ XUẤT]** Phản hồi từng bài trong check-in (Tu xác nhận). |
@@ -185,7 +185,7 @@ File này **chỉ** định nghĩa phần dùng chung. Cấu trúc chi tiết c�
 
 **Trường tối thiểu mà người khác cần đọc** (phần giao nhau, người sở hữu có thể thêm trường nhưng không được bỏ các trường này):
 - `Profile`: `goal`, `experience`, `daysPerWeek`, `minutes`, `equipment`, `avoidRegions`. Mặc định khi chưa onboarding: `habit`, `new`, `3`, `30`, `[]`, `[]`.
-- `Session`: `id`, `workoutId`, `date`, `time`, `status`. Trường tùy chọn `light` (`1` hoặc `2`): buổi được Plan xếp sau tuần nặng/đau, chạy với ít hơn `light` set (`lightenWorkout`, xem `WORKOUT_SCHEDULE_DESIGN.md` mục 5). Vắng mặt = tập đúng như workout ghi.
+- `Session`: `id`, `workoutId`, `date`, `time`, `status`. Trường tùy chọn `light` (`1` hoặc `2`): buổi được Plan xếp sau tuần nặng/đau, chạy với ít hơn `light` set (`lightenWorkout`, xem `WORKOUT_SCHEDULE_DESIGN.md` mục 5). Vắng mặt = tập đúng như workout ghi. Trường tùy chọn `extra` (số nguyên `1`–`60`): số bước Plan cộng thêm để buổi tập đủ số phút người dùng chọn, mỗi bước là 1 set hoặc 1 phút của bài tính giờ (`extendWorkout`). `sessionWorkout` áp dụng `extra` trước rồi tới `light`.
 - `HistoryEntry`: `id`, `sessionId`, `workoutId`, `date`, `durationSec`, `stoppedByPain`.
   Bản ghi mới có thể lưu `workoutTitle` theo tên lúc bắt đầu. Khi dừng vì đau, `stoppedExerciseId` là bài đang hiển thị để người dùng chọn khi check-in. Hai trường có thể vắng mặt trong bản ghi cũ.
 - `SetRecord` trong `HistoryEntry.sets` có `exerciseId` và số đo thực tế. Set theo số lần dùng `kg` và `reps`. Set theo thời gian dùng `durationSec`.

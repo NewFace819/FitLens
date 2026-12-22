@@ -18,10 +18,11 @@ import {
   totals,
   weekHeading,
 } from '../modules/history/history-summary';
-import { getRhythm } from '../modules/rhythm/rhythm';
+import { activityTypes, getActivities } from '../modules/activity/activity';
+import { getMarkedDoneSessions, getRhythm } from '../modules/rhythm/rhythm';
 import { getWorkout } from '../modules/workouts/schedule';
 import { useAppNavigation } from '../navigation';
-import { dayLabel, toDateKey } from '../shared/dates';
+import { dayLabel, toDateKey, weekStartOf } from '../shared/dates';
 import { Button, Screen, TopBar } from '../ui/components';
 import { ConfirmDialog } from '../ui/parts';
 import { colors, radius, space, type } from '../ui/theme';
@@ -42,6 +43,36 @@ function entryDetail(entry: HistoryEntry): string {
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/** A line that is not a recorded workout: a run or walk, or a plan session marked as done by hand. */
+type OtherRow = { id: string; date: string; title: string; detail: string; durationSec: number; activity: boolean };
+
+function otherRows(): OtherRow[] {
+  return [
+    ...getActivities().map(a => ({
+      id: a.id,
+      date: a.date,
+      title: a.name || activityTypes[a.type],
+      detail: [
+        dayLabel(a.date),
+        formatDuration(a.durationSec),
+        a.distanceKm ? `${Math.round(a.distanceKm * 100) / 100} km` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      durationSec: a.durationSec,
+      activity: true,
+    })),
+    ...getMarkedDoneSessions().map(s => ({
+      id: s.id,
+      date: s.date,
+      title: getWorkout(s.workoutId)?.title ?? 'Workout',
+      detail: `${dayLabel(s.date)} · Marked as done in your plan`,
+      durationSec: 0,
+      activity: false,
+    })),
+  ];
 }
 
 function TrashIcon({ color = colors.ink }: { color?: string }) {
@@ -97,6 +128,7 @@ export default function HistoryScreen() {
 
   const entries = getHistory();
   const today = toDateKey(new Date());
+  const others = otherRows();
 
   const validSelected = selectedIds.filter(id => entries.some(e => e.id === id));
   const selectedSet = new Set(validSelected);
@@ -146,7 +178,7 @@ export default function HistoryScreen() {
     }
   };
 
-  if (entries.length === 0) {
+  if (entries.length === 0 && others.length === 0) {
     return (
       <Screen>
         <TopBar title="Workout history" />
@@ -164,6 +196,35 @@ export default function HistoryScreen() {
   }
 
   const month = monthTotals(entries, today);
+  const monthOthers = others.filter(row => row.date.startsWith(today.slice(0, 7)));
+  const monthWorkouts = month.sessions + monthOthers.filter(row => !row.activity).length;
+  const monthActivities = monthOthers.filter(row => row.activity).length;
+  const monthSec = month.durationSec + monthOthers.reduce((sum, row) => sum + row.durationSec, 0);
+  const counts = (workouts: number, activities: number) =>
+    [
+      workouts || !activities ? plural(workouts, 'workout') : null,
+      activities ? (activities === 1 ? '1 activity' : `${activities} activities`) : null,
+    ].filter(Boolean);
+  // Selecting is for deleting recorded workouts, so the other lines are left out while it is on.
+  const shownOthers = selecting ? [] : others;
+  const byWeek = groupByWeek(entries);
+  const weeks = [...new Set([...byWeek.map(w => w.weekStart), ...shownOthers.map(row => weekStartOf(row.date))])]
+    .sort((a, b) => b.localeCompare(a))
+    .map(weekStart => {
+      const group = byWeek.find(w => w.weekStart === weekStart);
+      const rows = shownOthers.filter(row => weekStartOf(row.date) === weekStart);
+      return {
+        weekStart,
+        workouts: (group?.totals.sessions ?? 0) + rows.filter(row => !row.activity).length,
+        activities: rows.filter(row => row.activity).length,
+        durationSec: (group?.totals.durationSec ?? 0) + rows.reduce((sum, row) => sum + row.durationSec, 0),
+        // Newest day first; on the same day recorded workouts come before the other lines (stable sort).
+        lines: [
+          ...(group?.entries ?? []).map(entry => ({ date: entry.date, entry, row: null })),
+          ...rows.map(row => ({ date: row.date, entry: null, row })),
+        ].sort((a, b) => b.date.localeCompare(a.date)),
+      };
+    });
   const streak = getRhythm(today).streakWeeks;
   const selectFooter = selecting ? (
     <View style={styles.footerBar}>
@@ -236,29 +297,39 @@ export default function HistoryScreen() {
         <View style={styles.card}>
           <Text style={type.eyebrow}>{`Your month in motion · ${month.month}`}</Text>
           <Text style={type.title} accessibilityRole="header">
-            {month.sessions ? plural(month.sessions, 'workout') : 'A fresh month'}
+            {monthWorkouts + monthActivities ? counts(monthWorkouts, monthActivities).join(' · ') : 'A fresh month'}
           </Text>
-          {month.sessions ? null : (
+          {monthWorkouts + monthActivities ? null : (
             <Text style={type.caption}>Your next workout starts this month’s count.</Text>
           )}
           <View style={styles.tiles}>
-            <StatTile label="Time well spent" value={formatDuration(month.durationSec)} />
+            <StatTile label="Time well spent" value={formatDuration(monthSec)} />
             <StatTile label="Weight lifted" value={formatKg(month.volumeKg)} />
             <StatTile label="Rhythm streak" value={plural(streak, 'week')} />
           </View>
         </View>
       ) : null}
 
-      {groupByWeek(entries).map(week => (
+      {weeks.map(week => (
         <View key={week.weekStart} style={styles.week}>
           <Text style={type.eyebrow}>
             {[
               weekHeading(week.weekStart, today),
-              plural(week.totals.sessions, 'workout'),
-              formatDuration(week.totals.durationSec),
+              ...counts(week.workouts, week.activities),
+              formatDuration(week.durationSec),
             ].join(' · ')}
           </Text>
-          {week.entries.map(entry => {
+          {week.lines.map(({ entry, row }) => {
+            if (!entry) {
+              return (
+                <View key={row.id} testID={`history-other-${row.id}`} style={styles.row} accessible>
+                  <View style={styles.rowText}>
+                    <Text style={type.h3}>{row.title}</Text>
+                    <Text style={type.caption}>{row.detail}</Text>
+                  </View>
+                </View>
+              );
+            }
             const title = entryTitle(entry);
             const detail = entryDetail(entry);
             const photoUri = getReview(entry.id)?.photoUri;

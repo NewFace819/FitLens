@@ -197,7 +197,7 @@ function SkiaActiveCell({
 export function MorphingActivitiesCard({
   recap,
   visible = true,
-  allowSampleMoments = true,
+  allowSampleMoments = false,
   onSelectDay,
   onOpenWorkoutRecap,
   onOpenMoment,

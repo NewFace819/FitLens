@@ -35,7 +35,7 @@ test('volume is weight × reps; bodyweight, missing kg and timed sets add nothin
 
 test('totals add sessions, sets, distinct exercises, volume, time and pain stops', () => {
   expect(totals([entry('a', '2026-11-23'), entry('b', '2026-11-25', { stoppedByPain: true, sets: [] })])).toEqual({
-    sessions: 2,
+    sessions: 1, // stopped before the first set: its time counts, but it is not a session
     sets: 4,
     exercises: 3,
     volumeKg: 225,

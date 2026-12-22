@@ -86,21 +86,29 @@ export type MonthSummary = {
   activeDays: number;
 };
 
+/** Stopped for pain before the first set: kept in History, but not a workout there or in Rhythm, so not here either. */
+const isWorkout = (e: HistoryEntry) => e.sets.length > 0 || !e.stoppedByPain;
+
 export type RecapCarouselMonth = Pick<MonthSummary, 'monthKey' | 'monthName' | 'year'> & {
   hasData: boolean;
   sample?: boolean;
+  /** The current month: its recap counts up to today. */
+  soFar?: boolean;
 };
 
+/** Seven months, newest first, from the current one ("so far") back. */
 export function getRecapCarouselMonths(
   currentMonthKey: MonthKey,
   completedMonths: readonly MonthSummary[],
   fixtureMonth?: MonthSummary | null,
+  currentHasData = false,
 ): RecapCarouselMonth[] {
   const anchor = fixtureMonth?.monthKey ?? currentMonthKey;
   const year = Number(anchor.slice(0, 4));
-  const monthIndex = Number(anchor.slice(5, 7)) - (fixtureMonth ? 1 : 2);
+  const monthIndex = Number(anchor.slice(5, 7)) - 1;
   const available = new Set(completedMonths.map((month) => month.monthKey));
   if (fixtureMonth) available.add(fixtureMonth.monthKey);
+  else if (currentHasData) available.add(currentMonthKey);
 
   return Array.from({ length: 7 }, (_, offset) => {
     const date = new Date(Date.UTC(year, monthIndex - offset, 1));
@@ -110,6 +118,7 @@ export function getRecapCarouselMonths(
       monthName: MONTH_NAMES[date.getUTCMonth()],
       year: date.getUTCFullYear(),
       hasData: available.has(monthKey),
+      ...(!fixtureMonth && monthKey === currentMonthKey ? { soFar: true } : {}),
     };
   });
 }
@@ -470,7 +479,7 @@ export function getValidHistory(
 ): HistoryEntry[] {
   const todayKey = toDateKey(now);
   return entries.filter(
-    (e) => isDateKey(e.date) && e.date <= todayKey,
+    (e) => isDateKey(e.date) && e.date <= todayKey && isWorkout(e),
   );
 }
 
@@ -506,7 +515,7 @@ export function getThisMonthSummary(
   const monthName = MONTH_NAMES[month - 1] ?? '';
 
   const monthEntries = entries.filter(
-    (e) => isDateKey(e.date) && e.date.startsWith(currentMonthKey) && e.date <= todayKey,
+    (e) => isDateKey(e.date) && e.date.startsWith(currentMonthKey) && e.date <= todayKey && isWorkout(e),
   );
 
   const monthActivities = activities.filter(
@@ -1196,7 +1205,7 @@ function computeEnergyBreakdown(
   let previousComparison: EnergyComparison | null = null;
   if (compareKey) {
     const prevEntries = allEntries.filter(
-      (e) => isDateKey(e.date) && e.date.startsWith(compareKey) && e.date <= todayKey,
+      (e) => isDateKey(e.date) && e.date.startsWith(compareKey) && e.date <= todayKey && isWorkout(e),
     );
     const prevActivities = allActivities.filter(
       (a) => isDateKey(a.date) && a.date.startsWith(compareKey) && a.date <= todayKey,
@@ -1296,7 +1305,7 @@ export function getMonthlyRecap(
 
   // Month entries up to today
   const monthEntries = entries.filter(
-    (e) => isDateKey(e.date) && e.date.startsWith(monthKey) && e.date <= todayKey,
+    (e) => isDateKey(e.date) && e.date.startsWith(monthKey) && e.date <= todayKey && isWorkout(e),
   );
 
   const monthActivities = activities.filter(
@@ -1547,7 +1556,7 @@ export function getMonthlyRecap(
   // Comparison against same month last year, or latest prior month with recorded duration
   const sumDurationForMonth = (targetKey: string): number => {
     const wSec = entries
-      .filter((e) => isDateKey(e.date) && e.date.startsWith(targetKey) && e.date <= todayKey)
+      .filter((e) => isDateKey(e.date) && e.date.startsWith(targetKey) && e.date <= todayKey && isWorkout(e))
       .reduce((sum, e) => sum + (Number.isSafeInteger(e.durationSec) && e.durationSec > 0 ? e.durationSec : 0), 0);
     const aSec = activities
       .filter((a) => isDateKey(a.date) && a.date.startsWith(targetKey) && a.date <= todayKey)
@@ -1564,7 +1573,7 @@ export function getMonthlyRecap(
   } else {
     const earlierKeys = new Set<string>();
     for (const e of entries) {
-      if (isDateKey(e.date) && e.date <= todayKey) {
+      if (isDateKey(e.date) && e.date <= todayKey && isWorkout(e)) {
         const k = e.date.slice(0, 7);
         if (k < monthKey) earlierKeys.add(k);
       }

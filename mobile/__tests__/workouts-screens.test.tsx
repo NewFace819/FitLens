@@ -159,7 +159,7 @@ test('Plan tab: build a week, apply it, then mark one done and remove one', asyn
 
   await press(tree, unique[0]);
   await press(tree, 'mark-done');
-  expect(byId(tree, 'plan-status').props.children).toBe('Marked as done.');
+  expect(byId(tree, 'plan-status').props.children).toBe('Marked as done. It counts for your weekly goal; start a workout to record sets and time.');
 
   await press(tree, unique[1]);
   await press(tree, 'remove-session');
@@ -843,7 +843,7 @@ test('check-in RPE 10 last week → a lighter week, with the reason from the che
   expect(await draftMinutes(tree)).toBeLessThan(45);
   const note = byId(tree, 'draft-adjust-note').props.children as string;
   expect(note).toContain('Last week felt very hard (average effort 10/10).');
-  expect(note).toContain('Each workout this week has one set less.');
+  expect(note).toContain('Each workout this week has fewer sets or is a few minutes shorter.');
 });
 
 test('check-in RPE 2 last week → a slightly harder week', async () => {
@@ -878,7 +878,7 @@ test('areas with pain last week are ticked and locked for this week only, with a
   expect(checked(tree, 'avoid-knees')).toBe(true);
   await press(tree, 'preview-draft');
   expect(byId(tree, 'draft-adjust-note').props.children).toBe(
-    'You reported pain in your knees last week. This week has one session fewer, and each workout has two sets less.',
+    'You reported pain in your knees last week. This week has one session fewer, and each workout has fewer sets.',
   );
 });
 
@@ -919,8 +919,8 @@ test('a hard week shows the lighter minutes on the draft and on the planned sess
   for (const s of planned) {
     expect(s.light).toBe(1);
     const w = store.getWorkout(s.workoutId)!;
-    const lighter = store.estimateMinutes(store.lightenWorkout(w, 1));
-    expect(lighter).toBeLessThan(store.estimateMinutes(w));
+    const lighter = store.estimateMinutes(store.sessionWorkout(w, s));
+    expect(lighter).toBeLessThan(store.estimateMinutes(store.sessionWorkout(w, { extra: s.extra })));
     const card = tree.root.findAll(n => n.props.testID === `session-${s.id}`)[0];
     expect(JSON.stringify(card.findAllByType('Text' as any).map(t => t.props.children))).toContain(`${lighter} min · lighter`);
   }

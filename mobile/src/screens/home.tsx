@@ -25,12 +25,12 @@ import { StepsScreen } from '../modules/home/StepsView';
 import { Button, styles as s, colors } from '../modules/home/primitives';
 import { getHistory } from '../modules/history/history';
 import { getProfile } from '../modules/profile/profile';
-import { getRhythm } from '../modules/rhythm/rhythm';
+import { getMarkedDoneSessions, getRhythm } from '../modules/rhythm/rhythm';
 import {
   getNextSession,
   getWeekSchedule,
   getWorkout,
-  lightenWorkout,
+  sessionWorkout,
 } from '../modules/workouts/schedule';
 import { getStore } from '../modules/workouts/store';
 import { supportsCameraExercise } from '../modules/camera/camera-session';
@@ -144,15 +144,22 @@ export default function HomeScreen({
         date: session.date,
         name: workout?.title ?? 'Workout',
         minutes: workout
-          ? getStore().estimateMinutes(session.light ? lightenWorkout(workout, session.light) : workout)
+          ? getStore().estimateMinutes(sessionWorkout(workout, session))
           : undefined,
         exercises: workout?.items.length,
         time: session.time,
       };
     });
   const todayKey = toDateKey(new Date());
-  const latestToday = history.find(h => h.date === todayKey);
-  const doneToday = latestToday ? { historyId: latestToday.id } : null;
+  // Prefer a workout with sets; one stopped for pain before its first set is not "done", but it did happen.
+  const historyToday = history.filter(h => h.date === todayKey);
+  const latestToday = historyToday.find(h => h.sets.length > 0) ?? historyToday[0];
+  const markedDone = getMarkedDoneSessions();
+  const doneToday = latestToday
+    ? { historyId: latestToday.id, stoppedForPain: latestToday.stoppedByPain }
+    : markedDone.some(session => session.date === todayKey)
+      ? { historyId: null }
+      : null;
   const upNext = next ? { name: getWorkout(next.workoutId)?.title ?? 'Workout', date: next.date } : null;
   const step = nextStep({
     date,
@@ -226,11 +233,10 @@ export default function HomeScreen({
           onAccount={() => nav.navigate('Profile')}
           entries={records}
           plans={plans}
-          workouts={history.map(h => ({
-            date: h.date,
-            durationSec: h.durationSec,
-            sets: h.sets.length,
-          }))}
+          workouts={[
+            ...history.map(h => ({ date: h.date, durationSec: h.durationSec, sets: h.sets.length })),
+            ...activities.map(a => ({ date: a.date, durationSec: a.durationSec, sets: 0, kind: 'activity' as const })),
+          ]}
           date={date}
           onDateChange={setDate}
           inProgress={inProgress}

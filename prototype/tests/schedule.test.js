@@ -64,6 +64,11 @@ test('reopenSession puts a done session back to planned and leaves others alone'
  assert.equal(m.reopenSession(a.id).status,'planned');
  assert.equal(m.getSession(a.id).status,'planned');
  assert.equal(m.reopenSession('ss-none'),null);
+ // Stopped before the first set: skipped, never done; reopening puts it back; a done session stays done.
+ assert.equal(m.markSessionSkipped(a.id).status,'skipped');assert.equal(m.getSession(a.id).status,'skipped');
+ assert.equal(m.reopenSession(a.id).status,'planned');
+ m.markSessionDone(a.id);assert.equal(m.markSessionSkipped(a.id).status,'done');
+ assert.equal(m.markSessionSkipped('ss-none'),null);
 });
 test('getNextSession: before first, between, after last, done ones skipped, past time today skipped',()=>{
  const {m}=fresh();

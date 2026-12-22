@@ -12,6 +12,7 @@ import { shortDate } from '../../shared/dates';
 import { Mascot } from '../mascot/MascotView';
 import { Activity as Entry } from '../activity/activity';
 import { addDays, weekStartOf, toDateKey } from '../../shared/dates';
+import { formatDuration } from '../history/history-summary';
 import { quietDayLine } from './next-step';
 const today = () => toDateKey(new Date());
 export type HomeDestination = 'workouts' | 'plan' | 'steps';
@@ -23,7 +24,8 @@ export type HomePlan = {
   exercises?: number;
   time?: string | null;
 };
-export type WorkoutMetric = { date: string; durationSec: number; sets: number };
+/** A workout or an activity; an activity (run, walk…) has no sets. */
+export type WorkoutMetric = { date: string; durationSec: number; sets: number; kind?: 'activity' };
 /** A workout that was started and not finished yet (shown on today's card before any schedule). */
 export type HomeInProgress = { title: string; detail: string };
 const stepsCard = {
@@ -59,7 +61,8 @@ export function ActivitySection({
   const metricCards = [
     [
       'Workout Time',
-      Math.round(recorded.reduce((n, w) => n + w.durationSec, 0) / 60),
+      // Rounded down, as in History, so the two never disagree.
+      Math.floor(recorded.reduce((n, w) => n + w.durationSec, 0) / 60),
       'min',
     ],
     ['Sets completed', recorded.reduce((n, w) => n + w.sets, 0), 'sets'],
@@ -212,7 +215,7 @@ export function HomeScreen({
   week?: HomeWeek;
   onRhythm?: () => void;
   next?: { name: string; date: string } | null;
-  doneToday?: { historyId: string } | null;
+  doneToday?: { historyId: string | null; stoppedForPain?: boolean } | null;
   /** Today's real steps from Health Connect (absent in previews: the labelled sample shows). */
   steps?: TodaySteps;
   stepsHistory?: StepsByDate;
@@ -239,7 +242,13 @@ export function HomeScreen({
     month: 'short',
     day: 'numeric',
   });
-  const quiet = quietDayLine({ date, today: todayKey, doneToday, next });
+  const quiet = quietDayLine({
+    date,
+    today: todayKey,
+    doneToday,
+    next,
+    activitiesToday: workouts.filter(w => w.date === todayKey && w.kind === 'activity').length,
+  });
   const eyebrow = live
     ? 'In progress'
     : planned
@@ -470,7 +479,8 @@ export function HomeScreen({
                 Also scheduled today: {planned.name}
               </Text>
             )}
-            {isPast &&
+            {/* Today too: a run saved a minute ago has to show up somewhere. */}
+            {!isFuture &&
               records.map(e => (
                 <View
                   key={e.id}
@@ -481,7 +491,7 @@ export function HomeScreen({
                   }}
                 >
                   <Text style={{ color: colors.ink, fontSize: 15, fontWeight: '600' }}>{e.name}</Text>
-                  <Text style={s.body}>{Math.round(e.durationSec / 60)} min</Text>
+                  <Text style={s.body}>{formatDuration(e.durationSec)}</Text>
                 </View>
               ))}
           </>

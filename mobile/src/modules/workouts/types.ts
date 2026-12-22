@@ -38,11 +38,15 @@ export type Session = {
   status: SessionStatus;
   /** Set by the plan after a hard or pain week: the workout runs with this many sets fewer. Missing = as written. */
   light?: Light;
+  /** Set by the plan so the session fills the minutes the user chose: steps added (a set, or a minute of a timed block). Missing = as written. */
+  extra?: number;
 };
+/** The part of a session that changes how its workout runs. */
+export type SessionDose = Pick<Session, 'light' | 'extra'>;
 
 export type Profile = {
   goal: Goal;
-  /** beginner → shortest suitable workouts first; intermediate/advanced → the longest that fit. */
+  /** Sets how far a session can be extended towards `minutes`: beginner up to 3 sets per exercise, others up to 4. */
   experience?: 'beginner' | 'intermediate' | 'advanced';
   daysPerWeek: 2 | 3 | 4 | 5;
   minutes: number;
@@ -55,7 +59,7 @@ export type Draft = {
   weekStart: string;
   profile: Profile;
   adjust: DraftAdjust;
-  sessions: { workoutId: string; date: string; time: string | null; light?: Light }[];
+  sessions: { workoutId: string; date: string; time: string | null; light?: Light; extra?: number }[];
   /** Sessions wanted that didn't fit: those days of the week are already over, or (restLimited) they would break the rest-day rule. */
   missedDays?: number;
   /** Some sessions were dropped so a beginner never trains more than 2 days in a row (3 for others). */
@@ -75,11 +79,12 @@ export type AppStore = {
   updateSession(id: string, patch: { date?: string; time?: string | null }): { ok: true; session: Session } | { ok: false; reason: string };
   deleteWorkout(id: string): { ok: boolean; reason?: string; count?: number };
   getWeekSchedule(weekStart: string): Session[];
+  listSessions(): Session[];
   getNextSession(now?: Date): Session | null;
-  addSession(data: { workoutId: string; date: string; time?: string | null; light?: Light }): { ok: true; session: Session } | { ok: false; reason: string };
+  addSession(data: { workoutId: string; date: string; time?: string | null; light?: Light; extra?: number }): { ok: true; session: Session } | { ok: false; reason: string };
   removeSession(id: string): boolean;
   markSessionDone(id: string): Session | null;
-  /** Undo of markSessionDone: a done session goes back to planned. null = not found. */
+  /** Undo of markSessionDone: a done (or skipped) session goes back to planned. null = not found. */
   reopenSession(id: string): Session | null;
   /** replace: remove the target week's planned sessions first (done ones stay). `removed` counts them.
    * fromDate: nothing is copied onto, or removed from, days before it (they are over). */
@@ -87,6 +92,8 @@ export type AppStore = {
   estimateMinutes(w: Pick<Workout, 'items'>): number;
   /** A lighter copy (the workout passed in is not changed): `light` sets fewer in total, timed blocks `light` minutes shorter. */
   lightenWorkout(workout: Workout, light?: Light): Workout;
+  /** A copy of the workout as this session runs it: `extra` steps added, then `light` sets taken off. */
+  sessionWorkout(workout: Workout, session: SessionDose): Workout;
   weekStartOf(date: string): string | null;
   weekDates(weekStart: string): string[];
   addDays(date: string, n: number): string | null;

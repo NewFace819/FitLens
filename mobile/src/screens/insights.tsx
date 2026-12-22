@@ -39,9 +39,11 @@ import {
 
 export interface InsightsScreenProps {
   fixtureMonth?: MonthSummary | null;
+  /** Design previews only: the made-up October recap and yearly story. The app shows the user's own numbers. */
+  sampleRecaps?: boolean;
 }
 
-export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {}) {
+export default function InsightsScreen({ fixtureMonth, sampleRecaps = false }: InsightsScreenProps = {}) {
   const storageVersion = useStore();
   const nav = useAppNavigation();
 
@@ -103,11 +105,15 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     (monthKey: string) => getMonthlyRecap(monthKey, history, activities, now),
     [history, activities, now],
   );
-  const showOctoberSample = !fixtureMonth && !completedMonths.some(
+  const showOctoberSample = sampleRecaps && !fixtureMonth && !completedMonths.some(
     month => month.monthKey === OCTOBER_SAMPLE_CARD.monthKey,
   );
+  const currentHasData = useMemo(
+    () => (readMonthlyRecap(currentMonthKey)?.totalSessions ?? 0) > 0,
+    [readMonthlyRecap, currentMonthKey],
+  );
   const recapMonths = useMemo(() => {
-    const months = getRecapCarouselMonths(currentMonthKey, completedMonths, fixtureMonth);
+    const months = getRecapCarouselMonths(currentMonthKey, completedMonths, fixtureMonth, currentHasData);
     if (!showOctoberSample) return months;
     if (!months.some(month => month.monthKey === OCTOBER_SAMPLE_CARD.monthKey)) {
       return [OCTOBER_SAMPLE_CARD, ...months];
@@ -115,7 +121,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
     return months.map(month =>
       month.monthKey === OCTOBER_SAMPLE_CARD.monthKey ? OCTOBER_SAMPLE_CARD : month,
     );
-  }, [currentMonthKey, completedMonths, fixtureMonth, showOctoberSample]);
+  }, [currentMonthKey, completedMonths, fixtureMonth, currentHasData, showOctoberSample]);
   const isOctoberSample = showOctoberSample && selectedMonthKey === OCTOBER_SAMPLE_CARD.monthKey;
   const useReferenceFixture = fixtureMonth === REFERENCE_07_FIXTURE_SUMMARY;
   const openChat = (context?: InsightsChatContext) => {
@@ -165,12 +171,12 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
     return {
-      flipbookFrames: buildFlipbookMoments(recaps, true),
+      flipbookFrames: buildFlipbookMoments(recaps, sampleRecaps),
       yearlyMoments: buildYearlyMoments(recaps),
       yearlyEnergy: collectYearlyEnergy(recaps),
       activityTotal: recaps.reduce((total, recap) => total + recap.totalSessions, 0),
     };
-  }, [currentMonthKey, currentYear, completedMonths, useReferenceFixture, readMonthlyRecap, now]);
+  }, [currentMonthKey, currentYear, completedMonths, useReferenceFixture, readMonthlyRecap, now, sampleRecaps]);
 
   const yearlyWorkouts = useMemo(() => {
     if (!flipbookVisible) return undefined;
@@ -268,7 +274,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
         energy={yearlyEnergy}
         workouts={yearlyWorkouts}
         givenName={recapName}
-        demoIntro
+        demoIntro={sampleRecaps}
         onClose={() => setFlipbookVisible(false)}
       />
     </>

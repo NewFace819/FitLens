@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { AppStore, Draft, ExerciseInfo, GOALS, Goal, Light, REGIONS, Region, Session } from '../modules/workouts/types';
+import { AppStore, Draft, ExerciseInfo, GOALS, Goal, Light, REGIONS, Region, Session, SessionDose } from '../modules/workouts/types';
 import type { AiSuggestion } from '../modules/workouts/ai-plan';
 import { DEFAULT_PROFILE, DURATION_OPTIONS, EQUIPMENT_OPTIONS, EXPERIENCE_OPTIONS, SESSIONS_PER_WEEK_OPTIONS, type ProfilePreferencesPatch } from '../modules/profile/profile';
 import { EQUIPMENT, EXPERIENCES, isOneOf, type Equipment, type Experience } from '../shared/constants';
@@ -90,7 +90,7 @@ type PlanProps = {
 export function overlappingSessions(
   sessions: readonly Session[],
   target: { id: string | null; date: string; time: string | null; minutes: number },
-  minutesOf: (workoutId: string) => number,
+  minutesOf: (session: Session) => number,
 ): Session[] {
   if (target.time === null) return [];
   const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -99,7 +99,7 @@ export function overlappingSessions(
   return sessions.filter(s => {
     if (s.id === target.id || s.date !== target.date || s.time === null || s.status === 'skipped') return false;
     const otherStart = at(s.time);
-    return otherStart < end && start < otherStart + Math.max(1, minutesOf(s.workoutId));
+    return otherStart < end && start < otherStart + Math.max(1, minutesOf(s));
   });
 }
 
@@ -144,6 +144,8 @@ export type AdjustFacts = {
   fewerSessions: boolean;
   /** How the workouts got lighter: sets dropped, timed blocks shortened (walk, cardio), or some of each. */
   dose: 'sets' | 'timed' | 'mixed';
+  /** The workouts also lost sets that were there only to fill the chosen minutes, so it is more than one or two sets. */
+  fewer?: boolean;
   /** Easy week: the planned minutes really went up compared with a normal week. */
   longer: boolean;
 };
@@ -152,7 +154,7 @@ const DEFAULT_FACTS: AdjustFacts = { fewerSessions: true, dose: 'sets', longer: 
 /** What the draft changed, shown after Tu's reason. '' = nothing changed, so no note. */
 export function adjustEffect(reason: 'pain' | 'hard' | 'easy', facts: AdjustFacts = DEFAULT_FACTS): string {
   if (reason === 'easy') return facts.longer ? 'This week’s workouts are a bit longer.' : '';
-  const sets = reason === 'pain' ? 'two sets less' : 'one set less';
+  const sets = facts.fewer ? 'fewer sets' : reason === 'pain' ? 'two sets less' : 'one set less';
   const change =
     facts.dose === 'sets' ? `has ${sets}`
     : facts.dose === 'timed' ? 'is a few minutes shorter'
@@ -503,37 +505,42 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
 
   const counted = sessions.filter(s => s.status !== 'skipped');
   const doneCount = counted.filter(s => s.status === 'done').length;
-  /** Minutes as the session will really run: a `light` session (after a hard or pain week) has fewer sets. */
-  const minutesOf = (workoutId: string, light?: Light) => {
-    const w = store.getWorkout(workoutId);
-    return w ? store.estimateMinutes(light ? store.lightenWorkout(w, light) : w) : 0;
+  /** Minutes as the session will really run: longer to fill the chosen minutes (`extra`), fewer sets after a hard or pain week (`light`). */
+  const minutesOf = (session: SessionDose & { workoutId: string }) => {
+    const w = store.getWorkout(session.workoutId);
+    return w ? store.estimateMinutes(store.sessionWorkout(w, session)) : 0;
   };
-  const plannedMinutes = counted.reduce((n, s) => n + minutesOf(s.workoutId, s.light), 0);
+  const plannedMinutes = counted.reduce((n, s) => n + minutesOf(s), 0);
   // The draft's note: what really changed in this week (see AdjustFacts).
   const draftLight = lightOf(draft?.adjust?.reason);
+  // A lighter week is short on purpose and has its own note.
+  const draftShort =
+    !!draft && !draftLight && draft.sessions.some(s => minutesOf(s) < draft.adjust.minutes * 0.75);
   const adjustText = useMemo(() => {
     const reason = draft?.adjust?.reason;
     if (!draft || !reason) return '';
-    const mins = (id: string) => { const w = store.getWorkout(id); return w ? store.estimateMinutes(w) : 0; };
-    const total = (d: Draft) => d.sessions.reduce((n, s) => n + mins(s.workoutId), 0);
+    const mins = (s: Draft['sessions'][number]) => {
+      const w = store.getWorkout(s.workoutId);
+      return w ? store.estimateMinutes(store.sessionWorkout(w, s)) : 0;
+    };
+    const total = (d: Draft) => d.sessions.reduce((n, s) => n + mins(s), 0);
     const setsOf = (w: { items: { sets: number }[] }) => w.items.reduce((n, i) => n + i.sets, 0);
     const kinds = new Set(draft.sessions.map(s => {
       const w = store.getWorkout(s.workoutId);
       return w && setsOf(store.lightenWorkout(w, draftLight)) < setsOf(w) ? 'sets' : 'timed';
     }));
-    const normal = reason === 'easy'
-      ? store.generateDraft(draft.profile, draft.weekStart, 0, { fromDate: todayStr, time: draft.sessions[0]?.time ?? null })
-      : null;
+    const normal = store.generateDraft(draft.profile, draft.weekStart, 0, { fromDate: todayStr, time: draft.sessions[0]?.time ?? null });
     return adjustNote(reason, adjustMessage, {
       fewerSessions: draft.adjust.daysPerWeek < draft.profile.daysPerWeek,
       dose: kinds.size > 1 ? 'mixed' : kinds.has('timed') ? 'timed' : 'sets',
+      fewer: !!normal && normal.sessions.some(s => s.extra),
       longer: !!normal && total(draft) > total(normal),
     });
   }, [draft, draftLight, adjustMessage, store, todayStr]);
   const overlaps = selected
     ? overlappingSessions(
         store.getWeekSchedule(store.weekStartOf(editDate) ?? week),
-        { id: selected.id, date: editDate, time: editTime, minutes: minutesOf(selected.workoutId, selected.light) },
+        { id: selected.id, date: editDate, time: editTime, minutes: minutesOf(selected) },
         minutesOf,
       )
     : [];
@@ -678,7 +685,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               const mainNames = plainLabels(m.main);
               const extra = Math.max(0, mainNames.length - 2) + plainLabels(m.support).filter(n => !mainNames.includes(n)).length;
               const canStart = isToday && s.status === 'planned' && !!onStart && !!store.getWorkout(s.workoutId);
-              const mins = minutesOf(s.workoutId, s.light);
+              const mins = minutesOf(s);
               return (
                 <Pressable
                   key={s.id}
@@ -720,6 +727,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   </View>
                   {s.status === 'done' ? (
                     <Text style={styles.doneMark}>✓ Done</Text>
+                  ) : s.status === 'skipped' ? (
+                    <Text style={styles.sessionMeta} testID={`stopped-${s.id}`}>Stopped</Text>
                   ) : canStart ? (
                     <Pressable
                       testID={`start-${s.id}`}
@@ -1101,7 +1110,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
             <Text style={styles.sessionMeta} testID="done-note">
               {sessionHasWorkout?.(selected.id) ?? true
                 ? 'Done. This workout is saved in History; delete it there to undo.'
-                : 'Done. Marked by hand, so nothing is saved in History.'}
+                : 'Done. Marked by hand: it counts for your weekly goal, without sets or time.'}
             </Text>
           ) : (
             <>
@@ -1133,7 +1142,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               </View>
               {overlaps.length > 0 && (
                 <Text style={styles.caution} testID="edit-overlap">
-                  {`⚠ Overlaps ${overlaps.map(o => `${titleOf(o.workoutId)} at ${o.time} (about ${minutesOf(o.workoutId)} min)`).join(', ')}. You can still save it.`}
+                  {`⚠ Overlaps ${overlaps.map(o => `${titleOf(o.workoutId)} at ${o.time} (about ${minutesOf(o)} min)`).join(', ')}. You can still save it.`}
                 </Text>
               )}
               {editError !== '' && (
@@ -1169,7 +1178,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               onPress={() => {
                 store.markSessionDone(selected.id);
                 setSelected(null);
-                setMessage('Marked as done.');
+                setMessage('Marked as done. It counts for your weekly goal; start a workout to record sets and time.');
                 bump();
               }}
             />
@@ -1371,6 +1380,12 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                   <Text style={styles.sessionMeta}>{ai.summary}</Text>
                 </View>
               )}
+              {draftShort && (
+                <Text style={styles.sessionMeta} testID="draft-short-note">
+                  You asked for {draft?.adjust.minutes} minutes. Some sessions are shorter: that is the most we add for your
+                  level, equipment and areas to avoid.
+                </Text>
+              )}
               {draft === null ? (
                 <Text style={styles.sessionMeta} testID="draft-empty">
                   We couldn’t find a safe set of workouts for those answers. Try fewer areas to avoid, or add equipment.
@@ -1385,7 +1400,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                       {titleOf(s.workoutId)}
                     </Text>
                     <Text style={styles.sessionMeta} testID="draft-minutes">
-                      {`about ${minutesOf(s.workoutId, draftLight)} min${draftLight ? ' · lighter' : ''}`}
+                      {`about ${minutesOf({ ...s, light: draftLight })} min${draftLight ? ' · lighter' : ''}`}
                     </Text>
                     {ai.status === 'ai' && ai.reasons[s.date] ? (
                       <Text style={styles.aiReason} testID="draft-ai-reason">{ai.reasons[s.date]}</Text>

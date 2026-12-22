@@ -686,8 +686,12 @@ test('Privacy & Data page displays explanations and Back returns to overview', a
   expect(texts).toContain('Workout Reminders');
   expect(texts).toContain('Camera');
   expect(texts).toContain('Location (GPS)');
+  // The AI plan does send data out, so the page has to say so.
+  expect(texts).toContain('AI weekly plan');
+  expect(texts).toContain('App ID for the weekly limit');
+  expect(JSON.stringify(texts)).not.toMatch(/Zero Cloud|does not collect/);
   expect(texts).toContain(
-    'FitLens does not collect diagnostic analytics, tracking IDs, or personal telemetry. Clearing FitLens app data removes data stored locally by the app.'
+    'FitLens has no ads and no usage analytics. Clearing FitLens app data removes everything the app stores on this device.'
   );
 
   const backBtn = root.findByProps({ accessibilityLabel: 'Back to Settings' });

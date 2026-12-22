@@ -60,4 +60,10 @@ test('today’s card never leads with bad news', () => {
   expect(quietDayLine({ date: today, today, next: { name: 'Lower Body', date: '2026-12-03' } }).title).toBe('Rest day');
   expect(quietDayLine({ date: today, today, doneToday: { historyId: 'hs-1' } }).title).toBe('Done for today');
   expect(quietDayLine({ date: '2026-12-05', today }).title).toBe('Nothing planned');
+  // A pain stop is not celebrated, and a run on a day without a workout is not "nothing".
+  expect(quietDayLine({ date: today, today, doneToday: { historyId: 'hs-1', stoppedForPain: true } }).title).toBe('Take it easy today');
+  expect(quietDayLine({ date: today, today, activitiesToday: 1 }).title).toBe('You moved today');
+  // Marked as done in Plan: done, but there is no recap to open.
+  expect(quietDayLine({ date: today, today, doneToday: { historyId: null } }).title).toBe('Done for today');
+  expect(nextStep({ ...base, doneToday: { historyId: null } }).action.type).toBe('plan');
 });
