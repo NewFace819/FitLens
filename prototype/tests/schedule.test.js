@@ -197,3 +197,21 @@ test('replaceWeekPlan keeps the old plan when storage fails',()=>{
  s.setItem=setItem;
  assert.ok(m.getSession(old.id));
 });
+test('light (1 or 2) is kept by add, replace, update, done and re-read; anything else is dropped; copyWeek never copies it',()=>{
+ const {m,s}=fresh();
+ const a=m.addSession({workoutId:'tpl-core',date:'2026-11-10',light:1}).session;
+ assert.equal(a.light,1);
+ for(const bad of [0,3,'1',true,null])assert.ok(!('light' in m.addSession({workoutId:'tpl-core',date:'2026-11-11',light:bad}).session));
+ assert.ok(!('light' in m.addSession({workoutId:'tpl-core',date:'2026-11-11'}).session));
+ const r=m.replaceWeekPlan('2026-11-16',[{workoutId:'tpl-bands',date:'2026-11-17',time:'18:00',light:2},{workoutId:'tpl-core',date:'2026-11-18',light:5}]);
+ assert.deepEqual(r.created.map(x=>x.light),[2,undefined]);
+ assert.equal(m.updateSession(a.id,{time:'07:00'}).session.light,1);
+ assert.equal(m.markSessionDone(a.id).light,1);assert.equal(m.reopenSession(a.id).light,1);
+ assert.equal(m.getSession(a.id).light,1);assert.equal(m.getWeekSchedule(WEEK).find(x=>x.id===a.id).light,1);
+ // A stored value that is not 1 or 2 is dropped on read.
+ const raw=JSON.parse(s.getItem(Sch.KEY));const list=Array.isArray(raw)?raw:raw.data;list.find(x=>x.id===a.id).light=9;
+ s.setItem(Sch.KEY,JSON.stringify(Array.isArray(raw)?list:{...raw,data:list}));
+ assert.ok(!('light' in m.getSession(a.id)));
+ const c=m.copyWeek('2026-11-16','2026-11-23');
+ assert.equal(c.created.length,2);assert.ok(c.created.every(x=>!('light' in x)));
+});

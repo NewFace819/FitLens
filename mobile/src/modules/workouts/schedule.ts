@@ -20,6 +20,11 @@ export function getWorkout(id: string): Workout | null {
   return getStore().getWorkout(id);
 }
 
+/** The workout as a session with `light` runs it: that many sets fewer (a copy; the template is not changed). */
+export function lightenWorkout(workout: Workout, light?: 1 | 2): Workout {
+  return getStore().lightenWorkout(workout, light);
+}
+
 export const getSession = (id: string): Session | null => createScheduleModel(localStorageView).getSession(id);
 
 type StatusModel = {

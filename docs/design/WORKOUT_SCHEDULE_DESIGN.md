@@ -62,6 +62,7 @@ type Session = {                    // một buổi trên lịch
   date: string;                     // YYYY-MM-DD
   time?: string;                    // HH:mm, tùy chọn
   status: "planned" | "done" | "skipped";   // done do Đức Huy đặt khi hoàn tất
+  light?: 1 | 2;                    // sau tuần nặng (1) / đau (2): chạy với ít hơn ngần ấy set (mục 5)
 };
 
 type WeekSchedule = { weekStart: string; sessions: Session[]; draft?: boolean };
@@ -99,13 +100,19 @@ Nối tiếp ý tưởng đã có trong `prototype/setup-plan-model.js` (`patter
 4. Cắt cho vừa `minutes`.
 5. Trả draft `draft: true`. Người dùng xem rồi mới áp dụng.
 
-**Điều chỉnh theo check-in tuần trước (`loadAdjust`, đã làm 20/11; #21 ngày 30/11):** Plan gọi `getNextWeekAdjustment(weekStart)` của Tu, truyền `loadAdjust` vào `generateDraft`, hiện một dòng "lý do + thay đổi" (`message` của Tu rồi tới câu của Plan, ví dụ "Last week felt very hard (average effort 10/10). This week’s workouts are a bit shorter.").
+**Điều chỉnh theo check-in tuần trước (`loadAdjust`, đã làm 20/11; #21 ngày 30/11):** Plan gọi `getNextWeekAdjustment(weekStart)` của Tu, truyền `loadAdjust` vào `generateDraft`, hiện một dòng "lý do + thay đổi" (`message` của Tu rồi tới câu của Plan, ví dụ "Last week felt very hard (average effort 10/10). Each workout this week has one set less."). Câu "thay đổi" mô tả đúng điều đã đổi trong tuần đó: buổi tính theo phút (đi bộ, cardio) ghi "a few minutes shorter"; tuần đau của người tập 2 buổi không ghi "one session fewer"; tuần `easy` chỉ ghi "a bit longer" khi tổng số phút thật sự tăng, nếu không thì không hiện gì.
 - `avoidRegions` của tuần đó (vùng báo đau) được tick sẵn và khóa trong "Build my week", chỉ cho tuần đó; không ghi vào hồ sơ.
 - Giá trị bị kẹp vào khoảng −0.3…+0.1; giá trị lạ coi như 0.
-- Đổi **thời lượng mỗi buổi** theo tỉ lệ đó: `minutes × (1 + loadAdjust)` (tối thiểu 10 phút). Tuần nhẹ hơn chọn workout ngắn hơn; tuần `+0.1` ưu tiên workout dài hơn.
+- **Tuần nặng (−0.1/−0.2) và tuần đau (−0.3): giữ nguyên cách chọn workout của tuần bình thường, giảm liều của từng buổi** (đổi ngày 22/12). Lý do: 8 template của kế hoạch đều dài 10-15 phút, nên "chọn workout ngắn hơn" hầu như không đổi được gì (đo trên 7.776 draft: tuần nặng giống hệt tuần thường ở 84,9% hồ sơ).
+  - Mỗi buổi của tuần đó mang cờ `light`: `1` sau tuần nặng, `2` sau tuần đau. `applyDraft` đặt cờ theo `adjust.reason`, nên tuần do AI sắp xếp cũng được giảm liều.
+  - Khi bắt đầu buổi tập, `lightenWorkout(workout, n)` tạo một **bản sao** nhẹ hơn (template không bị sửa): bớt tổng cộng `n` set, mỗi set lấy từ bài có `level` cao nhất (bằng nhau: bài nhiều set hơn; vẫn bằng: bài cuối), không bài nào dưới 1 set. Khối tính theo phút ("5 min") không có set để bớt nên giảm `n` phút, không dưới 1 phút. Reps và thời gian nghỉ giữ nguyên.
+  - −0.1 và −0.2 cho cùng kết quả: với 6-7 set mỗi buổi, không có bước nào nhỏ hơn 1 set.
+  - `copyWeek` **không** sao chép cờ `light`. Buổi người dùng tự thêm vào tuần đó không có cờ.
+  - Đây là quy tắc chung, giống nhau cho mọi người, đo trên kế hoạch (thời gian và số set × level), không phải trên cơ thể; không phải lời khuyên y tế.
 - Tuần có báo đau (−0.3) bớt thêm **1 buổi** (không dưới 2 buổi/tuần).
+- Tuần `+0.1` (thấy nhẹ): ngân sách thời gian `minutes × (1 + loadAdjust)` và ưu tiên workout dài hơn. Không tự thêm set.
 - Bộ lọc an toàn (vùng tránh, dụng cụ) chạy trước và **không bao giờ nới**.
-- Draft trả `adjust = {loadAdjust, reason: 'pain'|'hard'|'easy'|null, minutes, daysPerWeek}`; màn xem trước hiện lý do cho người dùng.
+- Draft trả `adjust = {loadAdjust, reason: 'pain'|'hard'|'easy'|null, minutes, daysPerWeek}`; màn xem trước hiện lý do cho người dùng. `adjust.minutes` là ngân sách thời gian theo check-in (`minutes × (1 + loadAdjust)`, tối thiểu 10); chỉ tuần `easy` dùng nó để chọn workout.
 - Chưa dùng `suggestAdjustments` (gợi ý theo từng bài) của Tu: để tuần 2.
 
 **Hồ sơ trong form "Build my week":** điền sẵn từ `getProfile()`. Mọi thay đổi chỉ áp dụng cho tuần đó, không ghi ngược vào hồ sơ. Vùng tránh có trong hồ sơ bị khóa (không bỏ tick được), chỉ thêm được vùng mới.

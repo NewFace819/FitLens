@@ -7,6 +7,7 @@
 /* Static require() calls so React Native's Metro bundler can follow them; the browser has no `module`, so it uses the globals. */
 const CJS=typeof module!=='undefined'&&Boolean(module.exports);
 const WM=CJS?require('./workout-model.js'):root.FitLensWorkoutModel;
+const Ex=CJS?require('./shared/exercises.js'):root.FitLensExercises;
 const Dates=CJS?require('./shared/dates.js'):root.FitLensDates;
 const C=CJS?require('./shared/constants.js'):root.FitLensConstants;
 
@@ -71,18 +72,42 @@ function pickDays(start,want,fromDate,maxRun=3){
 }
 
 /* Last week's check-in result (Tu's getLoadAdjustForWeek): -0.3 (pain) … +0.1 (felt easy). Anything else → 0.
-   It changes the time budget per session by that fraction: lighter weeks pick shorter workouts,
-   harder weeks prefer longer ones. A pain week (-0.3) also drops one session (never below 2 a week).
-   The safety filter (avoidRegions, equipment) runs first and is never relaxed. */
+   Hard (-0.1/-0.2) and pain (-0.3) weeks choose the SAME workouts as a normal week and lower the dose of
+   each session instead (lightenWorkout: 1 set less after hard, 2 after pain). The 8 plan templates all take
+   10-15 minutes, so choosing between them cannot make a week lighter. A pain week also drops one session
+   (never below 2 a week). An easy week (+0.1) gets a bigger time budget and prefers longer workouts.
+   The safety filter (avoidRegions, equipment) runs first and is never relaxed.
+   adjust.minutes is the check-in's time budget; workouts are chosen with it only in an easy week. */
 const LOAD_MIN=-0.3,LOAD_MAX=0.1;
 function adjustFor(p,loadAdjust){
  const a=Number.isFinite(loadAdjust)?Math.min(LOAD_MAX,Math.max(LOAD_MIN,loadAdjust)):0;
  const reason=a<=LOAD_MIN?'pain':a<0?'hard':a>0?'easy':null;
  return {loadAdjust:a,reason,minutes:Math.max(10,Math.round(p.minutes*(1+a))),daysPerWeek:reason==='pain'?Math.max(2,p.daysPerWeek-1):p.daysPerWeek};
 }
+/* Sets to take off each session: 1 after a hard week, 2 after a pain week, 0 otherwise. */
+const lightFor=reason=>reason==='pain'?2:reason==='hard'?1:0;
+const TIMED=/^(\d+)\s*min/i;
+/* A lighter COPY of a workout; the workout passed in (a template, usually) is not changed.
+   n sets are removed in total, each from the exercise with the highest level (tie: the one with more sets;
+   tie: the last one), never below 1 set per exercise. A timed block ("5 min") has no sets to drop, so it
+   loses n minutes instead, never below 1. The exercises and their order stay the same, so the regions and
+   the equipment (the safety filter) cannot change. n other than 1 or 2 returns a plain copy. */
+function lightenWorkout(workout,n){
+ const items=workout.items.map(i=>({...i})),out={...workout,items};
+ if(n!==1&&n!==2)return out;
+ const level=i=>{const e=Ex.getExercise(i.exerciseId);return e?e.level:1;};
+ for(const i of items){const m=TIMED.exec(String(i.reps));if(m)i.reps=Math.max(1,Number(m[1])-n)+' min';}
+ for(let k=0;k<n;k++){
+  const pick=items.filter(i=>!TIMED.test(String(i.reps))&&i.sets>1)
+   .sort((a,b)=>level(b)-level(a)||b.sets-a.sets||items.indexOf(b)-items.indexOf(a))[0];
+  if(pick)pick.sets-=1;
+ }
+ return out;
+}
 
 /* workouts: Workout[] (usually listWorkouts()). Only workouts that carry `goals` are suggested (the plan templates).
    Returns { weekStart, profile, adjust, sessions:[{workoutId,date,time:null}], missedDays } or null when nothing safe is available.
+   After a hard or pain week every session also carries light: 1|2 (the sets lightenWorkout takes off).
    adjust = { loadAdjust, reason: 'pain'|'hard'|'easy'|null, minutes, daysPerWeek } (what was actually used).
    options.fromDate (YYYY-MM-DD, usually today): no session is put before it. missedDays = sessions wanted that no longer fit this week.
    restLimited = some of those were dropped to keep rest days (maxRunFor), not because the days ran out.
@@ -95,11 +120,13 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
   &&WM.equipmentOf(w).every(e=>p.equipment.includes(e))
   &&!overlaps(WM.regionsOf(w),p.avoidRegions));
  if(!safe.length)return null;
- const fits=safe.filter(w=>WM.estimateMinutes(w)<=adjust.minutes);
+ // Hard and pain weeks choose like a normal week (same budget, same sort); only the dose changes.
+ const light=lightFor(adjust.reason),budget=light?p.minutes:adjust.minutes;
+ const fits=safe.filter(w=>WM.estimateMinutes(w)<=budget);
  const pool=(fits.length?fits:safe).map(w=>({w,onGoal:w.goals.includes(p.goal),muscles:WM.musclesOf(w),minutes:WM.estimateMinutes(w)}));
  // Beginners get the shortest suitable workouts first. Intermediate/advanced get the longest that still
- // fit their time, unless last week was hard or painful (then shorter first for everyone).
- const longerFirst=adjust.reason==='easy'||(adjust.reason===null&&p.experience!=='beginner');
+ // fit their time. After an easy week everyone gets longer first.
+ const longerFirst=adjust.reason==='easy'||p.experience!=='beginner';
  pool.sort((a,b)=>Number(b.onGoal)-Number(a.onGoal)||(longerFirst?b.minutes-a.minutes:a.minutes-b.minutes)||(a.w.id<b.w.id?-1:1));
  const preferred=pool.some(c=>c.onGoal)?pool.filter(c=>c.onGoal):pool;
  const fromDate=options&&Dates.isValidDate(options.fromDate)?options.fromDate:null;
@@ -112,7 +139,7 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
    ||Number(prev?overlaps(a.muscles,prev.muscles):0)-Number(prev?overlaps(b.muscles,prev.muscles):0)
    ||preferred.indexOf(a)-preferred.indexOf(b));
   const pick=ranked[0];used.set(pick.w.id,(used.get(pick.w.id)||0)+1);prev=pick;
-  sessions.push({workoutId:pick.w.id,date:Dates.addDays(start,offset),time});
+  sessions.push({workoutId:pick.w.id,date:Dates.addDays(start,offset),time,...(light?{light}:{})});
  });
  return {weekStart:start,profile:p,adjust,sessions,missedDays:adjust.daysPerWeek-sessions.length,restLimited};
 }
@@ -120,21 +147,25 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
 /* Writes a draft into the schedule. scheduleModel = createScheduleModel(...).
    Skips a session if the same workout is already planned on that date, so applying twice adds nothing new.
    options.replace: the draft replaces the week's planned sessions in one write (scheduleModel.replaceWeekPlan);
-   done sessions stay. `removed` counts the planned sessions it replaced. */
+   done sessions stay. `removed` counts the planned sessions it replaced.
+   The light flag of every session comes from draft.adjust.reason, not from the session objects, so a week
+   whose sessions were rebuilt (the AI arrangement) is lightened too. */
 function applyDraft(draft,scheduleModel,options={}){
  if(!draft||!Array.isArray(draft.sessions))return {ok:false,reason:'invalidDraft'};
+ const light=lightFor(draft.adjust&&draft.adjust.reason);
+ const flag=s=>({workoutId:s.workoutId,date:s.date,time:s.time,...(light?{light}:{})});
  if(options&&options.replace){
-  const r=scheduleModel.replaceWeekPlan(draft.weekStart,draft.sessions);
+  const r=scheduleModel.replaceWeekPlan(draft.weekStart,draft.sessions.map(s=>s&&flag(s)));
   return r.ok?{ok:true,added:r.created.length,skipped:r.skipped,removed:r.removed}:{ok:false,reason:r.reason};
  }
  const existing=scheduleModel.getWeekSchedule(draft.weekStart);let added=0,skipped=0;
  for(const s of draft.sessions){
   if(existing.some(e=>e.workoutId===s.workoutId&&e.date===s.date&&e.status==='planned')){skipped++;continue;}
-  const r=scheduleModel.addSession({workoutId:s.workoutId,date:s.date,time:s.time});
+  const r=scheduleModel.addSession(flag(s));
   if(r.ok)added++;else skipped++;
  }
  return {ok:true,added,skipped};
 }
-const api={PATTERNS,pickDays,maxRunFor,longestRun,GYM_EQUIPMENT,LOAD_MIN,LOAD_MAX,adjustFor,cleanProfile,profileFromLegacyForm,generateDraft,applyDraft};
+const api={PATTERNS,pickDays,maxRunFor,longestRun,GYM_EQUIPMENT,LOAD_MIN,LOAD_MAX,adjustFor,lightFor,lightenWorkout,cleanProfile,profileFromLegacyForm,generateDraft,applyDraft};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FitLensDraftModel=api;
 })(typeof window!=='undefined'?window:globalThis);

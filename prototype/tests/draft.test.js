@@ -106,19 +106,20 @@ test('loadAdjust 0 (or missing) gives the same draft as before',()=>{
  assert.deepEqual(a.sessions,b.sessions);
  assert.deepEqual(a.adjust,{loadAdjust:0,reason:null,minutes:30,daysPerWeek:3});
 });
-test('pain week (-0.3): one session fewer, shorter time budget, never below 2 a week',()=>{
+test('pain week (-0.3): one session fewer (never below 2 a week), every session flagged light 2',()=>{
  const d=Dr.generateDraft(base,WEEK,all(),-0.3);
  assert.deepEqual(d.adjust,{loadAdjust:-0.3,reason:'pain',minutes:21,daysPerWeek:2});
- assert.equal(d.sessions.length,2);
+ assert.equal(d.sessions.length,2);assert.ok(d.sessions.every(s=>s.light===2));
  assert.equal(Dr.generateDraft({...base,daysPerWeek:2},WEEK,all(),-0.3).sessions.length,2);
 });
-test('hard week (-0.1/-0.2): same number of sessions, never longer workouts than a normal week',()=>{
+test('hard week (-0.1/-0.2): the same workouts as a normal week, every session flagged light 1',()=>{
  const normal=Dr.generateDraft(base,WEEK,all());
  for(const adj of [-0.1,-0.2]){
   const d=Dr.generateDraft(base,WEEK,all(),adj);
   assert.equal(d.adjust.reason,'hard');assert.equal(d.sessions.length,3);
   const mins=x=>x.sessions.reduce((n,s)=>n+W.estimateMinutes(byId[s.workoutId]),0);
   assert.ok(mins(d)<=mins(normal),adj+': '+mins(d)+' > '+mins(normal));
+  assert.deepEqual(d.sessions,normal.sessions.map(s=>({...s,light:1})));
  }
 });
 test('easy week (+0.1): bigger budget and longer workouts preferred',()=>{
@@ -152,9 +153,9 @@ test('experience changes the pick: beginners start shorter, intermediate/advance
  const advanced=Dr.generateDraft({...base,experience:'advanced'},WEEK,all());
  assert.ok(avg(mins(advanced))>avg(mins(beginner)),`advanced ${mins(advanced)} vs beginner ${mins(beginner)}`);
  for(const m of mins(advanced))assert.ok(m<=60);
- // A hard week keeps everyone on shorter workouts.
+ // A hard week keeps the same workouts (the dose of each is lowered instead, see lighter.test.js).
  const hardAdvanced=Dr.generateDraft({...base,experience:'advanced'},WEEK,all(),-0.2);
- assert.ok(avg(mins(hardAdvanced))<=avg(mins(advanced)));
+ assert.deepEqual(mins(hardAdvanced),mins(advanced));
 });
 test('old onboarding experience values still map to a level',()=>{
  assert.equal(Dr.cleanProfile({experience:'regular'}).experience,'intermediate');

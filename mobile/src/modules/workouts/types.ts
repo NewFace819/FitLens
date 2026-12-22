@@ -28,7 +28,17 @@ export type ExerciseInfo = {
   regions: Region[];
   defaults: { sets: number; reps: string; rest: number };
 };
-export type Session = { id: string; workoutId: string; date: string; time: string | null; status: SessionStatus };
+/** Sets taken off a session after last week's check-in: 1 after a hard week, 2 after a pain week (draft-model.js lightenWorkout). */
+export type Light = 1 | 2;
+export type Session = {
+  id: string;
+  workoutId: string;
+  date: string;
+  time: string | null;
+  status: SessionStatus;
+  /** Set by the plan after a hard or pain week: the workout runs with this many sets fewer. Missing = as written. */
+  light?: Light;
+};
 
 export type Profile = {
   goal: Goal;
@@ -45,7 +55,7 @@ export type Draft = {
   weekStart: string;
   profile: Profile;
   adjust: DraftAdjust;
-  sessions: { workoutId: string; date: string; time: string | null }[];
+  sessions: { workoutId: string; date: string; time: string | null; light?: Light }[];
   /** Sessions wanted that didn't fit: those days of the week are already over, or (restLimited) they would break the rest-day rule. */
   missedDays?: number;
   /** Some sessions were dropped so a beginner never trains more than 2 days in a row (3 for others). */
@@ -66,7 +76,7 @@ export type AppStore = {
   deleteWorkout(id: string): { ok: boolean; reason?: string; count?: number };
   getWeekSchedule(weekStart: string): Session[];
   getNextSession(now?: Date): Session | null;
-  addSession(data: { workoutId: string; date: string; time?: string | null }): { ok: true; session: Session } | { ok: false; reason: string };
+  addSession(data: { workoutId: string; date: string; time?: string | null; light?: Light }): { ok: true; session: Session } | { ok: false; reason: string };
   removeSession(id: string): boolean;
   markSessionDone(id: string): Session | null;
   /** Undo of markSessionDone: a done session goes back to planned. null = not found. */
@@ -75,6 +85,8 @@ export type AppStore = {
    * fromDate: nothing is copied onto, or removed from, days before it (they are over). */
   copyWeek(from: string, to: string, options?: { replace?: boolean; fromDate?: string }): { ok: true; created: Session[]; skipped: number; removed: number } | { ok: false; reason: string };
   estimateMinutes(w: Pick<Workout, 'items'>): number;
+  /** A lighter copy (the workout passed in is not changed): `light` sets fewer in total, timed blocks `light` minutes shorter. */
+  lightenWorkout(workout: Workout, light?: Light): Workout;
   weekStartOf(date: string): string | null;
   weekDates(weekStart: string): string[];
   addDays(date: string, n: number): string | null;

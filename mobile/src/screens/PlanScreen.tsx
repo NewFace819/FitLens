@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { AppStore, Draft, ExerciseInfo, GOALS, Goal, REGIONS, Region, Session } from '../modules/workouts/types';
+import { AppStore, Draft, ExerciseInfo, GOALS, Goal, Light, REGIONS, Region, Session } from '../modules/workouts/types';
 import type { AiSuggestion } from '../modules/workouts/ai-plan';
 import { DEFAULT_PROFILE, DURATION_OPTIONS, EQUIPMENT_OPTIONS, EXPERIENCE_OPTIONS, SESSIONS_PER_WEEK_OPTIONS, type ProfilePreferencesPatch } from '../modules/profile/profile';
 import { EQUIPMENT, EXPERIENCES, isOneOf, type Equipment, type Experience } from '../shared/constants';
@@ -134,12 +134,32 @@ export type WeekAdjustment = {
   avoidRegions?: readonly string[];
 };
 
-/** What the draft changed, shown after Tu's reason. */
-const ADJUST_EFFECT: Record<'pain' | 'hard' | 'easy', string> = {
-  pain: 'This week has one session fewer and shorter workouts.',
-  hard: 'This week’s workouts are a bit shorter.',
-  easy: 'This week’s workouts are a bit longer.',
+/** Sets taken off each session after a hard (1) or pain (2) week; the same rule as draft-model.js lightFor. */
+export const lightOf = (reason: 'pain' | 'hard' | 'easy' | null | undefined): Light | undefined =>
+  reason === 'pain' ? 2 : reason === 'hard' ? 1 : undefined;
+
+/** What really changed in this draft, so the sentence is true for this week (not just for the reason). */
+export type AdjustFacts = {
+  /** Pain week: the week really has one session fewer (not when the user already trains 2 days). */
+  fewerSessions: boolean;
+  /** How the workouts got lighter: sets dropped, timed blocks shortened (walk, cardio), or some of each. */
+  dose: 'sets' | 'timed' | 'mixed';
+  /** Easy week: the planned minutes really went up compared with a normal week. */
+  longer: boolean;
 };
+const DEFAULT_FACTS: AdjustFacts = { fewerSessions: true, dose: 'sets', longer: true };
+
+/** What the draft changed, shown after Tu's reason. '' = nothing changed, so no note. */
+export function adjustEffect(reason: 'pain' | 'hard' | 'easy', facts: AdjustFacts = DEFAULT_FACTS): string {
+  if (reason === 'easy') return facts.longer ? 'This week’s workouts are a bit longer.' : '';
+  const sets = reason === 'pain' ? 'two sets less' : 'one set less';
+  const change =
+    facts.dose === 'sets' ? `has ${sets}`
+    : facts.dose === 'timed' ? 'is a few minutes shorter'
+    : `has ${sets} or is a few minutes shorter`;
+  if (reason === 'pain' && facts.fewerSessions) return `This week has one session fewer, and each workout ${change}.`;
+  return `Each workout this week ${change}.`;
+}
 /** Used when no reason sentence comes with the adjustment. */
 const ADJUST_FALLBACK: Record<'pain' | 'hard' | 'easy', string> = {
   pain: 'You reported pain last week.',
@@ -148,8 +168,9 @@ const ADJUST_FALLBACK: Record<'pain' | 'hard' | 'easy', string> = {
 };
 
 /** One line under "Your suggested week": why the week changed, then what changed. */
-export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string): string {
-  return `${message?.trim() || ADJUST_FALLBACK[reason]} ${ADJUST_EFFECT[reason]}`;
+export function adjustNote(reason: 'pain' | 'hard' | 'easy', message?: string, facts?: AdjustFacts): string {
+  const effect = adjustEffect(reason, facts);
+  return effect ? `${message?.trim() || ADJUST_FALLBACK[reason]} ${effect}` : '';
 }
 
 export default function PlanScreen({ store, today, onStart, getProfile, savePreferences, getAdjustment, exerciseCautionRegions, suggest, aiLimit, openBuilder, onBuilderOpened, onTimedPlan, onOpenLibrary, sessionHasWorkout }: PlanProps) {
@@ -482,15 +503,37 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
 
   const counted = sessions.filter(s => s.status !== 'skipped');
   const doneCount = counted.filter(s => s.status === 'done').length;
-  const minutesOf = (workoutId: string) => {
+  /** Minutes as the session will really run: a `light` session (after a hard or pain week) has fewer sets. */
+  const minutesOf = (workoutId: string, light?: Light) => {
     const w = store.getWorkout(workoutId);
-    return w ? store.estimateMinutes(w) : 0;
+    return w ? store.estimateMinutes(light ? store.lightenWorkout(w, light) : w) : 0;
   };
-  const plannedMinutes = counted.reduce((n, s) => n + minutesOf(s.workoutId), 0);
+  const plannedMinutes = counted.reduce((n, s) => n + minutesOf(s.workoutId, s.light), 0);
+  // The draft's note: what really changed in this week (see AdjustFacts).
+  const draftLight = lightOf(draft?.adjust?.reason);
+  const adjustText = useMemo(() => {
+    const reason = draft?.adjust?.reason;
+    if (!draft || !reason) return '';
+    const mins = (id: string) => { const w = store.getWorkout(id); return w ? store.estimateMinutes(w) : 0; };
+    const total = (d: Draft) => d.sessions.reduce((n, s) => n + mins(s.workoutId), 0);
+    const setsOf = (w: { items: { sets: number }[] }) => w.items.reduce((n, i) => n + i.sets, 0);
+    const kinds = new Set(draft.sessions.map(s => {
+      const w = store.getWorkout(s.workoutId);
+      return w && setsOf(store.lightenWorkout(w, draftLight)) < setsOf(w) ? 'sets' : 'timed';
+    }));
+    const normal = reason === 'easy'
+      ? store.generateDraft(draft.profile, draft.weekStart, 0, { fromDate: todayStr, time: draft.sessions[0]?.time ?? null })
+      : null;
+    return adjustNote(reason, adjustMessage, {
+      fewerSessions: draft.adjust.daysPerWeek < draft.profile.daysPerWeek,
+      dose: kinds.size > 1 ? 'mixed' : kinds.has('timed') ? 'timed' : 'sets',
+      longer: !!normal && total(draft) > total(normal),
+    });
+  }, [draft, draftLight, adjustMessage, store, todayStr]);
   const overlaps = selected
     ? overlappingSessions(
         store.getWeekSchedule(store.weekStartOf(editDate) ?? week),
-        { id: selected.id, date: editDate, time: editTime, minutes: minutesOf(selected.workoutId) },
+        { id: selected.id, date: editDate, time: editTime, minutes: minutesOf(selected.workoutId, selected.light) },
         minutesOf,
       )
     : [];
@@ -635,7 +678,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
               const mainNames = plainLabels(m.main);
               const extra = Math.max(0, mainNames.length - 2) + plainLabels(m.support).filter(n => !mainNames.includes(n)).length;
               const canStart = isToday && s.status === 'planned' && !!onStart && !!store.getWorkout(s.workoutId);
-              const mins = minutesOf(s.workoutId);
+              const mins = minutesOf(s.workoutId, s.light);
               return (
                 <Pressable
                   key={s.id}
@@ -662,7 +705,7 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                       {titleOf(s.workoutId)}
                     </Text>
                     <Text style={styles.sessionMeta}>
-                      {[mins ? `${mins} min` : null, s.time ?? 'No time'].filter(Boolean).join(' · ')}
+                      {[mins ? `${mins} min` : null, s.light ? 'lighter' : null, s.time ?? 'No time'].filter(Boolean).join(' · ')}
                     </Text>
                     {m.main.length > 0 && (
                       <View style={styles.chipRow} testID={`muscles-${s.id}`}>
@@ -1289,9 +1332,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
           ) : (
             <View style={styles.stack}>
               <Text style={styles.group}>Your suggested week</Text>
-              {draft?.adjust?.reason && (
+              {adjustText !== '' && (
                 <Text style={styles.sessionMeta} testID="draft-adjust-note">
-                  {adjustNote(draft.adjust.reason, adjustMessage)}
+                  {adjustText}
                 </Text>
               )}
               {draft !== null && plannedInWeek > 0 && (
@@ -1340,6 +1383,9 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
                     </Text>
                     <Text style={styles.sessionMeta} testID="draft-row">
                       {titleOf(s.workoutId)}
+                    </Text>
+                    <Text style={styles.sessionMeta} testID="draft-minutes">
+                      {`about ${minutesOf(s.workoutId, draftLight)} min${draftLight ? ' · lighter' : ''}`}
                     </Text>
                     {ai.status === 'ai' && ai.reasons[s.date] ? (
                       <Text style={styles.aiReason} testID="draft-ai-reason">{ai.reasons[s.date]}</Text>
