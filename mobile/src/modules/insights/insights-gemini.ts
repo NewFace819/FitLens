@@ -4,6 +4,13 @@ import type { MonthlyRecapData } from './monthly-recap-model';
 export type GeminiMode = 'text' | 'training';
 export type GeminiTurn = { question: string; answer: string };
 
+// Chat with the trainer is out of scope (team decision 2026-11-14), so the Ask FitLens button and
+// the question box are hidden. Photo highlights and the recap follow-ups still open, read-only.
+// The chat code stays in place; return true here to show it again.
+export function askFitLensEnabled(): boolean {
+  return false;
+}
+
 export function insightsBackendUrl(): string | undefined {
   return NativeModules.InsightsBackendConfig?.url || undefined;
 }

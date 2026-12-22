@@ -98,13 +98,34 @@ beforeEach(async () => {
   });
   mockNavigate.mockClear();
   mockGoBack.mockClear();
+  // The chat is hidden in the app; the chat tests below still cover the code that stays in place.
+  jest.spyOn(gemini, 'askFitLensEnabled').mockReturnValue(true);
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
 describe('InsightsScreen', () => {
+  test('hides the Ask FitLens button and question box but keeps the recap follow-ups', () => {
+    jest.restoreAllMocks();
+    ReactTestRenderer.act(() => {
+      write(KEYS.history, mockHistory.map(entry => entry.date.startsWith('2026-09') ? { ...entry, durationSec: 600 } : entry));
+    });
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<InsightsScreen />); });
+    const root = renderer!.root;
+    expect(root.findAllByProps({ accessibilityLabel: 'Ask FitLens' })).toHaveLength(0);
+    const press = (label: string) => ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: label }).props.onPress());
+    press('October 2026 Monthly');
+    press('What contributed to my training time?');
+    expect(root.findAll(node => typeof node.props.children === 'string' && node.props.children.includes('more than in September 2026.')).length).toBeGreaterThan(0);
+    expect(root.findAllByProps({ accessibilityLabel: 'Ask a follow-up' })).toHaveLength(0);
+    expect(root.findAllByProps({ accessibilityLabel: 'Send question' })).toHaveLength(0);
+    expect(root.findAllByProps({ accessibilityLabel: 'About the Gemini connection' })).toHaveLength(0);
+  });
+
   test('keeps empty months muted and opens both sample recaps with empty history', () => {
     ReactTestRenderer.act(() => {
       write(KEYS.history, []);

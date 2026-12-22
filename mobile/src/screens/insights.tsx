@@ -14,6 +14,7 @@ import {
 } from '../modules/insights/monthly-recap-model';
 import { InsightsOverview } from '../modules/insights/InsightsOverview';
 import { InsightsChat, type InsightsChatContext } from '../modules/insights/InsightsChat';
+import { askFitLensEnabled } from '../modules/insights/insights-gemini';
 import { MonthlyRecapDetail } from '../modules/insights/MonthlyRecapDetail';
 import { TrainingFocusView } from '../modules/insights/TrainingFocusView';
 import { YearlyFlipbookModal } from '../modules/insights/YearlyFlipbookModal';
@@ -56,9 +57,10 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
   const welcomeIndex = useRef(0);
   const chatHint = useSharedValue(0);
   const reduceMotion = useReducedMotion();
+  const chatEnabled = askFitLensEnabled();
 
   useAppFocusEffect(useCallback(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || !chatEnabled) return;
     chatHint.value = withSequence(
       withDelay(180, withTiming(1, { duration: 240, easing: Easing.bezier(0.24, 0.74, 0.24, 1) })),
       withDelay(1480, withTiming(0, { duration: 220, easing: Easing.bezier(0.3, 0.04, 0.24, 1) })),
@@ -67,7 +69,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
       cancelAnimation(chatHint);
       chatHint.value = 0;
     };
-  }, [chatHint, reduceMotion]));
+  }, [chatHint, chatEnabled, reduceMotion]));
 
 
   // Scoped hardware back button handling on Android
@@ -253,7 +255,7 @@ export default function InsightsScreen({ fixtureMonth }: InsightsScreenProps = {
         }}
         onOpenFlipbook={() => setFlipbookVisible(true)}
         onOpenTrainingFocus={() => setShowTrainingFocus(true)}
-        onOpenChat={() => openChat()}
+        onOpenChat={chatEnabled ? () => openChat() : undefined}
         chatHint={chatHint}
       />
       {chatModal}
