@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FitLens Demo Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <meta name="claude:search"
+    content="A click-through presentation for the FitLens fitness app that follows one new user, Linh, from sign-up through building a plan, making her own workout, training, checking in with a photo, and on to a month of progress, insights and year-end recap. Each click advances the talk and moves a phone through real app screenshots and screen recordings, with taps, transitions and a magnifier on the part being discussed. Product walkthrough, interactive demo deck, keyboard controls, flow map.">
+  <style>
+    /* Figtree (SIL Open Font License) bundled in fonts/, so the deck looks the same with no internet at the venue */
+    @font-face {
+      font-family: Figtree;
+      font-style: normal;
+      font-weight: 300 900;
+      font-display: swap;
+      src: url(fonts/figtree-latin-ext.woff2) format('woff2');
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF
+    }
+
+    @font-face {
+      font-family: Figtree;
+      font-style: normal;
+      font-weight: 300 900;
+      font-display: swap;
+      src: url(fonts/figtree-latin.woff2) format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD
+    }
+
+    /* VOICE  everyday, a student team presenting its own product: warm, calm, confident
+   IDEA   a live product walkthrough that follows one new user, Linh, through a real first day, then a month, then a year
+   PICTURE the phone itself, real screenshots and recordings; the part under discussion is outlined in gold and magnified beside the phone
+   COLOUR the app's own tokens: paper #F7F6F2, ink #27362D, forest #365B48, sage, gold and blush
+   TYPE   Figtree for everything, weights doing the work
+   LAYOUT fixed 1920x1080 stage scaled to fit; copy left, loupe in the middle, phone right, chapter chips along the bottom */
+    :root {
+      color-scheme: dark;
+      --font: 'Nunito', 'Quicksand', 'SF Pro Rounded', ui-rounded, Figtree, system-ui, sans-serif;
+      --bg: #111A1E;
+      --surface: #1B282C;
+      --card: #243439;
+      --ink: #FFFFFF;
+      --muted: #A9C0B6;
+      --line: rgba(255, 255, 255, .14);
+      --accent: #86E0A6;
+      --accentSoft: rgba(134, 224, 166, .18);
+      --sage: #2D6B52;
+      --gold: #F5D782;
+      --goldDeep: #EAB949;
+      --blush: #EEAA91;
+      --danger: #E57A66;
+      --dark: #223337
+    }
+
+    * {
+      box-sizing: border-box;
+      min-width: 0
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0
+    }
+
+    body {
+      background: #0A1013;
+      color: var(--ink);
+      font: 16px/1.5 var(--font);
+      overflow: hidden
+    }
+
+    #stage {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 1920px;
+      height: 1080px;
+      transform-origin: 0 0;
+      background: radial-gradient(ellipse 80% 78% at 78% 48%, #243C38 0%, #152126 52%, #0D1519 100%);
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none
+    }
+
+    .glow {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      opacity: .46;
+      transition: background 1s
+    }
+
+    #g1 {
+      width: 820px;
+      height: 820px;
+      right: -80px;
+      top: 60px;
+      background: var(--sage)
+    }
+
+    #g2 {
+      width: 580px;
+      height: 580px;
+      left: -180px;
+      bottom: -240px;
+      background: #233B4B
+    }
+
+    #stage.later #g1 {
+      background: #5E4B22
+    }
+
+    /* copy */
+    #copy {
+      position: absolute;
+      left: 140px;
+      top: 110px;
+      width: 720px;
+      height: 840px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: width .6s cubic-bezier(.2, .8, .2, 1)
+    }
+
+    #stage.wide #copy {
+      width: 1640px
+    }
+
+    .chap {
+      font-size: 23px;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0 0 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px
+    }
+
+    .chap i {
+      display: none
+    }
+
+    .day {
+      display: inline-flex;
+      align-self: flex-start;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 22px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: var(--accentSoft);
+      border: 1.5px solid rgba(130, 201, 154, .28);
+      color: var(--accent);
+      font-size: 22px;
+      font-weight: 800
+    }
+
+    h1 {
+      font-size: 148px;
+      line-height: .96;
+      letter-spacing: -.025em;
+      font-weight: 900;
+      color: #FFFFFF;
+      text-shadow: 0 4px 28px rgba(0, 0, 0, .35);
+      margin: 0
+    }
+
+    h1 b {
+      color: var(--accent)
+    }
+
+    h2 {
+      font-size: 62px;
+      line-height: 1.08;
+      letter-spacing: -.02em;
+      font-weight: 800;
+      color: #FFFFFF;
+      text-shadow: 0 2px 20px rgba(0, 0, 0, .32);
+      margin: 0 0 24px;
+      text-wrap: balance
+    }
+
+    .lead {
+      font-size: 30px;
+      line-height: 1.42;
+      color: #EBF3EF;
+      margin: 0;
+      text-wrap: pretty
+    }
+
+    .sub {
+      font-size: 23px;
+      line-height: 1.45;
+      color: var(--muted);
+      margin: 24px 0 0;
+      text-wrap: pretty
+    }
+
+    .rows {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin: 4px 0 30px
+    }
+
+    .row {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 26px;
+      padding: 20px 24px;
+      font-size: 26px;
+      line-height: 1.3
+    }
+
+    .row .who {
+      flex: none;
+      font-size: 21px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-top: 1px
+    }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: s
+    }
+
+    .steps li {
+      display: flex;
+      gap: 16px;
+      align-items: baseline;
+      font-size: 26px;
+      line-height: 1.3
+    }
+
+    .steps li::before {
+      counter-increment: s;
+      content: counter(s);
+      flex: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--accentSoft);
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 20px;
+      display: grid;
+      place-items: center;
+      transform: translateY(4px)
+    }
+
+    .live {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 30px;
+      padding: 14px 24px;
+      border-radius: 999px;
+      background: var(--dark);
+      color: #F2F4EF;
+      font-size: 24px;
+      font-weight: 700;
+      align-self: flex-start
+    }
+
+    .live i {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #E5634B;
+      animation: blink 1.2s ease-in-out infinite
+    }
+
+    @keyframes blink {
+      50% {
+        opacity: .25
+      }
+    }
+
+    .in>* {
+      animation: rise .5s cubic-bezier(.2, .8, .2, 1) both
+    }
+
+    .in>*:nth-child(2) {
+      animation-delay: .06s
+    }
+
+    .in>*:nth-child(3) {
+      animation-delay: .12s
+    }
+
+    .in>*:nth-child(4) {
+      animation-delay: .18s
+    }
+
+    .in>*:nth-child(5) {
+      animation-delay: .24s
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(18px)
+      }
+    }
+
+    .levels {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-top: 32px
+    }
+
+    .lv {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 24px;
+      padding: 14px 22px
+    }
+
+    .lv b {
+      display: block;
+      font-size: 36px;
+      letter-spacing: -.02em
+    }
+
+    .lv span {
+      font-size: 21px;
+      color: var(--muted)
+    }
+
+    .arrow {
+      font-size: 36px;
+      color: var(--muted)
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-top: 30px
+    }
+
+    .tabs span {
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-size: 23px;
+      font-weight: 700;
+      background: var(--card);
+      color: var(--muted)
+    }
+
+    .tabs span.on {
+      background: var(--accent);
+      color: #0E1713
+    }
+
+    /* tech cards + flow map */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 6px
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 26px;
+      padding: 24px 26px
+    }
+
+    .card h3 {
+      font-size: 28px;
+      margin: 0 0 6px;
+      letter-spacing: -.01em
+    }
+
+    .card p {
+      font-size: 22px;
+      line-height: 1.38;
+      color: var(--muted);
+      margin: 0
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 10px
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 30px;
+      padding: 34px 32px
+    }
+
+    .stat b {
+      display: block;
+      font-size: 112px;
+      line-height: 1;
+      letter-spacing: -.045em;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 14px;
+      font-size: 25px;
+      line-height: 1.3;
+      color: var(--muted)
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 30px 0;
+      margin-top: 4px
+    }
+
+    .thumb {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      padding: 0
+    }
+
+    .thumb .mini {
+      width: 104px;
+      height: 231px;
+      border-radius: 19px;
+      padding: 5px;
+      background: var(--dark);
+      box-shadow: 0 10px 24px rgba(39, 54, 45, .18);
+      transition: transform .2s
+    }
+
+    .thumb .mini>* {
+      width: 100%;
+      height: 100%;
+      border-radius: 14px;
+      object-fit: cover;
+      display: block
+    }
+
+    .thumb:hover .mini,
+    .thumb:focus-visible .mini {
+      transform: translateY(-6px)
+    }
+
+    .thumb:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 6px;
+      border-radius: 12px
+    }
+
+    .thumb span {
+      font-size: 20px;
+      font-weight: 700;
+      white-space: nowrap
+    }
+
+    .thumb:not(:nth-child(9n))::after {
+      content: '';
+      position: absolute;
+      right: -22px;
+      top: 112px;
+      width: 18px;
+      height: 3px;
+      background: var(--sage);
+      border-radius: 2px
+    }
+
+    .thumb:not(:nth-child(9n))::before {
+      content: '';
+      position: absolute;
+      right: -23px;
+      top: 107px;
+      border: 6.5px solid transparent;
+      border-left: 9px solid var(--sage)
+    }
+
+    /* phone */
+    #phone {
+      position: absolute;
+      left: 1420px;
+      top: 62px;
+      width: 412px;
+      height: 882px;
+      padding: 16px;
+      border-radius: 64px;
+      background: linear-gradient(145deg, #3A4D46, #1A2421);
+      box-shadow: 0 40px 100px rgba(0, 0, 0, .72), 0 0 70px rgba(134, 224, 166, .2), inset 0 0 0 2px rgba(255, 255, 255, .24);
+      transition: transform .7s cubic-bezier(.2, .8, .2, 1), opacity .5s
+    }
+
+    #stage.wide #phone {
+      transform: translateX(640px) rotate(6deg);
+      opacity: 0
+    }
+
+    /* no magnifier on this step (title cards, recordings): bring the phone in from the edge so the slide isn't empty in the middle */
+    #stage.solo #phone {
+      transform: translateX(-250px) scale(1.04)
+    }
+
+    #screen {
+      position: relative;
+      width: 380px;
+      height: 850px;
+      border-radius: 48px;
+      overflow: hidden;
+      background: var(--bg)
+    }
+
+    .layer {
+      position: absolute;
+      inset: 0;
+      background: var(--bg)
+    }
+
+    .layer img,
+    .layer video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover
+    }
+
+    .e-push {
+      animation: pushIn .38s cubic-bezier(.22, 1, .36, 1) both
+    }
+
+    .x-push {
+      animation: pushOut .38s cubic-bezier(.22, 1, .36, 1) both
+    }
+
+    @keyframes pushIn {
+      from {
+        transform: translateX(100%)
+      }
+    }
+
+    @keyframes pushOut {
+      to {
+        transform: translateX(-24%);
+        filter: brightness(.84)
+      }
+    }
+
+    .e-up {
+      animation: upIn .38s cubic-bezier(.22, 1, .36, 1) both;
+      border-radius: 28px 28px 0 0;
+      z-index: 2
+    }
+
+    .x-up {
+      animation: holdOut .38s both
+    }
+
+    @keyframes upIn {
+      from {
+        transform: translateY(100%)
+      }
+    }
+
+    @keyframes holdOut {
+      to {
+        opacity: 1
+      }
+    }
+
+    .e-down {
+      animation: downIn .36s ease both
+    }
+
+    .x-down {
+      animation: downOut .38s cubic-bezier(.4, 0, .2, 1) both;
+      z-index: 2
+    }
+
+    @keyframes downIn {
+      from {
+        opacity: .65
+      }
+    }
+
+    @keyframes downOut {
+      to {
+        transform: translateY(100%)
+      }
+    }
+
+    .e-fade {
+      animation: fadeIn .32s ease both
+    }
+
+    .x-fade {
+      animation: fadeOut .32s ease both
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0
+      }
+    }
+
+    @keyframes fadeOut {
+      to {
+        opacity: 0
+      }
+    }
+
+    .e-zoom {
+      animation: zoomIn .65s cubic-bezier(.22, 1, .36, 1) both;
+      z-index: 2
+    }
+
+    .x-zoom {
+      animation: fadeOut .55s ease both
+    }
+
+    @keyframes zoomIn {
+      from {
+        opacity: 0;
+        transform: scale(.84) translateY(-90px);
+        border-radius: 40px
+      }
+    }
+
+    .e-back {
+      animation: backIn .38s cubic-bezier(.22, 1, .36, 1) both
+    }
+
+    .x-back {
+      animation: backOut .38s cubic-bezier(.22, 1, .36, 1) both;
+      z-index: 2
+    }
+
+    @keyframes backIn {
+      from {
+        transform: translateX(-24%);
+        filter: brightness(.84)
+      }
+    }
+
+    @keyframes backOut {
+      to {
+        transform: translateX(100%)
+      }
+    }
+
+    .e-scroll {
+      animation: scrollIn .4s cubic-bezier(.22, 1, .36, 1) both
+    }
+
+    .x-scroll {
+      animation: scrollOut .4s cubic-bezier(.22, 1, .36, 1) both
+    }
+
+    @keyframes scrollIn {
+      from {
+        transform: translateY(32%);
+        opacity: 0
+      }
+    }
+
+    @keyframes scrollOut {
+      to {
+        transform: translateY(-32%);
+        opacity: 0
+      }
+    }
+
+    .e-sleep {
+      animation: sleepIn .7s ease both;
+      z-index: 3
+    }
+
+    .x-sleep {
+      animation: sleepOut .7s ease both
+    }
+
+    @keyframes sleepIn {
+      from {
+        opacity: 0;
+        filter: brightness(1.2)
+      }
+
+      to {
+        opacity: 1;
+        filter: brightness(1)
+      }
+    }
+
+    @keyframes sleepOut {
+      to {
+        opacity: .15;
+        filter: brightness(.2)
+      }
+    }
+
+    /* phone sleep / locked screen */
+    .sleep {
+      background: radial-gradient(90% 70% at 50% 42%, #1F2B24, #0D130F 72%);
+      color: #DCE5DE;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 32px
+    }
+
+    .sleep .dot {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .07);
+      border: 1.5px solid rgba(255, 255, 255, .14);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      margin-bottom: 6px
+    }
+
+    .sleep .st {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -.01em;
+      color: #F2F6F2
+    }
+
+    .sleep .ss {
+      font-size: 15px;
+      line-height: 1.45;
+      color: rgba(220, 229, 222, .68);
+      max-width: 260px
+    }
+
+    /* lock screen */
+    .lock {
+      background: radial-gradient(120% 80% at 30% 0%, #4F7560, #2C3830 60%, #1E2822);
+      color: #F2F4EF;
+      display: flex;
+      flex-direction: column;
+      align-items: center
+    }
+
+    .lock .sb {
+      align-self: stretch;
+      display: flex;
+      justify-content: space-between;
+      padding: 16px 26px;
+      font-size: 15px;
+      font-weight: 600;
+      opacity: .9
+    }
+
+    .lock .date {
+      margin-top: 44px;
+      font-size: 19px;
+      font-weight: 600;
+      opacity: .85
+    }
+
+    .lock .time {
+      font-size: 96px;
+      font-weight: 700;
+      letter-spacing: -.04em;
+      line-height: 1
+    }
+
+    .notif {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      top: 262px;
+      display: flex;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 24px;
+      background: rgba(250, 250, 246, .95);
+      color: #27362D;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+      animation: drop .6s .25s cubic-bezier(.2, .9, .25, 1.2) both
+    }
+
+    @keyframes drop {
+      from {
+        opacity: 0;
+        transform: translateY(-60px) scale(.96)
+      }
+    }
+
+    .notif img {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      flex: none
+    }
+
+    .notif .t {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #687669
+    }
+
+    .notif .t b {
+      color: #27362D
+    }
+
+    .notif .h {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 2px
+    }
+
+    .notif .b {
+      font-size: 14.5px;
+      line-height: 1.35
+    }
+
+    .lock .hint {
+      position: absolute;
+      bottom: 26px;
+      width: 130px;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, .7)
+    }
+
+    /* focus: gold outline on the phone, magnified copy beside it */
+    #spot {
+      position: absolute;
+      z-index: 5;
+      border-radius: 14px;
+      box-shadow: 0 0 0 3px var(--goldDeep), 0 0 0 9px rgba(233, 204, 122, .38);
+      opacity: 0;
+      transition: left .55s cubic-bezier(.2, .8, .2, 1), top .55s cubic-bezier(.2, .8, .2, 1), width .55s cubic-bezier(.2, .8, .2, 1), height .55s cubic-bezier(.2, .8, .2, 1), opacity .4s;
+      pointer-events: none
+    }
+
+    #spot.on {
+      opacity: 1;
+      animation: breathe 2.4s ease-in-out infinite
+    }
+
+    @keyframes breathe {
+      50% {
+        box-shadow: 0 0 0 3px var(--goldDeep), 0 0 0 14px rgba(233, 204, 122, .2)
+      }
+    }
+
+    #loupe {
+      position: absolute;
+      z-index: 8;
+      border-radius: 22px;
+      background-color: var(--surface);
+      background-repeat: no-repeat;
+      box-shadow: 0 0 0 4px var(--goldDeep), 0 28px 60px rgba(39, 54, 45, .28);
+      opacity: 0;
+      transform: scale(.92);
+      transform-origin: right center;
+      transition: opacity .35s ease, transform .45s cubic-bezier(.2, .8, .2, 1);
+      pointer-events: none
+    }
+
+    #loupe.on {
+      opacity: 1;
+      transform: none
+    }
+
+    #loupe b {
+      position: absolute;
+      left: 16px;
+      top: -46px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--goldDeep);
+      color: #2A2310;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      white-space: nowrap
+    }
+
+    #wire {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      z-index: 7;
+      pointer-events: none;
+      overflow: visible
+    }
+
+    #wire path {
+      fill: none;
+      stroke: var(--goldDeep);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 600;
+      stroke-dashoffset: 600;
+      transition: stroke-dashoffset .5s ease .15s
+    }
+
+    #wire circle {
+      fill: var(--goldDeep);
+      opacity: 0;
+      transition: opacity .3s .5s
+    }
+
+    #wire.on path {
+      stroke-dashoffset: 0
+    }
+
+    #wire.on circle {
+      opacity: 1
+    }
+
+    #tap {
+      position: absolute;
+      z-index: 6;
+      width: 64px;
+      height: 64px;
+      margin: -32px 0 0 -32px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .3s
+    }
+
+    #tap.on {
+      opacity: 1
+    }
+
+    #tap::before {
+      content: '';
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .38);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .22), inset 0 0 0 3px var(--accent)
+    }
+
+    #tap::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      animation: pulse 1.6s ease-out infinite
+    }
+
+    @keyframes pulse {
+      from {
+        transform: scale(.55);
+        opacity: 1
+      }
+
+      to {
+        transform: scale(1.5);
+        opacity: 0
+      }
+    }
+
+    #tap.press::before {
+      animation: press .2s ease both
+    }
+
+    #tap.press::after {
+      animation: ripple .2s ease-out both
+    }
+
+    @keyframes press {
+      50% {
+        transform: scale(.7)
+      }
+    }
+
+    @keyframes ripple {
+      from {
+        transform: scale(.5);
+        opacity: 1
+      }
+
+      to {
+        transform: scale(2.4);
+        opacity: 0
+      }
+    }
+
+    #rec {
+      position: absolute;
+      z-index: 7;
+      left: 50%;
+      top: 14px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(30, 40, 34, .78);
+      color: #F2F4EF;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity .3s;
+      white-space: nowrap
+    }
+
+    #rec.on {
+      opacity: 1
+    }
+
+    #rec i {
+      display: none
+    }
+
+    /* chrome */
+    #bar {
+      position: absolute;
+      left: 140px;
+      right: 140px;
+      bottom: 40px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: default
+    }
+
+    .chip {
+      border: 0;
+      font: 700 18px var(--font);
+      color: var(--muted);
+      background: transparent;
+      padding: 9px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap
+    }
+
+    .chip:hover {
+      background: var(--card)
+    }
+
+    .chip:focus-visible,
+    .ctl:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px
+    }
+
+    .chip.on {
+      background: var(--accent);
+      color: #0E1713
+    }
+
+    .chip.done {
+      color: var(--ink)
+    }
+
+    #count {
+      margin-left: auto;
+      font: 700 19px var(--font);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap
+    }
+
+    .ctl {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font: 800 22px var(--font);
+      cursor: pointer;
+      display: grid;
+      place-items: center
+    }
+
+    #prog {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 6px;
+      background: var(--accent);
+      transition: width .5s cubic-bezier(.2, .8, .2, 1)
+    }
+
+    #notes {
+      position: absolute;
+      left: 140px;
+      bottom: 110px;
+      width: 1180px;
+      padding: 20px 26px;
+      border-radius: 22px;
+      background: var(--dark);
+      color: #EEF1EA;
+      font-size: 22px;
+      line-height: 1.45;
+      display: none;
+      cursor: default;
+      z-index: 9
+    }
+
+    #notes.on {
+      display: block
+    }
+
+    #notes b {
+      color: var(--gold);
+      font-weight: 700;
+      margin-right: 8px
+    }
+
+    #help {
+      position: absolute;
+      right: 140px;
+      top: 22px;
+      font-size: 18px;
+      color: var(--muted);
+      transition: opacity .4s
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="stage">
+    <div class="glow" id="g1"></div>
+    <div class="glow" id="g2"></div>
+    <div id="help">Click, → or Space to advance · ← back · M mute · N notes · P presenter · F full screen</div>
+    <div id="copy"></div>
+    <div id="loupe" aria-hidden="true"><b></b></div>
+    <svg id="wire" aria-hidden="true">
+      <path d="" />
+      <circle r="6" />
+    </svg>
+    <div id="phone">
+      <div id="screen">
+        <div id="spot"></div>
+        <div id="tap"></div>
+        <div id="rec"><i></i>Screen recording</div>
+      </div>
+    </div>
+    <div id="notes"></div>
+    <div id="bar">
+      <button class="ctl" id="prev" aria-label="Previous">‹</button>
+      <div id="chips" style="display:flex;gap:2px;flex-wrap:nowrap"></div>
+      <span id="count"></span>
+      <button class="ctl" id="next" aria-label="Next">›</button>
+    </div>
+    <div id="prog"></div>
+    <audio id="bgm" src="audio/recap_bgm.mp3" loop preload="auto"></audio>
+  </div>
+  <script>
+    {
+      /* Every screen is a real capture from the device (1220x2712). Spot and tap coordinates are in a
+         406x904 frame (a third of the capture); the script turns them into percentages and loupe offsets. */
+      const SW = 406, SH = 904;
+      const S = n => `screens/${n}.webp`;
+      const V = n => `video/${n}.mp4`;
+      const SECTIONS = ['Intro', 'Sign up', 'Plan', 'Own workout', 'Quick start', 'Train', 'Check-in', 'Months in', 'Insights', 'Recap', 'Wrap-up'];
+
+      const LOCK_DAY1 = { date: 'Tuesday, December 8', time: '16:45' };
+
+      const STEPS = [
+        /* ── Intro ─────────────────────────────────────────── */
+        {
+          id: 'intro', sec: 'Intro', lock: LOCK_DAY1,
+          html: `<p class="chap"><i></i>CSC10014 · Group 01</p><h1>FitLens<b>.</b></h1><p class="lead" style="margin-top:30px">A personal trainer that lives in your phone.</p><p class="sub">Free for students. Built for Android.</p>`,
+          notes: 'Introduce the team and the app. Everything on the phone is the real app: screenshots and screen recordings from one device. Today we follow one new user from her first minute.'
+        },
+        {
+          id: 'problem', sec: 'Intro', lock: LOCK_DAY1,
+          html: `<p class="chap"><i></i>The problem</p><h2>Most students train alone.</h2>
+      <div class="rows">
+        <div class="row"><span class="who" style="background:rgba(242,211,125,.18);color:#F2D37D">Budget</span>A personal trainer doesn't fit a student budget.</div>
+        <div class="row"><span class="who" style="background:var(--accentSoft);color:var(--accent)">Beginner</span>Beginners don't know where to start, or whether they're doing it right.</div>
+        <div class="row"><span class="who" style="background:rgba(232,159,132,.2);color:#F2A98E">Injury</span>Generic plans ignore the knee that hurts.</div>
+      </div><p class="lead">Meet Linh: first-year student, total beginner, a knee that complains.</p>`,
+          notes: 'Three problems: money, not knowing where to start, and injuries. Linh is our demo user, a beginner with a sore knee.'
+        },
+
+        /* ── Sign up ───────────────────────────────────────── */
+        {
+          id: 'welcome', sec: 'Sign up', img: 'n01-welcome', enter: 'zoom', tap: [203, 830],
+          html: `<span class="day">Day 1 · 16:45</span><h2>Linh opens FitLens for the first time.</h2><p class="lead">No email, no password. Her data lives on her phone, so getting started is one tap.</p>`,
+          notes: 'There is no account server: setting up the profile is the sign-up. Data is stored locally.'
+        },
+        {
+          id: 'name', sec: 'Sign up', img: 'n03-name', enter: 'push', spot: [18, 465, 372, 66], zl: 'Her name', tap: [349, 497],
+          html: `<p class="chap"><i></i>Sign up</p><h2>It starts with a name.</h2><p class="lead">The mascot reacts as she types. From here on, FitLens talks to Linh, not to “user”.</p>`,
+          notes: 'The mascot changes expression at each step of onboarding.'
+        },
+        {
+          id: 'health', sec: 'Sign up', img: 'n05-health', enter: 'push', spot: [26, 332, 354, 156], zl: 'What it would read', tap: [203, 760],
+          html: `<p class="chap"><i></i>Permissions, explained first</p><h2>Steps from Health Connect.</h2><p class="lead">Before Android asks, FitLens shows exactly what it would read, with example numbers. Linh chooses; “Not now” is always there.</p>`,
+          notes: 'We explain before the system dialog. FitLens only asks to read Steps.'
+        },
+        {
+          id: 'nudge', sec: 'Sign up', img: 'n09-nudge', enter: 'push', spot: [26, 453, 354, 130], zl: 'Reminder preview', tap: [203, 713],
+          html: `<p class="chap"><i></i>Reminders</p><h2>A preview of the nudge, before the permission.</h2><p class="lead">She sees the reminder she will get, written with her name, and only then does Android ask.</p><p class="sub">“General fitness information, not medical advice” appears from the first minute.</p>`,
+          notes: 'Every permission comes with a reason Linh has already seen. Safety disclaimer shown during onboarding.'
+        },
+
+        /* ── Plan ──────────────────────────────────────────── */
+        {
+          id: 'home-day1', sec: 'Plan', img: 'n11-home-empty', enter: 'fade', spot: [10, 50, 396, 165], zl: 'Level 1 · Starter',
+          html: `<p class="chap"><i></i>Home · Day 1</p><h2>Her home screen, ready to start.</h2><p class="lead">Onboarding lands Linh on Home first: her Level 1 Starter mascot, this week's calendar, and nothing planned yet. She scrolls down to see what lives here.</p>`,
+          notes: 'Onboarding lands on Home first, not straight into a form. Point out Level 1 Starter and the empty week, then scroll down.'
+        },
+        {
+          id: 'home-day1-activity', sec: 'Plan', img: 'n11-home-scroll', enter: 'scroll', spot: [18, 380, 370, 275], zl: "Today's activity", tap: [203, 732],
+          html: `<p class="chap"><i></i>Home · Day 1</p><h2>Everything she needs, at a glance.</h2><p class="lead">Today's activity tracks Steps, Workout Time and Sets completed, with quick shortcuts to Log activity and Camera practice right below. Ready to start, she taps Plan your week.</p>`,
+          notes: 'Scrolled down on Home: show Steps, Workout Time, Sets completed, Log activity and Camera practice, then tap Plan your week.'
+        },
+        {
+          id: 'build', sec: 'Plan', img: 'n12-build', enter: 'up', spot: [14, 205, 378, 260], zl: 'Six questions',
+          html: `<p class="chap"><i></i>Build my week</p><h2>Six questions, one week.</h2><p class="lead">Goal, level, sessions, minutes, usual time, equipment. Linh picks: build a habit, 3 × 30 min, 17:00, no equipment.</p>`,
+          notes: 'Linh answers: build a habit, beginner, 3 sessions, 30 minutes, 17:00, no equipment.'
+        },
+        {
+          id: 'build-avoid', sec: 'Plan', img: 'n15-build-avoid', spot: [14, 662, 378, 128], zl: 'Areas to avoid', tap: [203, 848],
+          html: `<p class="chap"><i></i>Build my week</p><h2>Her knee gets a say.</h2><p class="lead">Linh marks Knees as an area to avoid. Every workout that strains them is filtered out on the phone, before any AI sees the list.</p>`,
+          notes: 'The safety filter runs on-device, before anything is sent to Gemini.'
+        },
+        {
+          id: 'ai', sec: 'Plan', img: 'n16-ai', enter: 'fade', spot: [20, 351, 366, 88], zl: 'Why this week', tap: [203, 786],
+          html: `<p class="chap"><i></i>Build my week</p><h2>Gemini arranges the week.</h2><p class="lead">The AI only orders workouts that are already safe for her, and explains why. No network? On-device rules build the plan instead.</p>`,
+          notes: 'Gemini free tier behind our FastAPI service. The AI arranges, it never picks unsafe exercises. Any failure falls back to local rules.'
+        },
+        {
+          id: 'plan', sec: 'Plan', img: 'n17-plan', enter: 'fade', spot: [22, 255, 362, 420], zl: 'This week works',
+          html: `<p class="chap"><i></i>Check the plan</p><h2>An honest body map.</h2><p class="lead">Darker means more sets this week. Blue areas get no work at all, and the app says so in plain words.</p>`,
+          notes: 'A light first week, mostly core. Blue means untrained this week; the app is upfront about it.'
+        },
+        {
+          id: 'plan-days', sec: 'Plan', img: 'f-02-plan-days', enter: 'scroll', spot: [22, 231, 372, 96], zl: 'Thursday', tap: [203, 688],
+          html: `<p class="chap"><i></i>Check the plan</p><h2>Day by day, at her time.</h2><p class="lead">Three short core sessions at 17:00, rest days in between. Every rest day has a + to add something extra.</p><p class="sub">Her first week is deliberately gentle. So she builds her own workout from the library.</p>`,
+          notes: 'Scroll down the plan. Point out the + on rest days; we use it in a moment. Tap Workout library.'
+        },
+
+        /* ── Own workout ───────────────────────────────────── */
+        {
+          id: 'library', sec: 'Own workout', img: 'f-03-library', enter: 'push', spot: [22, 468, 384, 114], zl: 'Name it, create it',
+          html: `<p class="chap"><i></i>Workout library</p><h2>Find your next move.</h2><p class="lead">Three ways in: a quick single exercise, your own workouts, and ready-made routines.</p>`,
+          notes: 'The library has: Quick exercise, create your own workout, and routines below.'
+        },
+        {
+          id: 'name-playlist', sec: 'Own workout', img: 'f-04-name-playlist', enter: 'fade', spot: [22, 468, 384, 114], zl: 'Wednesday stretch', tap: [203, 555],
+          html: `<p class="chap"><i></i>Build her own</p><h2>“Wednesday stretch.”</h2><p class="lead">Linh names a workout of her own, for the empty Wednesday in her plan.</p>`,
+          notes: 'She types a name and taps Create workout.'
+        },
+        {
+          id: 'create', sec: 'Own workout', img: 'f-05-create', enter: 'push', spot: [10, 300, 396, 220], zl: 'Empty, for now', tap: [203, 468],
+          html: `<p class="chap"><i></i>Build her own</p><h2>An empty workout.</h2><p class="lead">Zero exercises, about zero minutes. Time to add some.</p>`,
+          notes: 'The new workout starts empty. Tap Add exercise.'
+        },
+        {
+          id: 'add-ex', sec: 'Own workout', img: 'f-06-add-exercise', enter: 'up', spot: [22, 370, 384, 195], zl: 'Search and filters',
+          html: `<p class="chap"><i></i>Add an exercise</p><h2>34 exercises. Which are hers?</h2><p class="lead">Search by name, filter by difficulty, muscle or equipment, or with one chip: <b>Safe for me</b>.</p>`,
+          notes: 'The add-exercise sheet lists the whole catalog: 34 exercises.'
+        },
+        {
+          id: 'filter-safe', sec: 'Own workout', img: 'f-07-filter-safe', enter: 'fade', spot: [22, 420, 380, 148], zl: '15 of 34, safe and easy', tap: [333, 704],
+          html: `<p class="chap"><i></i>Add an exercise</p><h2>Safe for me + Easy.</h2><p class="lead">The knee rule from onboarding applies here too. 15 of 34 exercises are left, all easy and all kind to her knees.</p>`,
+          notes: 'The same avoid-areas setting filters the catalog. Tap How to on Calf Raise.'
+        },
+        {
+          id: 'howto', sec: 'Own workout', img: 'f-08-howto', enter: 'up', spot: [22, 473, 366, 320], zl: 'How to', tap: [356, 86],
+          html: `<p class="chap"><i></i>How to</p><h2>See it before she tries it.</h2><p class="lead">Start and finish positions, the muscles it works, and one plain-language cue: move slowly, stay controlled.</p><p class="sub">Illustrations are credited and licensed (CC BY-SA 4.0).</p>`,
+          notes: 'Every exercise has a How-to: two illustrations plus a short cue and the safety line. Tap Close to return to the exercise list.'
+        },
+        {
+          id: 'pick-calf', sec: 'Own workout', img: 'f-07-filter-safe', enter: 'down', spot: [22, 668, 362, 92], zl: 'Tap Calf Raise to add', tap: [155, 704],
+          html: `<p class="chap"><i></i>Add an exercise</p><h2>One tap adds it.</h2><p class="lead">Now she knows the form. Back in the filtered list, Linh taps Calf Raise to add it to Wednesday stretch.</p>`,
+          notes: 'Back on the Add an exercise sheet after closing How-to. Tap Calf Raise to add it to the workout.'
+        },
+        {
+          id: 'added-1', sec: 'Own workout', img: 'f-09-added1', enter: 'down', spot: [22, 520, 362, 240], zl: 'Calf Raise added', tap: [203, 782],
+          html: `<p class="chap"><i></i>Build her own</p><h2>Calf Raise added.</h2><p class="lead">Sets, reps and order controls appear immediately. She taps Add exercise once more to add a second move.</p>`,
+          notes: 'Calf Raise is now in Wednesday stretch (1 exercise · about 5 min). Tap Add exercise to add a second move.'
+        },
+        {
+          id: 'playlist', sec: 'Own workout', img: 'f-10-playlist-list', enter: 'fade', spot: [22, 268, 375, 450], zl: 'Sets, reps, order', tap: [26, 80],
+          html: `<p class="chap"><i></i>Build her own</p><h2>Two moves, about ten minutes.</h2><p class="lead">Calf Raise and Standing reaches. Sets, reps or a timed hold, and the order: all hers to tweak.</p>`,
+          notes: 'She adds Calf Raise and Standing reaches (a timed hold, 5 min). Tap Back to return to her weekly plan.'
+        },
+        {
+          id: 'plan-plus', sec: 'Own workout', img: 'f-11-plan-before-add', enter: 'back', spot: [10, 296, 396, 32], zl: 'Wednesday: rest', tap: [365, 311],
+          html: `<p class="chap"><i></i>Back to the plan</p><h2>Wednesday is empty.</h2><p class="lead">She taps the + on Wednesday's rest day.</p>`,
+          notes: 'Back in the plan, Wednesday is a rest day. Tap +.'
+        },
+        {
+          id: 'add-to-day', sec: 'Own workout', img: 'f-12-add-to-day', enter: 'up', spot: [20, 478, 366, 232], zl: 'Yours first, warnings shown', tap: [203, 500],
+          html: `<p class="chap"><i></i>Add a workout</p><h2>Hers on top. Warnings in red.</h2><p class="lead">Her own workout comes first. Routines that strain her knees aren't hidden; they carry a clear warning instead.</p>`,
+          notes: 'Saved workouts: Wednesday stretch (yours) first. Lower Body and Full Body show “Puts strain on your knees”.'
+        },
+        {
+          id: 'after-add', sec: 'Own workout', img: 'f-13-after-add', enter: 'down', spot: [22, 336, 364, 86], zl: 'Wed · Wednesday stretch',
+          html: `<p class="chap"><i></i>Plan updated</p><h2>Now Wednesday has a plan.</h2><p class="lead">Her own workout sits in her week like any other, with the muscles it works tagged.</p>`,
+          notes: 'Wednesday now shows Wednesday stretch with calves and shoulders. Next we scroll down to the Workout library for a quick 1-exercise demo.'
+        },
+
+        /* ── Quick start ───────────────────────────────────── */
+        {
+          id: 'quick-entry', sec: 'Quick start', img: 'f-02-plan-days', enter: 'scroll', spot: [22, 643, 372, 88], zl: 'Workout library', tap: [345, 688],
+          html: `<p class="chap"><i></i>Short on time?</p><h2>Just one exercise, right now.</h2><p class="lead">Not every session needs a routine. Scrolling to the bottom of her plan, Linh taps Workout library.</p>`,
+          notes: 'Alternative path: no routine, one exercise. Tap Workout library at the bottom of the plan.'
+        },
+        {
+          id: 'quick', sec: 'Quick start', img: 'f-03-library', enter: 'push', spot: [22, 296, 364, 162], zl: 'Quick exercise', tap: [203, 414],
+          html: `<p class="chap"><i></i>Workout library</p><h2>Quick exercise, at the top.</h2><p class="lead">“Jump straight into one exercise without creating a routine.” One tap on Pick exercise.</p>`,
+          notes: 'Quick exercise is the first card in the library. Tap Pick exercise.'
+        },
+        {
+          id: 'quick-pick', sec: 'Quick start', img: 'f-14-pick-exercise', enter: 'up', spot: [22, 388, 384, 180], zl: 'Search and filter', tap: [203, 414],
+          html: `<p class="chap"><i></i>Quick exercise</p><h2>Search the whole catalog.</h2><p class="lead">The same search and filters as the library, in one sheet: 34 exercises to start from.</p>`,
+          notes: 'Tap the search box.'
+        },
+        {
+          id: 'quick-search', sec: 'Quick start', img: 'f-15-quick-search', enter: 'fade', spot: [22, 593, 380, 96], zl: '“Calf” → Calf Raise', tap: [250, 678],
+          html: `<p class="chap"><i></i>Quick exercise</p><h2>“Calf”, and there it is.</h2><p class="lead">Calf Raise: 3 × 12–15, no equipment, easy. One tap to pick it.</p>`,
+          notes: 'Type Calf, tap the result.'
+        },
+        {
+          id: 'quick-confirm', sec: 'Quick start', img: 'f-16-quick-start', enter: 'fade', spot: [26, 305, 354, 295], zl: 'Ready to start?', tap: [280, 550],
+          html: `<p class="chap"><i></i>Quick exercise</p><h2>One confirmation, then go.</h2><p class="lead">3 sets of 12–15, no equipment. Sets and reps can still change once she starts.</p>`,
+          notes: 'Confirm and tap Start workout.'
+        },
+        {
+          id: 'quick-workout', sec: 'Quick start', img: 'f-17-quick-workout', enter: 'push', spot: [26, 346, 355, 340], zl: 'Log each set', tap: [332, 756],
+          html: `<p class="chap"><i></i>Training</p><h2>Log a set, tick it off.</h2><p class="lead">Weight and reps per set, last time's numbers beside them, and “I feel pain” always one tap away.</p>`,
+          notes: 'The workout screen: sets table, timers, and I feel pain button. Tap I feel pain to see how FitLens protects her.'
+        },
+        {
+          id: 'quick-end', sec: 'Quick start', img: 'f-18-end-dialog', enter: 'fade', spot: [26, 236, 355, 434], zl: 'Every exit is safe', tap: [203, 476],
+          html: `<p class="chap"><i></i>Safety</p><h2>Every way out is a safe one.</h2><p class="lead">End and save, keep going, or stop because something hurts. Linh taps “Stop — I feel pain”.</p>`,
+          notes: 'Tapping “Stop — I feel pain” ends the session safely and takes her straight into Check-in so she can note what hurt.'
+        },
+        {
+          id: 'quick-pain-checkin', sec: 'Quick start', img: 'n27-checkin-body', enter: 'up', spot: [22, 248, 362, 162], zl: 'Report discomfort', tap: [203, 845],
+          html: `<p class="chap"><i></i>Pain check-in</p><h2>Stopping for pain leads to Check-in.</h2><p class="lead">FitLens asks what felt uncomfortable so her next plan and reminders automatically ease off. She taps Finish check-in.</p>`,
+          notes: 'Every pain-stop routes cleanly into Check-in — never an abrupt exit. Tap Finish check-in to wrap up Day 1.'
+        },
+        {
+          id: 'day1-lock', sec: 'Train', enter: 'sleep',
+          sleep: { label: 'Day 1 complete · Phone locked', sub: 'Her plan and check-in are saved locally. Next afternoon, 16:45…' },
+          html: `<span class="day">End of Day 1</span><h2>She puts the phone down.</h2><p class="lead">Everything is saved on her device. Next day, fifteen minutes before her custom workout, her phone wakes up.</p>`,
+          notes: 'Clear visual pause: Linh locks her phone at the end of Day 1. Next click wakes the lock screen on Day 2 with her reminder.'
+        },
+
+        /* ── Train ─────────────────────────────────────────── */
+        {
+          id: 'reminder', sec: 'Train', enter: 'fade', tap: [203, 330],
+          lock: { date: 'Wednesday, December 9', time: '16:45', notif: { h: 'Wednesday stretch in 15 minutes', b: 'Quick heads-up: Wednesday stretch is up in 15 mins. Grab your water bottle!' } },
+          html: `<span class="day">Day 2 · 16:45</span><h2>Fifteen minutes before, a nudge.</h2><p class="lead">The reminder she previewed on day one arrives, named after the workout she built herself. She taps the notification.</p><p class="sub">If she skips, the next nudges stay gentle. If she reported pain, they tell her to take it easy.</p>`,
+          notes: 'Reminders are scheduled from the plan: 15 minutes before each session. Tap the notification to jump straight into Home.'
+        },
+        {
+          id: 'time', sec: 'Train', img: 'h-home-today', enter: 'zoom', spot: [22, 395, 362, 113], zl: "Today's workout", tap: [345, 736],
+          html: `<span class="day">17:00</span><h2>Oh, it's time for Linh's workout.</h2><p class="lead">Home already knows: Wednesday stretch is on today's plan. No searching, no menus. She just taps Start.</p>`,
+          notes: 'Back on Home at her usual time. Today’s card shows the workout she planned; tap Start.'
+        },
+        {
+          id: 'train-camera', sec: 'Train', img: 'c-workout-cam', enter: 'push', spot: [76, 404, 82, 42], zl: 'Camera rep counter', tap: [117, 425],
+          html: `<p class="chap"><i></i>Guided training · Camera</p><h2>Exercise 1: Glute bridge, with Camera.</h2><p class="lead">For camera-supported moves, a Camera chip sits right inside each set—so Linh can count reps hands-free instead of typing. She taps Camera on set 1.</p>`,
+          notes: 'Exercise 1 is camera-supported (Glute bridge). Point out the Camera chip on Set 1 and tap it to launch on-device rep counting.'
+        },
+        {
+          id: 'train-camera-live', sec: 'Train', img: 'c-live', enter: 'up', spot: [17, 617, 372, 124], zl: 'Hip angle 105° · auto-counting', tap: [203, 832],
+          html: `<p class="chap"><i></i>On-device camera</p><h2>Live pose tracking, zero cloud.</h2><p class="lead">MediaPipe tracks her joints right on the phone, reads her hip angle in real time, gives plain cues (“Lift your hips”), and counts every rep automatically. Video stays in RAM and is never saved. Tap Done · 4 reps.</p>`,
+          notes: 'Live on-device pose detection (MediaPipe) running on Android. Tapping Done returns straight to the set table.'
+        },
+        {
+          id: 'train-camera-done', sec: 'Train', img: 'c-workout-cam-done', enter: 'down', spot: [26, 372, 355, 76], zl: 'Auto-filled: 4 reps ✓', tap: [203, 820],
+          html: `<p class="chap"><i></i>Guided training · Reps saved</p><h2>Back to the set table, reps already filled.</h2><p class="lead">Camera hands the count right back: Set 1 is automatically filled with 4 reps and ticked off—no manual typing. She taps Done exercise to move on.</p>`,
+          notes: 'After Camera finishes, FitLens returns to the workout screen with Set 1 auto-filled (4 reps) and ticked. Tap Done exercise.'
+        },
+        {
+          id: 'train-manual', sec: 'Train', img: 'f-21-playlist-sets', enter: 'push', spot: [22, 308, 366, 268], zl: 'Manual reps: 12 · 12 · 15', tap: [203, 820],
+          html: `<p class="chap"><i></i>Guided training · Manual reps</p><h2>Exercise 2: log reps by hand.</h2><p class="lead">For moves without the camera—like Calf Raise—Linh simply enters her reps (12, 12, 15) and ticks each set off. The rest timer starts automatically after every set. Tap Done to check in.</p>`,
+          notes: 'Exercise 2 shows standard manual rep entry (12 · 12 · 15) with set ticks and rest timer. Tap Done to open Check-in.'
+        },
+
+        /* ── Check-in ──────────────────────────────────────── */
+        {
+          id: 'checkin', sec: 'Check-in', img: 'f-24-checkin', enter: 'up', spot: [26, 386, 355, 114], zl: "Today's little big things",
+          html: `<p class="chap"><i></i>Check-in</p><h2>“A little stronger.”</h2><p class="lead">A pause to reflect: the workout, sets and exercises, then one question. How did it feel?</p>`,
+          notes: 'The check-in opens with a summary of what she just did.'
+        },
+        {
+          id: 'effort', sec: 'Check-in', img: 'f-25-checkin-scroll', enter: 'scroll', spot: [22, 44, 380, 180], zl: 'Effort 4 / 10',
+          html: `<p class="chap"><i></i>Check-in</p><h2>Effort 4 of 10: Steady.</h2><p class="lead">“Your breathing picked up. Still comfortably in control.” Too hard or too easy, and next week's plan adjusts.</p>`,
+          notes: 'Effort rating 1–10 with a plain description. It feeds next week’s plan.'
+        },
+        {
+          id: 'photo-pick', sec: 'Check-in', img: 'f-25-checkin-scroll', spot: [24, 594, 362, 58], zl: 'Take or choose a photo', tap: [290, 621],
+          html: `<p class="chap"><i></i>Capture this moment</p><h2>A photo from her gallery.</h2><p class="lead">Optional. She can take one, or choose one she already has.</p>`,
+          notes: 'Tap Choose photo; the Android photo picker opens and she picks a picture from her library.'
+        },
+        {
+          id: 'photo', sec: 'Check-in', img: 'f-26-checkin-photo', enter: 'fade', spot: [26, 590, 362, 185], zl: 'Stored on this device only',
+          html: `<p class="chap"><i></i>Capture this moment</p><h2>Picked, and kept on the phone.</h2><p class="lead">The photo never leaves the device. At the end of the year it comes back as a memory.</p>`,
+          notes: 'Photos are stored locally only. They return in the yearly recap.'
+        },
+        {
+          id: 'rate', sec: 'Check-in', img: 'f-29-rated', enter: 'scroll', spot: [22, 34, 380, 255], zl: 'Rate each move', tap: [203, 845],
+          html: `<p class="chap"><i></i>Anything you'd change?</p><h2>Rate each move, 1 to 10.</h2><p class="lead">Calf Raise: 5, just right. Standing reaches: 3, too easy. Next time, the easy one can grow. Tap Finish check-in.</p>`,
+          notes: 'Per-exercise rating: 1 too easy, 5 just right, 10 painful. Tap Finish check-in.'
+        },
+        {
+          id: 'moment', sec: 'Check-in', img: 'f-31-moment', enter: 'up', spot: [22, 490, 370, 112], zl: 'A moment well spent', tap: [203, 621],
+          html: `<p class="chap"><i></i>Check-in</p><h2>A moment well spent.</h2><p class="lead">Steady effort, no discomfort, two exercises rated, photo saved. She can keep it, open the recap, or share it.</p>`,
+          notes: 'Summary of the check-in. Tap Done.'
+        },
+        {
+          id: 'level-up', sec: 'Check-in', img: 'f-32-after', enter: 'down', spot: [10, 50, 396, 160], zl: 'Level 2 · Steady', tap: [246, 836],
+          html: `<p class="chap"><i></i>Home</p><h2>Level 2: Steady.</h2><p class="lead">Two sessions in, her avatar levels up. It grows stronger, not bigger. She taps History in the bottom bar.</p>`,
+          notes: 'The avatar levels from Starter to Steady after her first two workouts. Tap the History tab at the bottom.'
+        },
+        {
+          id: 'history', sec: 'Check-in', img: 'f-33-history', enter: 'fade', spot: [22, 428, 375, 180], zl: 'This week',
+          html: `<p class="chap"><i></i>History</p><h2>Everything, in one place.</h2><p class="lead">Each session with its time, sets, effort and photo. Tap one to open its recap.</p>`,
+          notes: 'History: Wednesday stretch with the photo thumbnail, and the core session from earlier.'
+        },
+
+        /* ── Months in ────────────────────────────────────── */
+        {
+          id: 'time-months', sec: 'Months in', enter: 'sleep', later: true,
+          sleep: { icon: '⏩', label: 'Fast-forward · Months later', sub: 'Week after week of showing up — 173 active days, 188 sessions…' },
+          html: `<span class="day">Fast-forward · Months later</span><h2>One year of showing up.</h2><p class="lead">Weeks turn into months. Linh keeps training at her own pace—no streaks that punish her, just steady progress.</p><p class="sub">From here on, the phone switches to FitLens's built-in 1-year sample data.</p>`,
+          notes: 'Clear time-skip breather before jumping from Week 1 (Level 2) to Months in (Level 6, full-year sample data).'
+        },
+        {
+          id: 'month-home', sec: 'Months in', img: 'm-home', enter: 'zoom', spot: [10, 40, 396, 172], zl: 'Level 6 · Peak', tap: [160, 836], later: true,
+          html: `<span class="day">Months in</span><h2>Showing up adds up.</h2>
+      <div class="levels"><div class="lv"><b>Level 2</b><span>Steady, week one</span></div><span class="arrow">→</span><div class="lv"><b>Level 6</b><span>Peak, the top level</span></div></div>
+      <p class="sub">From here on the phone runs the app's built-in sample data, a full year of training. Tap Plan in the dock to see how her week grew.</p>`,
+          notes: 'Be upfront: this is the app’s sample-data build. Tap the Plan tab at the bottom.'
+        },
+        {
+          id: 'month-plan', sec: 'Months in', img: 'm-plan', enter: 'fade', spot: [22, 212, 362, 385], zl: 'This week works', tap: [246, 836], later: true,
+          html: `<p class="chap"><i></i>The plan grows with her</p><h2>Remember the blue body map?</h2><p class="lead">Week one was almost all core. Now nearly every muscle gets work. She taps History in the dock.</p>`,
+          notes: 'Compare with day one: mostly blue then, mostly red now. Tap History tab.'
+        },
+        {
+          id: 'month-history', sec: 'Months in', img: 'm-history', enter: 'fade', spot: [26, 118, 354, 285], zl: 'Your month in motion', tap: [334, 836], later: true,
+          html: `<p class="chap"><i></i>History</p><h2>Her month in motion.</h2><p class="lead">Workouts, time, total weight lifted and the rhythm streak, totalled for the month. Now she taps Insights.</p>`,
+          notes: 'History header totals December so far. Tap Insights tab at the bottom right.'
+        },
+
+        /* ── Insights ─────────────────────────────────────── */
+        {
+          id: 'insights', sec: 'Insights', img: 'm-insights', enter: 'fade', spot: [22, 178, 362, 100], zl: 'Training focus', tap: [200, 228], later: true,
+          html: `<p class="chap"><i></i>Insights</p><h2>The Insights tab.</h2><p class="lead">Where her training turns into a picture: the muscle map, her recaps, and short guides on effort and volume.</p>`,
+          notes: 'Open the Muscle Map.'
+        },
+        {
+          id: 'ins-week', sec: 'Insights', video: ['ins-ranges', 0, 8.5], enter: 'push', later: true,
+          html: `<p class="chap"><i></i>Muscle map</p><h2>Where the work went this week.</h2><p class="lead">Upper body led: 5 sets, triceps and chest doing most of the lifting.</p><div class="tabs"><span class="on">Week</span><span>Month</span><span>Year</span></div>`,
+          notes: 'Screen recording. Week range: one session so far.'
+        },
+        {
+          id: 'ins-month', sec: 'Insights', video: ['ins-ranges', 8.5, 17.5], enter: 'fade', later: true,
+          html: `<p class="chap"><i></i>Muscle map</p><h2>Over a month, the whole body.</h2><p class="lead">15 sets across 16 regions. Glutes and quads shared the load.</p><div class="tabs"><span>Week</span><span class="on">Month</span><span>Year</span></div>`,
+          notes: 'Month range.'
+        },
+        {
+          id: 'ins-year', sec: 'Insights', video: ['ins-ranges', 17.5, 30.4], enter: 'fade', later: true,
+          html: `<p class="chap"><i></i>Muscle map</p><h2>Over a year, the balance.</h2><p class="lead">250 sets in 50 sessions. Half upper body, 43% lower, and only 7% core: a clear hint for next year.</p><div class="tabs"><span>Week</span><span>Month</span><span class="on">Year</span></div>`,
+          notes: 'Year range, then the Balance donut at the bottom.'
+        },
+
+        /* ── Recap ─────────────────────────────────────────── */
+        {
+          id: 'recap-month-entry', sec: 'Recap', img: 'm-insights', enter: 'back', spot: [22, 348, 384, 192], zl: 'My Activity Recaps', later: true,
+          html: `<p class="chap"><i></i>Recap · every month</p><h2>Back in Insights: My Activity Recaps.</h2><p class="lead">Right beside her yearly card sit her monthly recaps. She swipes right across the row to find November.</p>`,
+          notes: 'Back on Insights: point to the My Activity Recaps row, then swipe right to bring the November monthly recap card into view.'
+        },
+        {
+          id: 'recap-month-pick', sec: 'Recap', img: 'm-insights-month', enter: 'push', spot: [22, 348, 362, 192], zl: 'November · 19 active days', tap: [200, 445], later: true,
+          html: `<p class="chap"><i></i>Recap · every month</p><h2>November: 19 active days.</h2><p class="lead">Every month gets its own recap card. She taps November 26 to open it.</p>`,
+          notes: 'Swiped horizontally to the November monthly recap card. Tap the card to open November.'
+        },
+        {
+          id: 'recap-month', sec: 'Recap', video: ['recap-month', 0, 41.4], speed: 1.3, enter: 'push', later: true,
+          html: `<p class="chap"><i></i>Recap · every month</p><h2>A month, on one page.</h2><p class="lead">19 active days on a photo calendar, then time, energy, strength, distance and climbing, each compared with last year.</p>`,
+          notes: 'November monthly recap from Insights, scrolled top to bottom.'
+        },
+        {
+          id: 'recap-year', sec: 'Recap', img: 'm-insights', enter: 'back', spot: [22, 348, 354, 192], zl: "Linh's Activity Recap", tap: [200, 445], later: true,
+          html: `<p class="chap"><i></i>Recap · the year</p><h2>And once a year, her story.</h2><p class="lead">The yearly recap plays like a story she taps through, scene by scene.</p>`,
+          notes: 'Open the yearly recap card.'
+        },
+        {
+          id: 'recap-open', sec: 'Recap', video: ['recap-yearA', 2.5, 15], enter: 'zoom', later: true,
+          html: `<p class="chap"><i></i>Year recap</p><h2>It opens on her year.</h2><p class="lead">Every photo she kept, month by month, then the days she trained.</p>`,
+          notes: 'Intro: FitLens, months of photos, the days you trained, one activity.'
+        },
+        {
+          id: 'recap-showing', sec: 'Recap', video: ['recap-yearA', 15, 36], speed: 1.3, enter: 'fade', later: true,
+          html: `<p class="chap"><i></i>Year recap · 1 / 6</p><h2>How often she showed up.</h2><p class="lead">188 activities on 173 active days, every session a tile, and her favourite day to train: Tuesday.</p>`,
+          notes: 'Activities and the busiest weekday.'
+        },
+        {
+          id: 'recap-numbers', sec: 'Recap', video: ['recap-yearA', 36, 78], speed: 1.3, enter: 'fade', later: true,
+          html: `<p class="chap"><i></i>Year recap · 2 / 6</p><h2>The numbers behind it.</h2><p class="lead">942 km covered, 9,115 m climbed, 167 hours active, 64,273 kcal, and the season she moved most. Each one its own little scene.</p>`,
+          notes: 'Distance, elevation, minutes, calories, time by season.'
+        },
+        {
+          id: 'recap-ask', sec: 'Recap', video: ['recap-yearA', 78, 87.5], speed: 1.3, enter: 'fade', later: true,
+          html: `<p class="chap"><i></i>Year recap · 3 / 6</p><h2>“Hi, Linh. What can I help you with?”</h2><p class="lead">Ask FitLens lives inside the recap. She can ask about her own year, like how much she lifted, and Gemini answers from her monthly totals.</p><p class="sub">Photos and notes never leave the phone. The chat says so before she types.</p>`,
+          notes: 'The Ask scene is part of the recap. Only monthly training totals go to Gemini; never photos or notes.'
+        },
+        {
+          id: 'recap-training', sec: 'Recap', video: ['recap-yearA', 87.5, 101], speed: 1.3, enter: 'fade', later: true,
+          html: `<p class="chap"><i></i>Year recap · 4 / 6</p><h2>What she trained.</h2><p class="lead">5,210 kg lifted, about three and a half small cars. Her go-to lift, and where her focus went.</p>`,
+          notes: 'Training volume, sets and reps, training focus.'
+        },
+        {
+          id: 'recap-milestones', sec: 'Recap', video: ['recap-yearB', 0, 35.5], speed: 1.3, enter: 'fade', later: true,
+          html: `<p class="chap"><i></i>Year recap · 5 / 6</p><h2>Five moments that made the year.</h2><p class="lead">Her first photo memory, a morning walk, the farthest ride, a trail run and the biggest climb, each with her own note.</p>`,
+          notes: 'Milestones, built from check-in photos and notes.'
+        },
+        {
+          id: 'recap-memories', sec: 'Recap', video: ['recap-yearB', 35, 51], enter: 'fade', later: true,
+          html: `<p class="chap"><i></i>Year recap · 6 / 6</p><h2>Celebrating a year of memories.</h2><p class="lead">Every check-in photo comes back at once, and the year closes on its number.</p><p class="sub">The recap shown uses the app's sample photos.</p>`,
+          notes: 'Closing gallery, 26, FitLens.'
+        },
+
+        /* ── Wrap-up ───────────────────────────────────────── */
+        {
+          id: 'flow', sec: 'Wrap-up', wide: true,
+          html: `<p class="chap"><i></i>The journey</p><h2>Day one, month one, year one.</h2><div class="flow" id="flowmap"></div>`,
+          notes: 'Recap the journey. Click any screen to jump back to that step during questions.'
+        },
+        {
+          id: 'tech', sec: 'Wrap-up', wide: true,
+          html: `<p class="chap"><i></i>How it's built</p><h2>Free tools, on-device first.</h2>
+      <div class="grid">
+        <div class="card"><h3>React Native, Android</h3><p>TypeScript app; each feature is a unit-tested module with one owner.</p></div>
+        <div class="card"><h3>Safety on the phone</h3><p>Areas to avoid filter workouts and exercises before any AI is involved.</p></div>
+        <div class="card"><h3>Health Connect + GPS</h3><p>Steps, distance and outdoor routes from Android itself.</p></div>
+        <div class="card"><h3>FastAPI + Gemini free tier</h3><p>Arranges the week and answers recap questions from monthly totals.</p></div>
+        <div class="card"><h3>Rules as a fallback</h3><p>If the server fails, on-device rules build the plan instead.</p></div>
+        <div class="card"><h3>Local-first data</h3><p>History, check-ins and photos stay on the phone.</p></div>
+      </div>`,
+          notes: 'All free tiers. The AI arranges, the rules keep it safe.'
+        },
+        {
+          id: 'ai-plan', sec: 'Wrap-up', wide: true,
+          html: `<p class="chap"><i></i>AI · Plan generation</p><h2>Safety filters first. Gemini arranges.</h2>
+      <div class="grid">
+        <div class="card"><h3>1. Safety gate</h3><p>Filters out knee-strain moves on-device first.</p></div>
+        <div class="card"><h3>2. Gemini schedules</h3><p>Arranges only safe moves and explains why.</p></div>
+        <div class="card"><h3>3. Rule fallback</h3><p>Builds a valid week locally when offline.</p></div>
+      </div>`,
+          notes: '3-stage AI planning pipeline: on-device safety filter first, Gemini scheduling second, local rules fallback third.'
+        },
+        {
+          id: 'ai-adapt', sec: 'Wrap-up', wide: true,
+          html: `<p class="chap"><i></i>AI · Adaptation</p><h2>Every check-in shapes next week.</h2>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div class="card"><h3>Effort & ratings</h3><p>1–10 feedback scales next week up or down.</p></div>
+        <div class="card"><h3>Pain recovery</h3><p>Discomfort softens plans and reminder nudges.</p></div>
+      </div>`,
+          notes: 'FitLens adapts gently from effort, move ratings, and pain reports.'
+        },
+        {
+          id: 'ai-camera', sec: 'Wrap-up', wide: true,
+          html: `<p class="chap"><i></i>On-device vision</p><h2>Real-time rep counting, zero cloud.</h2>
+      <div class="grid">
+        <div class="card"><h3>MediaPipe Pose</h3><p>33 landmarks in RAM—video is never saved.</p></div>
+        <div class="card"><h3>Angle geometry</h3><p>Tracks live hip, knee and elbow angles.</p></div>
+        <div class="card"><h3>Rep state machine</h3><p>Counts full reps and fills the set automatically.</p></div>
+      </div>`,
+          notes: 'On-device MediaPipe Pose Landmarker in RAM, joint-angle math, and hysteresis rep counter writing directly to the workout set.'
+        },
+        {
+          id: 'end', sec: 'Wrap-up', img: 'f-32-after', enter: 'fade',
+          html: `<p class="chap"><i></i>CSC10014 · Group 01</p><h1>FitLens<b>.</b></h1><p class="lead" style="margin-top:30px">Fitness for everyone.</p>`,
+          notes: 'Thank the audience. Use the chips at the bottom to jump back to any part.'
+        },
+      ];
+
+      const FLOW = [
+        ['n01-welcome', 'Welcome', 'welcome'], ['n12-build', 'Build week', 'build'], ['n17-plan', 'Plan', 'plan'], ['f-07-filter-safe', 'Safe for me', 'filter-safe'], ['f-08-howto', 'How to', 'howto'],
+        ['f-10-playlist-list', 'Own workout', 'playlist'], ['f-13-after-add', 'Added', 'after-add'], ['f-17-quick-workout', 'Quick start', 'quick-workout'], ['h-home-today', 'Start', 'time'],
+        ['f-26-checkin-photo', 'Check-in', 'photo'], ['f-32-after', 'Level 2', 'level-up'], ['c-live', 'Camera', 'train-camera-live'], ['m-plan', 'Months in', 'month-plan'], ['m-history', 'History', 'month-history'], ['thumb-musclemap', 'Muscle map', 'ins-year'],
+        ['thumb-month', 'Month recap', 'recap-month'], ['thumb-recap', 'Year recap', 'recap-showing'], ['thumb-ask', 'Ask', 'recap-ask'], ['m-home', 'Level 6', 'month-home'],
+      ];
+
+      const $ = s => document.querySelector(s);
+      const stage = $('#stage'), copy = $('#copy'), screen = $('#screen'), spot = $('#spot'), tap = $('#tap'), rec = $('#rec');
+      const loupe = $('#loupe'), wire = $('#wire'), wirePath = wire.querySelector('path'), wireDot = wire.querySelector('circle');
+      const pct = (v, of) => (v / of * 100) + '%';
+      const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      const keyOf = s => s.sleep ? 'sleep:' + s.id : s.lock ? 'lock:' + s.lock.date + (s.lock.notif ? ':n' : '') : s.video ? 'v:' + s.video.join(':') : s.img ? 'i:' + s.img : null;
+
+      const sleepHTML = sl => `<div class="st">${esc(sl.label)}</div><div class="ss">${esc(sl.sub)}</div>`;
+
+      const lockHTML = l => `<div class="sb"><span>${l.time}</span><span>4G · 94%</span></div>
+  <div class="date">${esc(l.date)}</div><div class="time">${l.time}</div>
+  ${l.notif ? `<div class="notif"><img src="icon.png" alt=""><div><div class="t"><b>FitLens</b><span>now</span></div><div class="h">${esc(l.notif.h)}</div><div class="b">${esc(l.notif.b)}</div></div></div>` : ''}
+  <div class="hint"></div>`;
+
+      let segEnd = null, segStart = 0;
+      const makeLayer = s => {
+        const el = document.createElement('div');
+        el.className = 'layer';
+        el.dataset.key = keyOf(s);
+        if (s.sleep) { el.classList.add('sleep'); el.innerHTML = sleepHTML(s.sleep); }
+        else if (s.lock) { el.classList.add('lock'); el.innerHTML = lockHTML(s.lock); }
+        else if (s.video) {
+          const v = document.createElement('video');
+          v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = V(s.video[0]);
+          v.setAttribute('aria-label', 'Screen recording of the FitLens app');
+          el.appendChild(v);
+        } else {
+          const img = new Image(); img.src = S(s.img); img.alt = 'FitLens app screen'; el.appendChild(img);
+        }
+        return el;
+      };
+
+      let current = null;
+      const setScreen = (s, kind) => {
+        const key = keyOf(s);
+        if (!key) return current;
+        if (current && current.dataset.key === key) return current;
+        current?.querySelector('video')?.pause();
+        const next = makeLayer(s);
+        screen.insertBefore(next, spot);
+        if (current) {
+          const old = current;
+          next.classList.add('e-' + kind); old.classList.add('x-' + kind);
+          setTimeout(() => old.remove(), 440);
+          setTimeout(() => next.classList.remove('e-' + kind), 440);
+        }
+        current = next;
+        const v = next.querySelector('video');
+        if (v) {
+          [, segStart, segEnd] = s.video;
+          const rate = s.speed || 1;
+          const start = () => { v.playbackRate = rate; try { v.currentTime = segStart; } catch (e) { } v.play().catch(() => { }); };
+          v.readyState >= 1 ? start() : v.addEventListener('loadedmetadata', start, { once: true });
+          v.addEventListener('timeupdate', () => { if (v.currentTime >= segEnd) { v.pause(); } });
+        }
+        return next;
+      };
+
+      /* Loupe: the outlined region, magnified to the left of the phone and wired to it. */
+      const SCR_X = 1420 + 16, SCR_Y = 62 + 16, UNIT = 380 / SW;
+      const LOUPE_RIGHT = 1372, LOUPE_MAX_W = 450, LOUPE_MAX_H = 520, LOUPE_MAX_K = 2.6;
+      let loupeTimer = 0;
+      const showLoupe = s => {
+        clearTimeout(loupeTimer);
+        loupe.classList.remove('on'); wire.classList.remove('on');
+        if (!s.spot || !s.img || s.wide) return;
+        loupeTimer = setTimeout(() => {
+          const [x, y, w, h] = s.spot;
+          const k = Math.min(LOUPE_MAX_W / w, LOUPE_MAX_H / h, LOUPE_MAX_K);
+          const lw = w * k, lh = h * k;
+          const cy = SCR_Y + (y + h / 2) * UNIT;
+          const top = Math.max(150, Math.min(cy - lh / 2, 930 - lh));
+          const left = LOUPE_RIGHT - lw;
+          Object.assign(loupe.style, {
+            left: left + 'px', top: top + 'px', width: lw + 'px', height: lh + 'px',
+            backgroundImage: `url("${S(s.img)}")`, backgroundSize: `${SW * k}px ${SH * k}px`, backgroundPosition: `${-x * k}px ${-y * k}px`,
+          });
+          loupe.querySelector('b').textContent = s.zl || '';
+          loupe.querySelector('b').style.display = s.zl ? '' : 'none';
+          const x1 = LOUPE_RIGHT + 4, y1 = top + lh / 2;
+          const x2 = SCR_X + x * UNIT - 6, y2 = cy;
+          const mx = (x1 + x2) / 2;
+          wirePath.setAttribute('d', `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
+          wireDot.setAttribute('cx', x2); wireDot.setAttribute('cy', y2);
+          loupe.classList.add('on'); wire.classList.add('on');
+        }, 220);
+      };
+
+      $('#chips').innerHTML = SECTIONS.map(s => `<button class="chip" data-sec="${s}">${s}</button>`).join('');
+
+      let i = 0, busy = false, muted = false;
+      const bgm = $('#bgm');
+      const YEAR_RECAP_IDS = new Set(['recap-open', 'recap-showing', 'recap-numbers', 'recap-ask', 'recap-training', 'recap-milestones', 'recap-memories']);
+      let bgmFade = 0, audioCtx = null;
+
+      const fadeBgm = target => {
+        clearInterval(bgmFade);
+        if (target > 0 && !muted) {
+          if (bgm.paused) { bgm.volume = 0; bgm.play().catch(() => { }); }
+        }
+        bgmFade = setInterval(() => {
+          const goal = muted ? 0 : target;
+          const diff = goal - bgm.volume;
+          if (Math.abs(diff) < 0.025) {
+            bgm.volume = Math.max(0, Math.min(1, goal));
+            if (goal === 0 && !bgm.paused) bgm.pause();
+            clearInterval(bgmFade);
+          } else {
+            bgm.volume = Math.max(0, Math.min(1, bgm.volume + diff * 0.22));
+          }
+        }, 40);
+      };
+
+      const playNotifChime = () => {
+        if (muted) return;
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const t = audioCtx.currentTime;
+          [[783.99, 0, 0.28, 0.22], [1046.5, 0.11, 0.42, 0.24], [1567.98, 0.11, 0.32, 0.08]].forEach(([freq, delay, dur, amp]) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t + delay);
+            g.gain.setValueAtTime(0.0001, t + delay);
+            g.gain.exponentialRampToValueAtTime(amp, t + delay + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(t + delay); osc.stop(t + delay + dur + 0.02);
+          });
+        } catch (e) { }
+      };
+
+      const render = (idx, dir) => {
+        const s = STEPS[idx], prevStep = STEPS[i];
+        i = idx;
+        fadeBgm(YEAR_RECAP_IDS.has(s.id) ? 0.36 : 0);
+        if (s.lock && s.lock.notif) setTimeout(playNotifChime, 260);
+        stage.classList.toggle('wide', !!s.wide);
+        stage.classList.toggle('later', !!s.later);
+        stage.classList.toggle('solo', !s.wide && !(s.spot && s.img));
+        const back = { push: 'back', up: 'down', scroll: 'fade', down: 'fade', back: 'push' };
+        const kind = dir < 0 ? (back[prevStep.enter] || 'fade') : (s.enter || 'fade');
+        setScreen(s, kind);
+        rec.classList.toggle('on', !!s.video);
+
+        if (s.spot) {
+          const [x, y, w, h] = s.spot;
+          Object.assign(spot.style, { left: pct(x, SW), top: pct(y, SH), width: pct(w, SW), height: pct(h, SH) });
+          spot.classList.add('on');
+        } else spot.classList.remove('on');
+        showLoupe(s);
+        if (s.tap) { tap.style.left = pct(s.tap[0], SW); tap.style.top = pct(s.tap[1], SH); }
+        tap.classList.toggle('on', !!s.tap);
+        tap.classList.remove('press');
+
+        copy.innerHTML = s.html;
+        copy.classList.remove('in'); void copy.offsetWidth; copy.classList.add('in');
+        if (s.id === 'flow') {
+          $('#flowmap').innerHTML = FLOW.map(([scr, label, go]) => `<button class="thumb" data-go="${go}"><div class="mini"><img src="${S(scr)}" alt=""></div><span>${label}</span></button>`).join('');
+        }
+
+        const secIdx = SECTIONS.indexOf(s.sec);
+        document.querySelectorAll('.chip').forEach((c, k) => { c.classList.toggle('on', k === secIdx); c.classList.toggle('done', k < secIdx); });
+        $('#count').textContent = `${idx + 1} / ${STEPS.length}`;
+        $('#prog').style.width = ((idx + 1) / STEPS.length * 100) + '%';
+        $('#notes').innerHTML = `<b>Notes</b>${s.notes}`;
+        $('#help').style.opacity = idx === 0 ? 1 : 0;
+        try { history.replaceState(null, '', '#' + s.id); } catch (e) { }
+        syncPresenter();
+      };
+
+      /* Presenter view: P opens a second window for the laptop screen, with the notes, what comes next and
+         a timer. It drives this window by postMessage, so it also works when the deck is opened from a file. */
+      let presenter = null;
+      const titleOf = s => s ? (s.html.match(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/) || [, ''])[1].replace(/<[^>]+>/g, '') : '';
+      function syncPresenter() {
+        if (!presenter || presenter.closed) return;
+        const s = STEPS[i];
+        presenter.postMessage({ fitlens: 'state', n: i + 1, total: STEPS.length, sec: s.sec, title: titleOf(s), notes: s.notes, next: titleOf(STEPS[i + 1]), nextSec: STEPS[i + 1]?.sec || '' }, '*');
+      }
+      const PRESENTER_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>FitLens · Presenter</title><style>
+body{margin:0;background:#1B241E;color:#EEF1EA;font:20px/1.45 Figtree,'Segoe UI',system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;padding:28px 34px;box-sizing:border-box;gap:18px}
+header{display:flex;align-items:center;gap:16px;font-weight:600;color:#9FB0A2}
+#sec{padding:5px 14px;border-radius:999px;background:#365B48;color:#F2F4EF}
+#clock{margin-left:auto;font-size:34px;font-weight:700;color:#E9CC7A;font-variant-numeric:tabular-nums;cursor:pointer}
+h1{margin:0;font-size:38px;line-height:1.15;letter-spacing:-.02em}
+#notes{flex:1;overflow:auto;font-size:28px;line-height:1.45;background:#25322A;border-radius:20px;padding:22px 26px}
+footer{display:flex;align-items:center;gap:14px}
+#next{flex:1;color:#9FB0A2}#next b{color:#EEF1EA}
+button{font-weight:700;font-size:22px;font-family:inherit;padding:12px 26px;border-radius:999px;border:0;cursor:pointer;background:#EEF1EA;color:#1B241E}
+button.ghost{background:transparent;color:#EEF1EA;box-shadow:inset 0 0 0 2px #4A5A4F}
+</style></head><body>
+<header><span id="sec"></span><span id="count"></span><span id="clock" title="Click to reset">00:00</span></header>
+<h1 id="title"></h1><div id="notes"></div>
+<footer><div id="next"></div><button class="ghost" id="prev">‹ Back</button><button id="fwd">Next ›</button></footer>
+<script>
+const send = cmd => window.opener && window.opener.postMessage({ fitlens: 'cmd', cmd }, '*');
+let t0 = Date.now();
+const $ = id => document.getElementById(id);
+setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $('clock').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 500);
+$('clock').onclick = () => { t0 = Date.now(); };
+$('prev').onclick = () => send('prev'); $('fwd').onclick = () => send('next');
+document.addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); send('next'); }
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); send('prev'); }
+});
+addEventListener('message', e => {
+  const d = e.data; if (!d || d.fitlens !== 'state') return;
+  $('sec').textContent = d.sec; $('count').textContent = d.n + ' / ' + d.total;
+  $('title').textContent = d.title; $('notes').textContent = d.notes;
+  $('next').innerHTML = d.next ? 'Next · ' + d.nextSec + ': <b></b>' : 'Last slide';
+  if (d.next) $('next').querySelector('b').textContent = d.next;
+});
+send('hello');
+<\/script></body></html>`;
+      const openPresenter = () => {
+        if (presenter && !presenter.closed) { presenter.focus(); return; }
+        presenter = window.open('', 'fitlens-presenter', 'width=960,height=640');
+        if (!presenter) return;
+        presenter.document.open(); presenter.document.write(PRESENTER_HTML); presenter.document.close();
+      };
+      addEventListener('message', e => {
+        const d = e.data;
+        if (!d || d.fitlens !== 'cmd') return;
+        if (d.cmd === 'next') next(); else if (d.cmd === 'prev') prev(); else if (d.cmd === 'hello') syncPresenter();
+      });
+
+      const go = (to, dir) => {
+        if (busy || to < 0 || to >= STEPS.length || to === i) return;
+        render(to, dir ?? (to > i ? 1 : -1));
+      };
+      const next = () => {
+        if (busy || i >= STEPS.length - 1) return;
+        if (STEPS[i].tap && keyOf(STEPS[i + 1]) !== keyOf(STEPS[i])) {
+          busy = true; tap.classList.add('press');
+          setTimeout(() => { busy = false; go(i + 1, 1); }, 180);
+        } else go(i + 1, 1);
+      };
+      const prev = () => go(i - 1, -1);
+      const jumpTo = id => { const k = STEPS.findIndex(s => s.id === id); if (k >= 0) go(k, k > i ? 1 : -1); };
+
+      stage.addEventListener('click', e => {
+        const t = e.target.closest('button, #notes');
+        if (t) {
+          if (t.id === 'prev') prev(); else if (t.id === 'next') next();
+          else if (t.dataset.sec) jumpTo(STEPS.find(s => s.sec === t.dataset.sec).id);
+          else if (t.dataset.go) jumpTo(t.dataset.go);
+          return;
+        }
+        e.shiftKey ? prev() : next();
+      });
+      document.addEventListener('keydown', e => {
+        if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+        else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+        else if (e.key === 'Home') go(0, -1);
+        else if (e.key === 'End') go(STEPS.length - 1, 1);
+        else if (e.key === 'm' || e.key === 'M') { muted = !muted; fadeBgm(YEAR_RECAP_IDS.has(STEPS[i].id) ? 0.36 : 0); }
+        else if (e.key === 'n' || e.key === 'N') $('#notes').classList.toggle('on');
+        else if (e.key === 'p' || e.key === 'P') openPresenter();
+        else if (e.key === 'f' || e.key === 'F') {
+          try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }); } catch (err) { }
+        }
+      });
+
+      const fit = () => {
+        const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+        stage.style.transform = `translate(${-960 * k}px, ${-540 * k}px) scale(${k})`;
+      };
+      const ro = new ResizeObserver(fit); ro.observe(document.body);
+      addEventListener('resize', fit);
+      fit();
+
+      STEPS.forEach(s => { if (s.img) { const im = new Image(); im.src = S(s.img); } });
+      const start = STEPS.findIndex(s => '#' + s.id === location.hash);
+      i = Math.max(0, start);
+      render(i, 1);
+      addEventListener('hashchange', () => { const k = STEPS.findIndex(s => '#' + s.id === location.hash); if (k >= 0 && k !== i) go(k); });
+    }
+  </script>
+</body>
+
+</html>

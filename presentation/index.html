@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FitLens — Interactive Presentation & Live App Demo</title>
+<style>
+  :root {
+    --paper: #F7F3EC;
+    --surface: #EEEFE7;
+    --sage-light: #E5EDDF;
+    --sage-border: #CFD9C6;
+    --card: #FFFDF7;
+    --card-border: #DCE3D4;
+    --forest: #365B48;
+    --forest-dark: #21362C;
+    --forest-deep: #111D17;
+    --ink: #213129;
+    --muted: #5F6F63;
+    --mint: #5CA978;
+    --lime: #8FD14F;
+    --amber: #D9822B;
+    --amber-bg: #FDF3E3;
+    --coral: #D65745;
+    --coral-bg: #FCECE9;
+    --font-display: 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-body: 'SF Pro Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-body);
+    background: var(--paper);
+    color: var(--ink);
+    transition: background 0.55s cubic-bezier(0.22, 1, 0.36, 1), color 0.45s ease;
+  }
+
+  body.dark-slide {
+    background: linear-gradient(135deg, #0E1713 0%, #172720 55%, #0C1511 100%);
+    color: #F6FAF4;
+  }
+
+  /* Ambient glowing orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+    transition: opacity 0.6s ease;
+  }
+  .orb-1 {
+    width: 720px; height: 720px;
+    top: -220px; right: -120px;
+    background: radial-gradient(circle, rgba(143,209,79,0.17) 0%, transparent 68%);
+  }
+  .orb-2 {
+    width: 680px; height: 680px;
+    bottom: -240px; left: -140px;
+    background: radial-gradient(circle, rgba(54,91,72,0.12) 0%, transparent 68%);
+  }
+  body.dark-slide .orb-2 {
+    background: radial-gradient(circle, rgba(92,169,120,0.22) 0%, transparent 68%);
+  }
+
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(rgba(36,59,48,0.06) 1.4px, transparent 1.4px);
+    background-size: 34px 34px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body.dark-slide .grid-bg {
+    background-image: radial-gradient(rgba(255,255,255,0.05) 1.4px, transparent 1.4px);
+  }
+
+  /* Top Presenter Bar */
+  .topbar {
+    position: fixed;
+    top: 20px;
+    left: 36px;
+    right: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 40;
+  }
+  .brand-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+  }
+  .brand-pill img {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.16);
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .ctrl-btn {
+    border: 1px solid var(--sage-border);
+    background: rgba(255,253,247,0.85);
+    color: var(--forest-dark);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: all 0.2s ease;
+  }
+  .ctrl-btn:hover { transform: translateY(-1px); background: var(--card); }
+  .ctrl-btn.active {
+    background: var(--forest);
+    color: #FFF;
+    border-color: var(--forest);
+  }
+  body.dark-slide .ctrl-btn {
+    background: rgba(255,255,255,0.09);
+    border-color: rgba(255,255,255,0.18);
+    color: #F0F6F1;
+  }
+  body.dark-slide .ctrl-btn.active {
+    background: var(--lime);
+    color: var(--forest-deep);
+    border-color: var(--lime);
+  }
+
+  /* Main Stage */
+  .stage {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 80px 64px 96px;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    align-items: center;
+    gap: 56px;
+  }
+
+  /* Left Slide Panel */
+  .slide-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    animation: slideFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes slideFadeIn {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .eyebrow {
+    align-self: flex-start;
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: var(--sage-light);
+    border: 1px solid var(--sage-border);
+    color: var(--forest);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+  }
+  body.dark-slide .eyebrow {
+    background: rgba(143,209,79,0.16);
+    border-color: rgba(143,209,79,0.4);
+    color: var(--lime);
+  }
+
+  .slide-title {
+    font-family: var(--font-display);
+    font-size: clamp(40px, 4.4vw, 68px);
+    font-weight: 900;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    color: var(--forest-dark);
+  }
+  body.dark-slide .slide-title { color: #F7FAF5; }
+  .slide-title .accent { color: var(--forest); }
+  body.dark-slide .slide-title .accent { color: var(--lime); }
+
+  .slide-sub {
+    font-size: 20px;
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 590px;
+  }
+  body.dark-slide .slide-sub { color: rgba(234,242,236,0.78); }
+
+  .bullets {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 6px;
+    max-width: 580px;
+  }
+  .bullet {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 18px;
+    border-radius: 18px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    box-shadow: 0 6px 20px rgba(36,59,48,0.05);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  body.dark-slide .bullet {
+    background: rgba(255,255,255,0.07);
+    border-color: rgba(255,255,255,0.13);
+    color: #F0F6F1;
+  }
+  .bullet-ico {
+    width: 36px; height: 36px;
+    border-radius: 12px;
+    background: var(--sage-light);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  body.dark-slide .bullet-ico { background: rgba(143,209,79,0.2); }
+
+  .hint-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--forest);
+    margin-top: 4px;
+  }
+  body.dark-slide .hint-chip { color: var(--lime); }
+
+  /* Right Interactive 3D Phone */
+  .phone-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    perspective: 1400px;
+    position: relative;
+  }
+  .phone-bezel {
+    width: 356px;
+    height: 730px;
+    max-height: calc(100vh - 175px);
+    aspect-ratio: 356 / 730;
+    border-radius: 50px;
+    padding: 11px;
+    background: linear-gradient(145deg, #2E3D36 0%, #151F1A 48%, #26352E 100%);
+    box-shadow:
+      0 38px 85px rgba(18, 32, 24, 0.28),
+      0 12px 26px rgba(18, 32, 24, 0.16),
+      inset 0 1px 2px rgba(255,255,255,0.24);
+    transform: rotateY(-7deg) rotateX(1.5deg);
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.5s ease;
+  }
+  .phone-bezel:hover {
+    transform: rotateY(-1deg) rotateX(0deg) scale(1.012);
+  }
+  body.dark-slide .phone-bezel {
+    box-shadow:
+      0 42px 100px rgba(0,0,0,0.6),
+      0 0 70px rgba(143,209,79,0.18),
+      inset 0 1px 2px rgba(255,255,255,0.26);
+  }
+
+  .phone-screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 40px;
+    background: var(--paper);
+    color: var(--ink);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .phone-screen.dark-ui {
+    background: radial-gradient(circle at 50% 40%, #1E3128 0%, #0D1511 100%);
+    color: #F7FAF5;
+  }
+
+  .status-bar {
+    height: 38px;
+    padding: 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  .island {
+    width: 74px; height: 20px;
+    border-radius: 12px;
+    background: #121A16;
+  }
+
+  .screen-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    position: relative;
+  }
+  .screen-body::-webkit-scrollbar { width: 0; }
+
+  .real-shot-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+    z-index: 5;
+  }
+
+  .phone-dock {
+    margin: 0 12px 12px;
+    padding: 5px;
+    border-radius: 22px;
+    background: #EFF2E9;
+    border: 1px solid rgba(255,255,255,0.85);
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .dock-item {
+    flex: 1;
+    padding: 6px 0;
+    border-radius: 16px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .dock-item.active {
+    background: #DFE8D5;
+    color: var(--forest-dark);
+    font-weight: 800;
+  }
+
+  /* Interactive UI inside phone */
+  .p-card {
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    transition: all 0.2s ease;
+  }
+  .p-btn {
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: none;
+    background: var(--forest);
+    color: #FFF;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+  .p-btn:active { transform: scale(0.96); }
+  .p-btn.secondary {
+    background: var(--sage-light);
+    color: var(--forest-dark);
+  }
+  .p-btn.coral {
+    background: var(--coral-bg);
+    color: var(--coral);
+    border: 1.5px solid var(--coral);
+  }
+  .p-btn.coral.active {
+    background: var(--coral);
+    color: #FFF;
+  }
+  .p-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--card-border);
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .p-chip.on {
+    background: var(--forest);
+    color: #FFF;
+    border-color: var(--forest);
+  }
+  .p-chip.danger {
+    background: var(--coral);
+    color: #FFF;
+    border-color: var(--coral);
+  }
+  .badge {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .b-easy { background: var(--sage-light); color: var(--forest); }
+  .b-med { background: var(--amber-bg); color: var(--amber); }
+  .b-hard { background: var(--coral-bg); color: var(--coral); }
+
+  /* Bottom Navigation Deck Bar */
+  .bottom-nav {
+    position: fixed;
+    bottom: 20px;
+    left: 36px;
+    right: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 40;
+  }
+  .dots {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .dot {
+    width: 10px; height: 10px;
+    border-radius: 999px;
+    background: rgba(54,91,72,0.22);
+    cursor: pointer;
+    transition: all 0.25s ease;
+    border: none;
+  }
+  .dot.active {
+    width: 30px;
+    background: var(--forest);
+  }
+  body.dark-slide .dot { background: rgba(255,255,255,0.22); }
+  body.dark-slide .dot.active { background: var(--lime); }
+
+  .nav-arrows {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .slide-counter {
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0.7;
+    margin-right: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Notification Popup inside Lock Screen */
+  .notif-popup {
+    background: rgba(255,253,247,0.96);
+    color: var(--ink);
+    border-radius: 22px;
+    padding: 14px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.45), 0 0 0 2px rgba(143,209,79,0.65);
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
+  .notif-popup:hover { transform: scale(1.03); }
+</style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="grid-bg"></div>
+
+  <!-- Top Presenter Bar -->
+  <div class="topbar">
+    <div class="brand-pill">
+      <img src="assets/fitlens-avatar.png" alt="FitLens" />
+      <span>FitLens · Live Demo Deck</span>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn" id="btnRealMode" title="Press R to toggle Real App Screenshot vs Live Interactive UI">
+        📱 Mode: Interactive UI (R)
+      </button>
+      <button class="ctrl-btn" id="btnFullscreen" title="Press F for Fullscreen">
+        ⛶ Fullscreen (F)
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Stage -->
+  <div class="stage">
+    <div id="slidePanel" class="slide-panel"></div>
+
+    <div class="phone-wrap">
+      <div class="phone-bezel">
+        <div id="phoneScreen" class="phone-screen">
+          <div class="status-bar" id="statusBar">
+            <span>9:41</span>
+            <div class="island"></div>
+            <span style="font-size:10px; letter-spacing:0.5px;">5G ▮▮▮</span>
+          </div>
+          <div id="screenBody" class="screen-body"></div>
+          <div id="phoneDock" class="phone-dock">
+            <div class="dock-item" data-tab="Home">Home</div>
+            <div class="dock-item" data-tab="Plan">Plan</div>
+            <div class="dock-item" data-tab="History">History</div>
+            <div class="dock-item" data-tab="Insights">Insights</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <div class="bottom-nav">
+    <div id="dots" class="dots"></div>
+    <div class="nav-arrows">
+      <span id="counter" class="slide-counter">1 / 11</span>
+      <button class="ctrl-btn" id="btnPrev">← Prev</button>
+      <button class="ctrl-btn active" id="btnNext">Next →</button>
+    </div>
+  </div>
+
+<script>
+// === INTERACTIVE DEMO STATE (persists as you click inside the phone!) ===
+const state = {
+  slide: 0,
+  realMode: false,
+  // Slide 3: Onboarding / Profile
+  level: 'Beginner',
+  noEquipment: true,
+  avoid: new Set(['Knees']),
+  // Slide 4: AI Plan
+  aiGenerated: true,
+  // Slide 5: Library
+  safeForMe: false,
+  levelFilter: 'All',
+  // Slide 6: Active Workout
+  usedLastTime: false,
+  painPaused: false,
+  // Slide 7: Camera AI
+  reps: 6,
+  // Slide 8: Outdoor & Steps
+  outdoorMode: 'Run',
+  stepsSynced: false,
+  // Slide 9: Check-in
+  rpe: 8,
+  kneePain: true,
+  showShareCard: false,
+  // Slide 10: Insights / Recap
+  insightTab: 'recap',
+  musicOn: true,
+  // Slide 11: Real Gallery index
+  galleryIdx: 0,
+};
+
+const REAL_GALLERY = [
+  { label: 'Home', src: 'assets/screens/01-home.png' },
+  { label: 'Plan Heatmap', src: 'assets/screens/03-plan.png' },
+  { label: 'Library', src: 'assets/screens/04-library.png' },
+  { label: 'Workout', src: 'assets/screens/08-workout.png' },
+  { label: 'Camera', src: 'assets/screens/10-camera.png' },
+  { label: 'Outdoor', src: 'assets/screens/07-outdoor.png' },
+  { label: 'Steps', src: 'assets/screens/02-steps.png' },
+  { label: 'Insights', src: 'assets/screens/06-insights.png' },
+];
+
+const SLIDES = [
+  {
+    dark: true,
+    tab: null,
+    realShot: 'assets/screens/01-home.png',
+    eyebrow: 'FITLENS · FITNESS FOR EVERYONE',
+    title: 'Fitness should adapt <span class="accent">to you.</span>',
+    sub: 'Not the other way around. Tap the FitLens notification on the phone — or press Space — to walk through the complete experience.',
+    bullets: [
+      ['🔔', 'Smart Reminder kicks off the journey at the right time'],
+      ['🧠', 'AI planning + On-device Pose AI + Health Connect'],
+      ['🔒', '100% Local-first, private, zero ads, no forced paywall'],
+    ],
+    hint: '👆 Try clicking the notification card on the phone!',
+    renderPhone: () => `
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; padding:18px 4px 20px;">
+        <div style="text-align:center; margin-top:26px;">
+          <div style="font-size:66px; font-weight:800; letter-spacing:-0.04em; color:rgba(255,255,255,0.88); line-height:1;">07:30</div>
+          <div style="font-size:13px; color:rgba(255,255,255,0.55); margin-top:6px;">Saturday, December 5</div>
+        </div>
+        <div class="notif-popup" onclick="goTo(1)">
+          <img src="assets/fitlens-avatar.png" style="width:48px; height:48px; border-radius:50%; flex-shrink:0;" />
+          <div style="flex:1;">
+            <div style="display:flex; justify-content:space-between; font-size:12px;">
+              <strong style="color:var(--forest-dark);">FitLens · Smart Reminder</strong>
+              <span style="color:var(--muted);">now</span>
+            </div>
+            <div style="font-size:12.5px; color:var(--ink); margin-top:3px; line-height:1.35;">
+              Ready for a 15-min easy session? Your plan is waiting! 💪
+            </div>
+            <div style="margin-top:6px; font-size:11px; font-weight:800; color:var(--forest);">👆 Tap to open FitLens →</div>
+          </div>
+        </div>
+        <div style="text-align:center; font-size:11px; color:rgba(255,255,255,0.45);">Tap notification or press →</div>
+      </div>
+    `,
+  },
+  {
+    dark: false,
+    tab: 'Home',
+    realShot: 'assets/screens/01-home.png',
+    eyebrow: '01 · THE STORY',
+    title: 'Three people. <span class="accent">One calm app.</span>',
+    sub: 'Whether you quit the gym months ago, are starting Day 1 with zero gear, or already hold a 14-week streak — FitLens meets you where you are.',
+    bullets: [
+      ['😮‍💨', 'Minh — Quit gym 6 months ago, needs a gentle restart'],
+      ['🌱', 'Linh — Day 1 beginner, no equipment at home'],
+      ['🔥', 'Alex — Week 14 streak, pushing strength with AI'],
+    ],
+    hint: '📱 Phone shows the Home hub with real FitLens Mascot & Strength Lv. 6',
+    renderPhone: () => `
+      <div class="p-card" style="display:flex; align-items:center; gap:12px;">
+        <img src="assets/fitlens-avatar.png" style="width:54px; height:54px; border-radius:50%;" />
+        <div style="flex:1;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:14px; color:var(--forest-dark);">Strength · Level 6</strong>
+            <span class="badge b-med">Peak</span>
+          </div>
+          <div style="margin-top:7px; height:7px; border-radius:4px; background:var(--surface); overflow:hidden;">
+            <div style="width:92%; height:100%; background:var(--amber);"></div>
+          </div>
+        </div>
+      </div>
+      <div class="p-card">
+        <div style="font-size:11px; font-weight:800; color:var(--forest);">THIS WEEK · 3 OF 5 SESSIONS</div>
+        <div style="display:flex; justify-content:space-between; margin-top:10px; text-align:center;">
+          ${['M','T','W','T','F','S','S'].map((d,i)=>`
+            <div style="padding:6px 8px; border-radius:12px; background:${i===5?'var(--forest)':'var(--surface)'}; color:${i===5?'#FFF':'var(--ink)'}; font-size:11px; font-weight:700;">
+              <div>${d}</div>
+              <div style="margin-top:2px;">${i===0||i===3||i===4||i===5?'•':' '}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div class="p-card">
+        <div style="font-size:11px; color:var(--muted);">Today · Scheduled · 17:00</div>
+        <div style="font-size:16px; font-weight:800; color:var(--forest-dark); margin:3px 0;">A fresh-air walk</div>
+        <div style="font-size:12px; color:var(--muted);">15 min · 3 exercises</div>
+        <button class="p-btn" style="width:100%; margin-top:10px;" onclick="goTo(5)">Start A fresh-air walk →</button>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <div class="p-card" style="flex:1; background:var(--sage-light); cursor:pointer;" onclick="goTo(7)">
+          <div style="font-size:11px; font-weight:800; color:var(--forest);">Steps ›</div>
+          <div style="font-size:20px; font-weight:900; color:var(--forest-dark); margin-top:4px;">6,427</div>
+        </div>
+        <div class="p-card" style="flex:1; cursor:pointer;" onclick="goTo(6)">
+          <div style="font-size:11px; font-weight:800; color:var(--forest);">Camera ›</div>
+          <div style="font-size:13px; font-weight:800; color:var(--ink); margin-top:6px;">Practice AI</div>
+        </div>
+      </div>
+    `,
+  },
+  {
+    dark: false,
+    tab: null,
+    realShot: 'assets/screens/01-home.png',
+    eyebrow: '02 · ONBOARDING & SAFETY PROFILE',
+    title: 'Made around <span class="accent">your body.</span>',
+    sub: 'A calm 5-step onboarding captures your level, equipment (including No Equipment), and any joints to protect — before you ever lift a rep.',
+    bullets: [
+      ['🎯', 'Beginner, Intermediate, or Advanced — at your own pace'],
+      ['🛋️', 'No Equipment mode for effortless home workouts'],
+      ['🛡️', 'Areas to Avoid (Knees, Back, Shoulders, Wrists, Ankles, Hips)'],
+    ],
+    hint: '👆 Click any chip inside the phone to test live personalization!',
+    renderPhone: () => `
+      <div style="font-size:11px; font-weight:800; color:var(--forest); letter-spacing:1px;">SETUP YOUR PROFILE</div>
+      <div style="font-size:20px; font-weight:900; color:var(--forest-dark);">Personalize FitLens</div>
+
+      <div class="p-card">
+        <div style="font-size:11px; font-weight:800; color:var(--muted); margin-bottom:8px;">EXPERIENCE LEVEL</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${['Beginner','Intermediate','Advanced'].map(lv=>`
+            <span class="p-chip ${state.level===lv?'on':''}" onclick="state.level='${lv}'; render();">${state.level===lv?'✓ ':''}${lv}</span>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="p-card">
+        <div style="font-size:11px; font-weight:800; color:var(--muted); margin-bottom:8px;">EQUIPMENT</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <span class="p-chip ${state.noEquipment?'on':''}" onclick="state.noEquipment=!state.noEquipment; render();">
+            ${state.noEquipment?'✓ ':''}No equipment
+          </span>
+          <span class="p-chip ${!state.noEquipment?'on':''}" onclick="state.noEquipment=false; render();">Dumbbells</span>
+          <span class="p-chip" onclick="state.noEquipment=false; render();">Bands</span>
+        </div>
+      </div>
+
+      <div class="p-card">
+        <div style="font-size:11px; font-weight:800; color:var(--coral); margin-bottom:8px;">AREAS TO AVOID (JOINT SAFETY)</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${['Knees','Lower Back','Shoulders','Wrists','Ankles','Hips'].map(a=>{
+            const on = state.avoid.has(a);
+            return `<span class="p-chip ${on?'danger':''}" onclick="toggleAvoid('${a}')">${on?'⚠ ':''}${a}</span>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <button class="p-btn" style="width:100%;" onclick="goTo(3)">Continue to Build My Week →</button>
+    `,
+  },
+  {
+    dark: false,
+    tab: 'Plan',
+    realShot: 'assets/screens/03-plan.png',
+    eyebrow: '03 · AI WEEKLY PLANNER',
+    title: 'AI builds your week. <span class="accent">Rest protected.</span>',
+    sub: 'Gemini AI — backed by built-in offline planning rules — balances every muscle group, visualizes your Front & Back Heatmap, and enforces recovery days.',
+    bullets: [
+      ['✨', 'Gemini AI + offline rule engine (works with zero internet)'],
+      ['🔥', 'Anatomical Front & Back Weekly Muscle Heatmap'],
+      ['🗓️', 'Add multiple sessions, overlap warnings & Copy to Next Week'],
+    ],
+    hint: '👆 Click "Rebuild with Gemini AI" inside the phone!',
+    renderPhone: () => `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:10px; font-weight:800; color:var(--forest);">THIS WEEK</div>
+          <div style="font-size:19px; font-weight:900; color:var(--forest-dark);">AI Weekly Plan</div>
+        </div>
+        <button class="p-btn" style="padding:7px 12px; font-size:11px;" onclick="state.aiGenerated=!state.aiGenerated; render();">
+          ✦ ${state.aiGenerated ? 'Rebuild AI' : 'Build My Week'}
+        </button>
+      </div>
+
+      <div class="p-card" style="display:flex; align-items:center; gap:12px;">
+        <svg width="84" height="66" viewBox="0 0 110 86" fill="none">
+          <circle cx="28" cy="11" r="6" fill="#DCE3D4"/>
+          <rect x="16" y="20" width="24" height="18" rx="6" fill="${state.aiGenerated?'#D65745':'#DCE3D4'}"/>
+          <rect x="20" y="40" width="16" height="12" rx="4" fill="${state.aiGenerated?'#D9822B':'#DCE3D4'}"/>
+          <rect x="17" y="54" width="9" height="22" rx="4" fill="${state.avoid.has('Knees')?'#DCE3D4':'#5CA978'}"/>
+          <rect x="30" y="54" width="9" height="22" rx="4" fill="${state.avoid.has('Knees')?'#DCE3D4':'#5CA978'}"/>
+          <circle cx="80" cy="11" r="6" fill="#DCE3D4"/>
+          <rect x="68" y="20" width="24" height="20" rx="6" fill="${state.aiGenerated?'#D65745':'#DCE3D4'}"/>
+          <rect x="70" y="42" width="20" height="12" rx="5" fill="${state.aiGenerated?'#365B48':'#DCE3D4'}"/>
+          <rect x="69" y="56" width="9" height="20" rx="4" fill="#DCE3D4"/>
+          <rect x="82" y="56" width="9" height="20" rx="4" fill="#DCE3D4"/>
+        </svg>
+        <div>
+          <div style="font-size:12px; font-weight:800;">Front & Back Heatmap</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;">
+            ${state.avoid.size ? 'Protecting: ' + [...state.avoid].join(', ') : 'Balanced full-body load'}
+          </div>
+        </div>
+      </div>
+
+      ${(state.aiGenerated ? [
+        { d:'MON', t:'Upper Body Push', meta:'30 min · 18:00', b:'Medium', c:'b-med' },
+        { d:'TUE', t:'Protected Rest Day', meta:'Max 2 days in a row', b:'Rest', c:'b-easy' },
+        { d:'WED', t:'Core & Mobility', meta:'20 min · 18:00', b:'Easy', c:'b-easy' },
+        { d:'FRI', t:'Full Body Strength', meta:'35 min · 19:00', b:'Hard', c:'b-hard' },
+      ] : [
+        { d:'MON', t:'Tap "Build My Week"', meta:'Gemini AI + Offline rules', b:'Ready', c:'b-easy' },
+      ]).map(s=>`
+        <div class="p-card" style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px;">
+          <div style="display:flex; align-items:center; gap:9px;">
+            <span style="width:34px; text-align:center; padding:4px 0; border-radius:9px; background:var(--surface); font-size:10px; font-weight:800; color:var(--forest);">${s.d}</span>
+            <div>
+              <div style="font-size:13px; font-weight:700;">${s.t}</div>
+              <div style="font-size:10px; color:var(--muted);">${s.meta}</div>
+            </div>
+          </div>
+          <span class="badge ${s.c}">${s.b}</span>
+        </div>
+      `).join('')}
+    `,
+  },
+  {
+    dark: false,
+    tab: 'Plan',
+    realShot: 'assets/screens/04-library.png',
+    eyebrow: '04 · SMART WORKOUT LIBRARY',
+    title: 'Safe for your body. <span class="accent">One tap.</span>',
+    sub: 'Folded seamlessly inside Plan: color-coded difficulty levels, instant Safe for Me joint filtering, Quick 1-Exercise mode, and custom workout editing.',
+    bullets: [
+      ['🎨', 'Easy / Medium / Hard difficulty badges & muscle/gear filters'],
+      ['🛡️', 'Safe for Me instantly hides exercises that load avoided joints'],
+      ['⚡', 'Quick 1-Exercise + Custom workouts + How To form guides'],
+    ],
+    hint: '👆 Toggle "🛡️ Safe for me" or Easy/Medium/Hard inside the phone!',
+    renderPhone: () => {
+      const all = [
+        { name:'Wall Push-Up', level:'Easy', c:'b-easy', safe:true, gear:'No gear' },
+        { name:'Dead Bug', level:'Medium', c:'b-med', safe:true, gear:'No gear' },
+        { name:'Bench Press', level:'Hard', c:'b-hard', safe:true, gear:'Dumbbells' },
+        { name:'Goblet Squat', level:'Medium', c:'b-med', safe:false, gear:'⚠ Loads knees' },
+      ];
+      const shown = all.filter(e => (!state.safeForMe || e.safe) && (state.levelFilter==='All' || e.level===state.levelFilter));
+      return `
+        <div style="font-size:10px; font-weight:800; color:var(--forest);">FITLENS / LIBRARY</div>
+        <div style="font-size:20px; font-weight:900; color:var(--forest-dark);">Find your next move.</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <span class="p-chip ${state.safeForMe?'on':''}" onclick="state.safeForMe=!state.safeForMe; render();">
+            🛡️ Safe for me ${state.safeForMe?'✓':''}
+          </span>
+          ${['All','Easy','Medium','Hard'].map(lv=>`
+            <span class="p-chip ${state.levelFilter===lv?'on':''}" onclick="state.levelFilter='${lv}'; render();">${lv}</span>
+          `).join('')}
+        </div>
+        ${shown.map(ex=>`
+          <div class="p-card" style="display:flex; justify-content:space-between; align-items:center; border-color:${ex.safe?'var(--card-border)':'var(--coral)'};">
+            <div>
+              <div style="font-size:13.5px; font-weight:700;">${ex.name}</div>
+              <div style="font-size:11px; color:${ex.safe?'var(--muted)':'var(--coral)'}; font-weight:600;">${ex.gear}</div>
+            </div>
+            <span class="badge ${ex.c}">${ex.level}</span>
+          </div>
+        `).join('')}
+        <button class="p-btn secondary" style="width:100%;" onclick="goTo(5)">⚡ Quick 1-Exercise →</button>
+      `;
+    },
+  },
+  {
+    dark: false,
+    tab: null,
+    realShot: 'assets/screens/08-workout.png',
+    eyebrow: '05 · ACTIVE WORKOUT EXPERIENCE',
+    title: 'Train smart. <span class="accent">Stop safely.</span>',
+    sub: 'Pick up right where you left off with Use Last Time, automatic rest timers, and a calm one-tap I Feel Pain safety exit that protects your body.',
+    bullets: [
+      ['⚡', 'Use Last Time auto-fills previous weights & reps'],
+      ['⏱️', 'Live exercise clock & automatic rest countdown'],
+      ['🛑', 'I Feel Pain stops safely and saves progress on-device'],
+    ],
+    hint: '👆 Click "Use last time" and "I feel pain" inside the phone!',
+    renderPhone: () => `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:10px; font-weight:800; color:var(--forest);">EXERCISE 1 OF 3</div>
+          <div style="font-size:19px; font-weight:900; color:var(--forest-dark);">Dumbbell Press</div>
+        </div>
+        <span class="badge b-easy">Rest 0:45</span>
+      </div>
+
+      <div class="p-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <span style="font-size:11px; font-weight:800; color:var(--muted);">SET 1 · TARGET 10 REPS</span>
+          <span class="p-chip ${state.usedLastTime?'on':''}" onclick="state.usedLastTime=!state.usedLastTime; render();">
+            ${state.usedLastTime?'✓ Filled':'Use last time'}
+          </span>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <div style="flex:1; background:var(--surface); border-radius:12px; padding:10px; text-align:center;">
+            <div style="font-size:10px; color:var(--muted); font-weight:700;">WEIGHT</div>
+            <div style="font-size:20px; font-weight:900; color:var(--forest-dark);">${state.usedLastTime?'12 kg':'—'}</div>
+          </div>
+          <div style="flex:1; background:var(--surface); border-radius:12px; padding:10px; text-align:center;">
+            <div style="font-size:10px; color:var(--muted); font-weight:700;">REPS</div>
+            <div style="font-size:20px; font-weight:900; color:var(--forest-dark);">${state.usedLastTime?'10':'—'}</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="p-btn coral ${state.painPaused?'active':''}" style="width:100%;" onclick="state.painPaused=!state.painPaused; render();">
+        ${state.painPaused ? '🛑 Paused Safely (Tap to Resume)' : 'I feel pain'}
+      </button>
+
+      ${state.painPaused ? `
+        <div class="p-card" style="background:var(--forest-dark); color:#FFF; border:none;">
+          <div style="font-size:11px; font-weight:800; color:var(--lime);">✓ SAVED ON DEVICE</div>
+          <div style="font-size:12px; margin-top:4px; line-height:1.4;">Your completed sets are safe. Ready to log how you feel in Check-In.</div>
+        </div>
+      ` : `
+        <button class="p-btn" style="width:100%; margin-top:auto;" onclick="goTo(6)">Open Camera AI Rep Counter →</button>
+      `}
+    `,
+  },
+  {
+    dark: true,
+    tab: null,
+    realShot: 'assets/screens/10-camera.png',
+    eyebrow: '06 · ON-DEVICE CAMERA AI',
+    title: 'Hands-free reps. <span class="accent">Zero video saved.</span>',
+    sub: 'Real-time MediaPipe pose tracking counts every rep automatically — Front or Side view — while frames stay strictly in RAM and never leave your phone.',
+    bullets: [
+      ['🤖', 'Automatic rep counting feeds straight into your active set'],
+      ['🎯', 'Standalone Camera Practice mode right from Home'],
+      ['🔒', '100% On-Device · RAM-only processing · Zero cloud upload'],
+    ],
+    hint: '👆 Click "+ Count Rep" inside the phone to demo live rep counting!',
+    renderPhone: () => `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="padding:5px 10px; border-radius:999px; background:rgba(143,209,79,0.2); border:1px solid var(--lime); color:var(--lime); font-size:10px; font-weight:800;">● ON-DEVICE · RAM ONLY</span>
+        <span style="font-size:11px; font-weight:700; opacity:0.8;">Squat · Side View</span>
+      </div>
+      <div style="flex:1; display:flex; align-items:center; justify-content:center;">
+        <svg width="240" height="310" viewBox="0 0 320 440" fill="none">
+          <g stroke="#8FD14F" stroke-width="6" stroke-linecap="round">
+            <line x1="160" y1="175" x2="160" y2="265"/>
+            <line x1="122" y1="180" x2="198" y2="180"/>
+            <line x1="122" y1="180" x2="92" y2="215"/>
+            <line x1="198" y1="180" x2="228" y2="215"/>
+            <line x1="145" y1="265" x2="118" y2="318"/>
+            <line x1="175" y1="265" x2="202" y2="318"/>
+            <line x1="118" y1="318" x2="134" y2="395"/>
+            <line x1="202" y1="318" x2="186" y2="395"/>
+          </g>
+          <circle cx="160" cy="132" r="24" stroke="#8FD14F" stroke-width="4.5" fill="rgba(143,209,79,0.16)"/>
+          ${[[122,180],[198,180],[145,265],[175,265],[118,318],[202,318],[134,395],[186,395]].map(([x,y])=>`
+            <circle cx="${x}" cy="${y}" r="7" fill="#FFF" stroke="#365B48" stroke-width="2.5"/>
+          `).join('')}
+        </svg>
+      </div>
+      <div style="padding:12px 14px; border-radius:20px; background:rgba(255,253,247,0.1); border:1px solid rgba(255,255,255,0.16); display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="font-size:40px; font-weight:900; line-height:1;">${state.reps} <span style="font-size:18px; opacity:0.55;">/ 10</span></div>
+          <div style="display:flex; gap:6px;">
+            <button class="p-btn" style="background:var(--lime); color:var(--forest-deep);" onclick="state.reps = state.reps >= 10 ? 1 : state.reps + 1; render();">+ Count Rep</button>
+          </div>
+        </div>
+        <div style="height:6px; border-radius:3px; background:rgba(255,255,255,0.15); overflow:hidden;">
+          <div style="width:${state.reps*10}%; height:100%; background:var(--lime); transition:width 0.25s;"></div>
+        </div>
+      </div>
+    `,
+  },
+  {
+    dark: false,
+    tab: 'Home',
+    realShot: 'assets/screens/07-outdoor.png',
+    eyebrow: '07 · OUTDOOR GPS & HEALTH CONNECT',
+    title: 'Every move <span class="accent">counts.</span>',
+    sub: 'Record Outdoor Walks, Runs, and Hikes with live GPS routes, browse 90 days of local Health Connect steps, and convert steps straight into distance.',
+    bullets: [
+      ['🗺️', 'Outdoor Walk, Outdoor Run & Hiking with live GPS map & goals'],
+      ['👟', 'Android Health Connect Steps synced & cached 90 days locally'],
+      ['⚡', 'One-tap Steps → km conversion + Live step tracker'],
+    ],
+    hint: '👆 Switch Walk/Run/Hike or tap "Sync Steps → km" inside the phone!',
+    renderPhone: () => `
+      <div style="display:flex; gap:6px;">
+        ${['Walk','Run','Hike'].map(m=>`
+          <span class="p-chip ${state.outdoorMode===m?'on':''}" style="flex:1; justify-content:center;" onclick="state.outdoorMode='${m}'; render();">${m}</span>
+        `).join('')}
+      </div>
+      <div style="height:175px; border-radius:18px; background:#E6EFE0; border:1px solid var(--sage-border); position:relative; overflow:hidden;">
+        <svg width="100%" height="175" viewBox="0 0 320 175" fill="none">
+          <path d="M0 125 Q90 95 165 122 T320 105 V175 H0 Z" fill="#D4E6E8"/>
+          <path d="M36 135 C52 82, 92 44, 148 52 C205 60, 215 102, 266 88 C294 80, 290 42, 256 32" stroke="#365B48" stroke-width="5.5" stroke-linecap="round"/>
+          <circle cx="36" cy="135" r="6" fill="#365B48" stroke="#FFF" stroke-width="2.5"/>
+          <circle cx="256" cy="32" r="7" fill="#8FD14F" stroke="#182921" stroke-width="2.5"/>
+        </svg>
+        <div style="position:absolute; bottom:8px; left:8px; right:8px; padding:7px 12px; border-radius:12px; background:rgba(255,253,247,0.95); display:flex; justify-content:space-between; font-size:13px; font-weight:800;">
+          <span>${state.outdoorMode==='Run'?'5.24 km':state.outdoorMode==='Walk'?'3.10 km':'7.85 km'}</span>
+          <span style="color:var(--forest);">${state.outdoorMode==='Run'?'5:38 /km':state.outdoorMode==='Walk'?'11:10 /km':'14:20 /km'}</span>
+        </div>
+      </div>
+      <div class="p-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:10px; font-weight:800; color:var(--forest);">HEALTH CONNECT · 90 DAYS</span>
+          <button class="p-btn secondary" style="padding:5px 10px; font-size:10px;" onclick="state.stepsSynced=!state.stepsSynced; render();">
+            ${state.stepsSynced ? '✓ 6.32 km filled' : 'Use Steps → km'}
+          </button>
+        </div>
+        <div style="font-size:24px; font-weight:900; color:var(--forest-dark); margin:4px 0;">8,420 <span style="font-size:12px; color:var(--muted);">steps today</span></div>
+        <div style="display:flex; align-items:flex-end; gap:6px; height:44px;">
+          ${[55,80,45,92,74,100,84].map((h,i)=>`
+            <div style="flex:1; height:${h}%; border-radius:5px; background:${i===6?'var(--forest)':'var(--mint)'};"></div>
+          `).join('')}
+        </div>
+      </div>
+    `,
+  },
+  {
+    dark: false,
+    tab: 'History',
+    realShot: 'assets/screens/05-history.png',
+    eyebrow: '08 · ADAPTIVE CHECK-IN & SHARE CARD',
+    title: 'Listen to your body. <span class="accent">Next week adapts.</span>',
+    sub: 'Rate effort (RPE 1–10) and flag any discomfort after training. FitLens automatically eases next week’s load — and generates a branded Share Card.',
+    bullets: [
+      ['🩺', 'High RPE or pain trims next week’s load & protects sore joints'],
+      ['📸', '1080×1350 branded Check-in Share Card for Facebook & friends'],
+      ['🔄', 'History bulk delete stays automatically synced with Plan'],
+    ],
+    hint: '👆 Tap RPE numbers or "Preview Share Card" inside the phone!',
+    renderPhone: () => `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-size:18px; font-weight:900; color:var(--forest-dark);">Post-Workout Check-In</div>
+        <button class="p-btn secondary" style="padding:5px 10px; font-size:10px;" onclick="state.showShareCard=!state.showShareCard; render();">
+          ${state.showShareCard ? '← Back' : 'Share Card ↗'}
+        </button>
+      </div>
+      ${state.showShareCard ? `
+        <div class="p-card" style="flex:1; background:linear-gradient(155deg, var(--forest) 0%, var(--forest-deep) 100%); color:#FFF; border:none; display:flex; flex-direction:column; justify-content:space-between; padding:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:10px; font-weight:800; color:var(--lime); letter-spacing:1.2px;">FITLENS CHECK-IN CARD</span>
+            <img src="assets/fitlens-avatar.png" style="width:32px; height:32px; border-radius:50%;" />
+          </div>
+          <div>
+            <div style="font-size:24px; font-weight:900;">Upper Body Done!</div>
+            <div style="font-size:13px; opacity:0.85; margin-top:6px;">32 min · 14 sets · Effort ${state.rpe}/10</div>
+          </div>
+          <div style="font-size:11px; color:var(--lime); font-weight:700;">Ready to share to Facebook ↗</div>
+        </div>
+      ` : `
+        <div class="p-card">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+            <span style="font-size:12px; font-weight:700;">Effort (RPE)</span>
+            <strong style="font-size:13px; color:${state.rpe>=8?'var(--amber)':'var(--forest)'};">${state.rpe} / 10</strong>
+          </div>
+          <div style="display:flex; gap:4px;">
+            ${[2,4,6,8,9,10].map(n=>`
+              <span class="p-chip ${state.rpe===n?'on':''}" style="flex:1; justify-content:center; padding:6px 0;" onclick="state.rpe=${n}; render();">${n}</span>
+            `).join('')}
+          </div>
+        </div>
+        <div class="p-card">
+          <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Any discomfort?</div>
+          <span class="p-chip ${state.kneePain?'danger':''}" onclick="state.kneePain=!state.kneePain; render();">
+            ${state.kneePain?'⚠ Knees sore':'No pain'}
+          </span>
+        </div>
+        <div class="p-card" style="background:var(--forest-dark); color:#FFF; border:none;">
+          <div style="font-size:10px; font-weight:800; color:var(--lime); letter-spacing:1px;">✦ NEXT WEEK AUTO-ADJUSTMENT</div>
+          <div style="font-size:12.5px; margin-top:4px; line-height:1.4;">
+            ${state.rpe>=8 || state.kneePain
+              ? 'Lighter volume next week · 1 fewer session · Knee-loading moves locked.'
+              : 'Steady pace maintained · Ready to progress next week!'}
+          </div>
+        </div>
+      `}
+    `,
+  },
+  {
+    dark: false,
+    tab: 'Insights',
+    realShot: 'assets/screens/06-insights.png',
+    eyebrow: '09 · INSIGHTS, RHYTHM & YEARLY RECAP',
+    title: 'Your year. <span class="accent">Your story.</span>',
+    sub: 'Track your Rhythm Streak (target changes take effect next Monday), chat with Ask FitLens, read beginner Guides, and flip through your Yearly Recap with offline music.',
+    bullets: [
+      ['🔥', 'Rhythm Streak — goal changes apply next Monday so streaks stay fair'],
+      ['✦', 'Ask FitLens AI + Muscle Map + plain-English Training Guides'],
+      ['🎵', 'Yearly Activity Recap flipbook with offline music & mute toggle'],
+    ],
+    hint: '👆 Switch between Recap / Ask FitLens / Rhythm inside the phone!',
+    renderPhone: () => `
+      <div style="display:flex; gap:6px;">
+        ${[['recap','Recap 26'],['ask','Ask FitLens'],['rhythm','Rhythm']].map(([k,l])=>`
+          <span class="p-chip ${state.insightTab===k?'on':''}" style="flex:1; justify-content:center;" onclick="state.insightTab='${k}'; render();">${l}</span>
+        `).join('')}
+      </div>
+      ${state.insightTab==='recap' ? `
+        <div class="p-card" style="flex:1; background:linear-gradient(145deg, #2B2457 0%, var(--forest-deep) 100%); color:#FFF; border:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center;">
+          <div style="display:flex; justify-content:space-between; width:100%; font-size:10px; opacity:0.85;">
+            <span>ACTIVITY RECAP 26</span>
+            <span style="cursor:pointer;" onclick="state.musicOn=!state.musicOn; render();">${state.musicOn?'🔊 Music On':'🔇 Muted'}</span>
+          </div>
+          <img src="assets/fitlens-avatar.png" style="width:74px; height:74px; border-radius:50%;" />
+          <div style="font-size:24px; font-weight:900;">118 Workouts</div>
+          <div style="font-size:12px; color:var(--lime); font-weight:700;">1.8M Steps · 14-Week Streak</div>
+        </div>
+      ` : state.insightTab==='ask' ? `
+        <div class="p-card" style="background:var(--forest-dark); color:#FFF; border:none;">
+          <div style="font-size:10px; font-weight:800; color:var(--lime);">✦ ASK FITLENS</div>
+          <div style="font-size:12px; opacity:0.75; margin-top:6px;">You: “How is my training balance this month?”</div>
+          <div style="font-size:13px; font-weight:600; margin-top:8px; line-height:1.45;">
+            “Your upper-body consistency rose 18% while protecting your knees. Add one light core day next week!”
+          </div>
+        </div>
+        <div class="p-card">
+          <div style="font-size:12px; font-weight:800;">📖 Training Guides</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:4px;">• What does 1–10 effort mean?<br/>• Where do rest days fit?</div>
+        </div>
+      ` : `
+        <div class="p-card">
+          <div style="font-size:10px; font-weight:800; color:var(--forest);">RHYTHM STREAK</div>
+          <div style="font-size:30px; font-weight:900; color:var(--forest-dark); margin:4px 0;">14 Weeks 🔥</div>
+          <div style="font-size:11.5px; color:var(--muted); line-height:1.4;">Changing your weekly goal starts <strong>next Monday</strong>, keeping this week’s streak fair.</div>
+        </div>
+      `}
+    `,
+  },
+  {
+    dark: true,
+    tab: null,
+    realShot: 'assets/screens/01-home.png',
+    eyebrow: '10 · REAL APP GALLERY & PROMISE',
+    title: 'FitLens — <span class="accent">Fitness for Everyone.</span>',
+    sub: 'Local-first, private, offline-ready, and genuinely built for every body. Click any screen inside the phone to inspect the real Android app.',
+    bullets: [
+      ['🔒', 'Local-First & On-Device Pose AI — your data stays yours'],
+      ['✨', 'Gemini AI + Offline Fallback — never stuck without internet'],
+      ['💚', 'No Ads · No Forced Paywalls · Calm Smart Reminders'],
+    ],
+    hint: '👆 Click the screen pills below the phone preview to browse all 8 real app captures!',
+    renderPhone: () => {
+      const item = REAL_GALLERY[state.galleryIdx];
+      return `
+        <div style="flex:1; position:relative; border-radius:18px; overflow:hidden; border:1px solid rgba(255,255,255,0.18);">
+          <img src="${item.src}" style="width:100%; height:100%; object-fit:cover; object-position:center top;" />
+          <div style="position:absolute; bottom:8px; left:8px; right:8px; padding:6px 10px; border-radius:12px; background:rgba(17,29,23,0.86); color:#FFF; display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:800;">
+            <span>📱 Real UI: ${item.label}</span>
+            <span style="color:var(--lime); cursor:pointer;" onclick="state.galleryIdx=(state.galleryIdx+1)%REAL_GALLERY.length; render();">Next ›</span>
+          </div>
+        </div>
+        <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">
+          ${REAL_GALLERY.map((g,i)=>`
+            <span class="p-chip ${state.galleryIdx===i?'on':''}" style="padding:4px 8px; font-size:10px;" onclick="state.galleryIdx=${i}; render();">${g.label}</span>
+          `).join('')}
+        </div>
+      `;
+    },
+  },
+];
+
+function toggleAvoid(area) {
+  if (state.avoid.has(area)) state.avoid.delete(area);
+  else state.avoid.add(area);
+  render();
+}
+
+function goTo(idx) {
+  state.slide = Math.max(0, Math.min(SLIDES.length - 1, idx));
+  render();
+}
+
+function render() {
+  const s = SLIDES[state.slide];
+  document.body.classList.toggle('dark-slide', !!s.dark);
+
+  // Render Left Slide
+  const panel = document.getElementById('slidePanel');
+  panel.style.animation = 'none';
+  void panel.offsetWidth;
+  panel.style.animation = 'slideFadeIn 0.42s cubic-bezier(0.22, 1, 0.36, 1)';
+  panel.innerHTML = `
+    <div class="eyebrow">${s.eyebrow}</div>
+    <div class="slide-title">${s.title}</div>
+    <div class="slide-sub">${s.sub}</div>
+    <div class="bullets">
+      ${s.bullets.map(([ico, txt]) => `
+        <div class="bullet">
+          <div class="bullet-ico">${ico}</div>
+          <span>${txt}</span>
+        </div>
+      `).join('')}
+    </div>
+    <div class="hint-chip">${s.hint}</div>
+  `;
+
+  // Render Right Phone
+  const phoneScreen = document.getElementById('phoneScreen');
+  const isDarkPhone = !state.realMode && (s.dark && state.slide !== 9);
+  phoneScreen.classList.toggle('dark-ui', isDarkPhone);
+
+  const body = document.getElementById('screenBody');
+  if (state.realMode) {
+    body.innerHTML = `<img class="real-shot-img" src="${s.realShot}" alt="Real FitLens Screenshot" />`;
+  } else {
+    body.innerHTML = s.renderPhone();
+  }
+
+  // Dock visibility & active tab
+  const dock = document.getElementById('phoneDock');
+  dock.style.display = (!state.realMode && s.tab) ? 'flex' : 'none';
+  dock.querySelectorAll('.dock-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.tab === s.tab);
+  });
+
+  // Top mode toggle label
+  const btnReal = document.getElementById('btnRealMode');
+  btnReal.classList.toggle('active', state.realMode);
+  btnReal.textContent = state.realMode ? '📸 Mode: Real Screenshot (R)' : '📱 Mode: Interactive UI (R)';
+
+  // Bottom dots & counter
+  document.getElementById('counter').textContent = `${state.slide + 1} / ${SLIDES.length}`;
+  document.getElementById('dots').innerHTML = SLIDES.map((_, i) =>
+    `<button class="dot ${i === state.slide ? 'active' : ''}" onclick="goTo(${i})" title="Slide ${i + 1}"></button>`
+  ).join('');
+}
+
+// Navigation bindings
+document.getElementById('btnPrev').onclick = () => goTo(state.slide - 1);
+document.getElementById('btnNext').onclick = () => goTo(state.slide + 1);
+document.getElementById('btnRealMode').onclick = () => { state.realMode = !state.realMode; render(); };
+document.getElementById('btnFullscreen').onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+};
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goTo(state.slide + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(state.slide - 1); }
+  else if (e.key.toLowerCase() === 'r') { state.realMode = !state.realMode; render(); }
+  else if (e.key.toLowerCase() === 'f') {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+    else document.exitFullscreen();
+  }
+});
+
+// Dock taps inside phone jump straight to the matching flow slide!
+document.querySelectorAll('.dock-item').forEach(el => {
+  el.onclick = () => {
+    const map = { Home: 1, Plan: 3, History: 7, Insights: 8 };
+    if (map[el.dataset.tab] !== undefined) goTo(map[el.dataset.tab]);
+  };
+});
+
+render();
+</script>
+</body>
+</html>
