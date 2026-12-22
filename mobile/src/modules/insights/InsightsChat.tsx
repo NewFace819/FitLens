@@ -32,6 +32,7 @@ import {
   askGemini,
   GeminiRequestError,
   getGeminiMode,
+  askFitLensEnabled,
   insightsBackendUrl,
   monthlyGeminiContext,
   type GeminiMode,
@@ -462,6 +463,7 @@ export function InsightsChat({
   const consent = useRef<GeminiMode | null>(null);
   const consentPrompt = useRef(false);
   const backendUrl = insightsBackendUrl();
+  const chatEnabled = askFitLensEnabled();
   const { width } = useWindowDimensions();
   useEffect(() => () => {
     if (pendingTest.current !== null) clearTimeout(pendingTest.current);
@@ -469,14 +471,14 @@ export function InsightsChat({
     pendingRequest.current = null;
   }, []);
   useEffect(() => {
-    if (!backendUrl) return;
+    if (!backendUrl || !chatEnabled) return;
     const controller = new AbortController();
     getGeminiMode(backendUrl, controller.signal).then(
       mode => { if (!controller.signal.aborted) setGeminiMode(mode); },
       () => { if (!controller.signal.aborted) setGeminiMode(null); },
     );
     return () => controller.abort();
-  }, [backendUrl, showConnection]);
+  }, [backendUrl, chatEnabled, showConnection]);
   useEffect(() => {
     const show = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
@@ -723,7 +725,7 @@ export function InsightsChat({
                 </Text>
               ) : null}
             </View>
-            {!selectedPhoto && !showConnection && (
+            {chatEnabled && !selectedPhoto && !showConnection && (
               <Pressable style={styles.aboutButton} accessibilityRole="button"
                 accessibilityLabel="About the Gemini connection"
                 onPress={() => {
@@ -836,8 +838,8 @@ export function InsightsChat({
                   );
                 })}
               </ScrollView>
-              <View style={styles.footer}>
-                <ComposerGlow keyboardOpen={keyboardVisible || keyboardOverlap > 0} />
+              {(chatEnabled || showSuggestion) && <View style={styles.footer}>
+                {chatEnabled && <ComposerGlow keyboardOpen={keyboardVisible || keyboardOverlap > 0} />}
                 {showSuggestion && (
                   <Pressable
                     accessibilityRole="button"
@@ -848,7 +850,7 @@ export function InsightsChat({
                     <Text style={styles.link}>{runningSuggestion} ›</Text>
                   </Pressable>
                 )}
-                <View style={styles.composer}>
+                {chatEnabled && <View style={styles.composer}>
                   <TextInput
                     accessibilityLabel={
                       empty ? 'Ask about your training' : 'Ask a follow-up'
@@ -877,9 +879,9 @@ export function InsightsChat({
                   >
                     <Text style={styles.sendText}>↑</Text>
                   </Pressable>
-                </View>
+                </View>}
                 {geminiAnswered && <Text style={styles.geminiCredit}>Powered by Gemini</Text>}
-              </View>
+              </View>}
             </>
           )}
         </SafeAreaView>
