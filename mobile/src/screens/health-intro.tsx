@@ -12,13 +12,25 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
+import { BodyProfileFields } from '../modules/profile/BodyProfileFields';
+import {
+  getBodyProfile,
+  saveBodyProfile,
+  validBodyValue,
+  type BodyPatch,
+  type BodyProfile,
+} from '../modules/profile/body-profile';
 import {
   type HealthConnectAdapter,
   nativeHealthConnectAdapter,
 } from '../modules/health/health-connect';
 import { saveOnboardingStep } from '../modules/onboarding/onboarding';
-import { useAppFocusEffect, useAppNavigation, useScopedBackHandler } from '../navigation';
+import {
+  useAppFocusEffect,
+  useAppNavigation,
+  useScopedBackHandler,
+} from '../navigation';
 import { Mascot } from '../ui/components';
 
 export type HealthConnectionState =
@@ -35,20 +47,17 @@ export interface HealthIntroScreenProps {
   adapter?: HealthConnectAdapter;
 }
 
-const activityExamples = [
-  { label: 'Distance', value: '4.2', unit: 'km' },
-  { label: 'Walking Time', value: '32', unit: 'min' },
-  { label: 'Active Energy', value: '185', unit: 'kcal' },
-];
-
 export default function HealthIntroScreen({
   adapter = nativeHealthConnectAdapter,
 }: HealthIntroScreenProps) {
   const nav = useAppNavigation();
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
 
-  const [connectionState, setConnectionState] = useState<HealthConnectionState>('idle');
+  const [connectionState, setConnectionState] =
+    useState<HealthConnectionState>('idle');
   const [hasStepData, setHasStepData] = useState(false);
+  const [body, setBody] = useState(getBodyProfile);
+  const [imported, setImported] = useState<(keyof BodyProfile)[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isNativePending, setIsNativePending] = useState(false);
   const submittingRef = useRef(false);
@@ -56,14 +65,16 @@ export default function HealthIntroScreen({
   const isNativeRequestPendingRef = useRef(false);
   const isScreenFocusedRef = useRef(true);
   const operationIdRef = useRef(0);
-  const appStateRef = useRef<AppStateStatus>((AppState.currentState as AppStateStatus) || 'active');
+  const appStateRef = useRef<AppStateStatus>(
+    (AppState.currentState as AppStateStatus) || 'active',
+  );
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [statusAnnouncement, setStatusAnnouncement] = useState<string | null>(null);
-  const [isFocused, setIsFocused] = useState<string | null>(null);
+  const [statusAnnouncement, setStatusAnnouncement] = useState<string | null>(
+    null,
+  );
 
   const isCompact = screenHeight < 680 || screenWidth < 360;
-  const mascotSize = isCompact ? 104 : 116;
 
   // Silent check / refresh on mount, focus return, or foreground return (never prompts)
   const refreshSilently = useCallback(async () => {
@@ -71,25 +82,28 @@ export default function HealthIntroScreen({
 
     try {
       const sdkStatus = await adapter.getSdkStatus();
-      if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
+      if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+        return;
 
       if (sdkStatus === 'unavailable') {
         setHasStepData(false);
         setConnectionState('unavailable');
-        setStatusAnnouncement((prev) =>
-          prev === 'Waiting for your choice…' || prev === 'Reading steps from Health Connect…'
+        setStatusAnnouncement(prev =>
+          prev === 'Waiting for your choice…' ||
+          prev === 'Reading steps from Health Connect…'
             ? null
-            : prev
+            : prev,
         );
         return;
       }
       if (sdkStatus === 'provider-update-required') {
         setHasStepData(false);
         setConnectionState('provider-update');
-        setStatusAnnouncement((prev) =>
-          prev === 'Waiting for your choice…' || prev === 'Reading steps from Health Connect…'
+        setStatusAnnouncement(prev =>
+          prev === 'Waiting for your choice…' ||
+          prev === 'Reading steps from Health Connect…'
             ? null
-            : prev
+            : prev,
         );
         return;
       }
@@ -98,33 +112,37 @@ export default function HealthIntroScreen({
       try {
         isGranted = await adapter.checkPermission();
       } catch {
-        if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
-        setErrorMessage((prev) =>
+        if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+          return;
+        setErrorMessage(prev =>
           prev === 'Could not save progress. Please try again.'
             ? prev
-            : 'Could not connect to Health Connect. Please try again.'
+            : 'Could not connect to Health Connect. Please try again.',
         );
         setConnectionState('connect-error');
         return;
       }
 
-      if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
+      if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+        return;
 
       if (isGranted) {
         try {
           const result = await adapter.getTodaySteps();
-          if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
+          if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+            return;
           setHasStepData(result.hasData && result.steps !== null);
           setConnectionState('connected');
-          setErrorMessage((prev) =>
-            prev === 'Could not save progress. Please try again.' ? prev : null
+          setErrorMessage(prev =>
+            prev === 'Could not save progress. Please try again.' ? prev : null,
           );
         } catch {
-          if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
-          setErrorMessage((prev) =>
+          if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+            return;
+          setErrorMessage(prev =>
             prev === 'Could not save progress. Please try again.'
               ? prev
-              : 'Could not read your steps. Please try again.'
+              : 'Could not read your steps. Please try again.',
           );
           setConnectionState('read-error');
         }
@@ -132,19 +150,26 @@ export default function HealthIntroScreen({
         // If permission is lost / revoked, clear the previous read result
         // If recovering from provider-update or unavailable, switch to ready-to-connect ('idle')
         setHasStepData(false);
-        setConnectionState((prev) => {
+        setConnectionState(prev => {
           if (prev === 'connected') return 'denied';
-          if (prev === 'provider-update' || prev === 'unavailable' || prev === 'connecting') return 'idle';
+          if (
+            prev === 'provider-update' ||
+            prev === 'unavailable' ||
+            prev === 'connecting'
+          )
+            return 'idle';
           return prev;
         });
-        setStatusAnnouncement((prev) =>
-          prev === 'Waiting for your choice…' || prev === 'Reading steps from Health Connect…'
+        setStatusAnnouncement(prev =>
+          prev === 'Waiting for your choice…' ||
+          prev === 'Reading steps from Health Connect…'
             ? null
-            : prev
+            : prev,
         );
       }
     } catch {
-      if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
+      if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+        return;
       setConnectionState('unavailable');
     }
   }, [adapter]);
@@ -167,7 +192,7 @@ export default function HealthIntroScreen({
         refreshSilently();
       }
     },
-    [refreshSilently]
+    [refreshSilently],
   );
 
   // Focus effect: registers listeners and initiates silent refresh
@@ -179,14 +204,18 @@ export default function HealthIntroScreen({
       setIsNativePending(isNativeRequestPendingRef.current);
 
       // On re-entry, clear waiting UI from any abandoned operation
-      setConnectionState((prev) => (prev === 'connecting' ? 'idle' : prev));
-      setStatusAnnouncement((prev) =>
-        prev === 'Waiting for your choice…' || prev === 'Reading steps from Health Connect…'
+      setConnectionState(prev => (prev === 'connecting' ? 'idle' : prev));
+      setStatusAnnouncement(prev =>
+        prev === 'Waiting for your choice…' ||
+        prev === 'Reading steps from Health Connect…'
           ? null
-          : prev
+          : prev,
       );
 
-      const subscription = AppState.addEventListener('change', handleAppStateChange);
+      const subscription = AppState.addEventListener(
+        'change',
+        handleAppStateChange,
+      );
 
       if (!submittingRef.current) {
         refreshSilently();
@@ -196,15 +225,16 @@ export default function HealthIntroScreen({
         isScreenFocusedRef.current = false;
         operationIdRef.current++;
         connectingRef.current = false;
-        setConnectionState((prev) => (prev === 'connecting' ? 'idle' : prev));
-        setStatusAnnouncement((prev) =>
-          prev === 'Waiting for your choice…' || prev === 'Reading steps from Health Connect…'
+        setConnectionState(prev => (prev === 'connecting' ? 'idle' : prev));
+        setStatusAnnouncement(prev =>
+          prev === 'Waiting for your choice…' ||
+          prev === 'Reading steps from Health Connect…'
             ? null
-            : prev
+            : prev,
         );
         subscription?.remove?.();
       };
-    }, [handleAppStateChange, refreshSilently])
+    }, [handleAppStateChange, refreshSilently]),
   );
 
   const handleConnect = async () => {
@@ -228,7 +258,9 @@ export default function HealthIntroScreen({
     try {
       let granted = false;
       try {
-        granted = await adapter.requestPermission();
+        granted = await (adapter.requestProfilePermissions
+          ? adapter.requestProfilePermissions()
+          : adapter.requestPermission());
       } finally {
         isNativeRequestPendingRef.current = false;
         setIsNativePending(false);
@@ -245,16 +277,46 @@ export default function HealthIntroScreen({
         return;
       }
 
+      // Each granted measurement is independent from the step permission. Never replace manual entries.
+      if (adapter.getBodyMeasurements) {
+        try {
+          const measurements = await adapter.getBodyMeasurements();
+          if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+            return;
+          const existing = getBodyProfile();
+          const patch: BodyPatch = {};
+          for (const key of ['heightCm', 'weightKg'] as const) {
+            const value = measurements[key];
+            if (existing[key] == null && validBodyValue(key, value))
+              patch[key] = value;
+          }
+          if (Object.keys(patch).length && (await saveBodyProfile(patch))) {
+            if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+              return;
+            setBody(getBodyProfile());
+            setImported(previous => [
+              ...new Set([
+                ...previous,
+                ...(Object.keys(patch) as (keyof BodyProfile)[]),
+              ]),
+            ]);
+          }
+        } catch {
+          /* step permission and manual entry are still usable */
+        }
+      }
       if (granted) {
         setStatusAnnouncement('Reading steps from Health Connect…');
         try {
           const stepsResult = await adapter.getTodaySteps();
-          if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
+          if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+            return;
           setHasStepData(stepsResult.hasData && stepsResult.steps !== null);
           setConnectionState('connected');
           setStatusAnnouncement(null);
         } catch {
-          if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
+          if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+            return;
           setErrorMessage('Could not read your steps. Please try again.');
           setConnectionState('read-error');
           setStatusAnnouncement(null);
@@ -307,13 +369,15 @@ export default function HealthIntroScreen({
 
     try {
       const stepsResult = await adapter.getTodaySteps();
-      if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
+      if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+        return;
 
       setHasStepData(stepsResult.hasData && stepsResult.steps !== null);
       setConnectionState('connected');
       setStatusAnnouncement(null);
     } catch {
-      if (opId !== operationIdRef.current || !isScreenFocusedRef.current) return;
+      if (opId !== operationIdRef.current || !isScreenFocusedRef.current)
+        return;
       setErrorMessage('Could not read your steps. Please try again.');
       setConnectionState('read-error');
       setStatusAnnouncement(null);
@@ -336,10 +400,14 @@ export default function HealthIntroScreen({
     try {
       const ok = await adapter.openHealthConnectProvider();
       if (!ok) {
-        setErrorMessage('Could not open store. Please search for Health Connect in Google Play.');
+        setErrorMessage(
+          'Could not open store. Please search for Health Connect in Google Play.',
+        );
       }
     } catch {
-      setErrorMessage('Could not open store. Please search for Health Connect in Google Play.');
+      setErrorMessage(
+        'Could not open store. Please search for Health Connect in Google Play.',
+      );
     }
   };
 
@@ -364,14 +432,18 @@ export default function HealthIntroScreen({
         }
       } else {
         setErrorMessage('Could not save progress. Please try again.');
-        setConnectionState((prev) => (prev === 'connecting' ? 'idle' : prev));
-        setStatusAnnouncement((prev) => (prev === 'Waiting for your choice…' ? null : prev));
+        setConnectionState(prev => (prev === 'connecting' ? 'idle' : prev));
+        setStatusAnnouncement(prev =>
+          prev === 'Waiting for your choice…' ? null : prev,
+        );
         connectingRef.current = false;
       }
     } catch {
       setErrorMessage('Could not save progress. Please try again.');
-      setConnectionState((prev) => (prev === 'connecting' ? 'idle' : prev));
-      setStatusAnnouncement((prev) => (prev === 'Waiting for your choice…' ? null : prev));
+      setConnectionState(prev => (prev === 'connecting' ? 'idle' : prev));
+      setStatusAnnouncement(prev =>
+        prev === 'Waiting for your choice…' ? null : prev,
+      );
       connectingRef.current = false;
     } finally {
       submittingRef.current = false;
@@ -393,14 +465,18 @@ export default function HealthIntroScreen({
         nav.navigate('NotificationsIntro');
       } else {
         setErrorMessage('Could not save progress. Please try again.');
-        setConnectionState((prev) => (prev === 'connecting' ? 'idle' : prev));
-        setStatusAnnouncement((prev) => (prev === 'Waiting for your choice…' ? null : prev));
+        setConnectionState(prev => (prev === 'connecting' ? 'idle' : prev));
+        setStatusAnnouncement(prev =>
+          prev === 'Waiting for your choice…' ? null : prev,
+        );
         connectingRef.current = false;
       }
     } catch {
       setErrorMessage('Could not save progress. Please try again.');
-      setConnectionState((prev) => (prev === 'connecting' ? 'idle' : prev));
-      setStatusAnnouncement((prev) => (prev === 'Waiting for your choice…' ? null : prev));
+      setConnectionState(prev => (prev === 'connecting' ? 'idle' : prev));
+      setStatusAnnouncement(prev =>
+        prev === 'Waiting for your choice…' ? null : prev,
+      );
       connectingRef.current = false;
     } finally {
       submittingRef.current = false;
@@ -415,7 +491,7 @@ export default function HealthIntroScreen({
       }
       handleBack();
       return true;
-    }, [handleBack, isSubmitting])
+    }, [handleBack, isSubmitting]),
   );
 
   const isConnecting = connectionState === 'connecting';
@@ -426,6 +502,13 @@ export default function HealthIntroScreen({
       : 'Health Connect connected. Your activity data isn’t available here yet.'
     : statusAnnouncement;
 
+  const connectLabel =
+    connectionState === 'provider-update'
+      ? 'Update Health Connect'
+      : ['read-error', 'connect-error', 'denied'].includes(connectionState)
+      ? 'Try again'
+      : 'Connect to Health Connect';
+  const blocked = isConnecting || isSubmitting || isNativePending;
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <View style={styles.screenLayout}>
@@ -433,16 +516,12 @@ export default function HealthIntroScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Back"
+            accessibilityState={{ disabled: isSubmitting }}
             disabled={isSubmitting}
             onPress={handleBack}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            style={({ pressed }) => [
-              styles.backButton,
-              isSubmitting && styles.backButtonDisabled,
-              pressed && !isSubmitting && styles.backButtonPressed,
-            ]}
+            style={styles.backButton}
           >
-            <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden={true}>
+            <Svg width={24} height={24} viewBox="0 0 24 24">
               <Path
                 d="m14 5-7 7 7 7"
                 stroke="#273046"
@@ -455,308 +534,158 @@ export default function HealthIntroScreen({
           </Pressable>
           <Text style={styles.brand}>FITLENS</Text>
         </View>
-
-        <View
-          style={[styles.mascotSection, isCompact && styles.mascotSectionCompact]}
-          accessibilityElementsHidden
-          aria-hidden
-        >
-          <View style={[styles.glowWrapper, isCompact && styles.glowWrapperCompact]}>
-            <Svg width="100%" height="100%" viewBox="0 0 300 240">
-              <Defs>
-                <RadialGradient id="healthGlow" cx="50%" cy="50%" rx="50%" ry="50%">
-                  <Stop
-                    offset="0%"
-                    stopColor={isConnected ? '#a3d9a5' : '#78aee0'}
-                    stopOpacity="0.45"
-                  />
-                  <Stop
-                    offset="45%"
-                    stopColor={isConnected ? '#cdecd0' : '#b3d6df'}
-                    stopOpacity="0.25"
-                  />
-                  <Stop
-                    offset="75%"
-                    stopColor={isConnected ? '#eaf5eb' : '#deebef'}
-                    stopOpacity="0.10"
-                  />
-                  <Stop offset="100%" stopColor="#f7f3ec" stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Rect x="0" y="0" width="300" height="240" fill="url(#healthGlow)" />
-            </Svg>
-          </View>
-          <View style={styles.mascotRotate}>
-            <Mascot mood={isConnected ? 'content' : 'calm'} size={mascotSize} />
-          </View>
-        </View>
         <ScrollView
           style={styles.scrollBody}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <View>
-            <Text
-              style={[styles.heading, isCompact && styles.headingCompact]}
-              accessibilityRole="header"
+          <View style={styles.introHeading}>
+            <View style={styles.introText}>
+              <Text
+                accessibilityRole="header"
+                style={[styles.heading, isCompact && styles.headingCompact]}
+              >
+                Health & activity.
+              </Text>
+              <Text style={styles.subtitle}>
+                Set up activity tracking and estimates.
+              </Text>
+            </View>
+            <View
+              accessibilityElementsHidden
+              aria-hidden
+              style={styles.mascotSmall}
             >
-              {'See your movement\ncome to life.'}
-            </Text>
-            <Text style={styles.subtitle}>
-              Bring your daily activity into FitLens with Health Connect.
-            </Text>
+              <Mascot mood={isConnected ? 'content' : 'calm'} size={64} />
+            </View>
           </View>
-
-          {(connectionState === 'idle' || isConnecting) && (
-            <View style={styles.activityPreview}>
-              <Text style={styles.activityPreviewLabel}>Example data</Text>
-              <View style={styles.activityMetrics}>
-                {activityExamples.map(({ label, value, unit }) => (
-                  <View
-                    key={label}
-                    style={styles.activityMetric}
-                    accessible
-                    accessibilityLabel={`${label}, ${value} ${unit}`}
-                  >
-                    <Text style={styles.activityMetricLabel}>{label}</Text>
-                    <Text style={styles.activityMetricValue}>
-                      {value} <Text style={styles.activityMetricUnit}>{unit}</Text>
-                    </Text>
-                  </View>
-                ))}
-              </View>
-              <View style={styles.activityHeartRow}>
-                <Svg width={17} height={17} viewBox="0 0 24 24" aria-hidden>
+          <View style={styles.connectionCard}>
+            <View style={styles.connectionHeader}>
+              <View style={styles.healthIcon}>
+                <Svg width={24} height={24} viewBox="0 0 24 24">
                   <Path
                     d="M20 5c-3-3-7-1-8 2-1-3-5-5-8-2-5 5 4 12 8 15 4-3 13-10 8-15ZM4 12h4l2-3 3 6 2-3h5"
                     fill="none"
-                    stroke="#627087"
-                    strokeWidth={1.5}
+                    stroke="#4F68D5"
+                    strokeWidth={1.7}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </Svg>
-                <Text style={styles.activityHeartLabel}>Heart rate, when available</Text>
               </View>
-            </View>
-          )}
-
-          {/* Denied Feedback Banner */}
-          {connectionState === 'denied' && (
-            <View style={styles.noticeBanner} accessibilityLiveRegion="polite">
-              <Text style={styles.noticeTitle}>Step access wasn’t granted.</Text>
-              <Text style={styles.noticeMessage}>
-                FitLens needs step read access to show your daily activity. You can try
-                again or continue without connecting.
-              </Text>
-            </View>
-          )}
-
-          {/* Provider Update Required Banner */}
-          {connectionState === 'provider-update' && (
-            <View style={styles.noticeBanner} accessibilityLiveRegion="polite">
-              <Text style={styles.noticeTitle}>Health Connect needs to be installed or updated.</Text>
-              <Text style={styles.noticeMessage}>
-                Install or update Health Connect from the Google Play Store to sync your daily
-                activity with FitLens.
-              </Text>
-            </View>
-          )}
-
-          {/* Unavailable Banner */}
-          {connectionState === 'unavailable' && (
-            <View style={styles.noticeBanner} accessibilityLiveRegion="polite">
-              <Text style={styles.noticeTitle}>Health Connect isn’t available on this device.</Text>
-              <Text style={styles.noticeMessage}>
-                Your device does not support Health Connect. Your FitLens workouts and progress will
-                continue to work smoothly.
-              </Text>
-            </View>
-          )}
-        </ScrollView>
-
-        <View style={styles.actionSection}>
-          {visibleStatus && (
-            <Text style={styles.statusText} accessibilityLiveRegion="polite">
-              {visibleStatus}
-            </Text>
-          )}
-
-          {errorMessage && (
-            <Text style={styles.errorText} accessibilityRole="alert">
-              {errorMessage}
-            </Text>
-          )}
-
-          {/* Actions depending on state */}
-          {isConnected ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Continue"
-              disabled={isSubmitting}
-              onPress={handleProceed}
-              onFocus={() => setIsFocused('continue')}
-              onBlur={() => setIsFocused(null)}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                isCompact && styles.primaryButtonCompact,
-                pressed && !isSubmitting && styles.primaryButtonPressed,
-                isSubmitting && styles.primaryButtonDisabled,
-              ]}
-            >
-              <Text
-                style={[styles.primaryButtonText, isCompact && styles.primaryButtonTextCompact]}
-              >
-                Continue
-              </Text>
-              {isFocused === 'continue' ? <View style={styles.focusRing} /> : null}
-            </Pressable>
-          ) : connectionState === 'provider-update' ? (
-            <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Update Health Connect"
-                disabled={isSubmitting}
-                onPress={handleOpenProvider}
-                onFocus={() => setIsFocused('update')}
-                onBlur={() => setIsFocused(null)}
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  isCompact && styles.primaryButtonCompact,
-                  pressed && !isSubmitting && styles.primaryButtonPressed,
-                  isSubmitting && styles.primaryButtonDisabled,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.primaryButtonText,
-                    isCompact && styles.primaryButtonTextCompact,
-                  ]}
-                >
-                  Update Health Connect
+              <View style={styles.introText}>
+                <Text style={styles.connectionTitle}>Health Connect</Text>
+                <Text style={styles.noticeMessage}>
+                  Read steps and optionally import height and weight.
                 </Text>
-                {isFocused === 'update' ? <View style={styles.focusRing} /> : null}
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Not now"
-                disabled={isSubmitting}
-                onPress={handleProceed}
-                onFocus={() => setIsFocused('notNow')}
-                onBlur={() => setIsFocused(null)}
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && !isSubmitting && styles.secondaryButtonPressed,
-                  isSubmitting && styles.secondaryButtonDisabled,
-                ]}
-              >
-                <Text style={styles.secondaryButtonText}>Not now</Text>
-                {isFocused === 'notNow' ? <View style={styles.focusRingSecondary} /> : null}
-              </Pressable>
-            </>
-          ) : connectionState === 'unavailable' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Not now"
-              disabled={isSubmitting}
-              onPress={handleProceed}
-              onFocus={() => setIsFocused('notNow')}
-              onBlur={() => setIsFocused(null)}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                isCompact && styles.primaryButtonCompact,
-                pressed && !isSubmitting && styles.primaryButtonPressed,
-                isSubmitting && styles.primaryButtonDisabled,
-              ]}
-            >
-              <Text
-                style={[styles.primaryButtonText, isCompact && styles.primaryButtonTextCompact]}
-              >
-                Not now
+              </View>
+              {isConnected && <Text style={styles.connectedMark}>✓</Text>}
+            </View>
+            {visibleStatus && (
+              <Text style={styles.statusText} accessibilityLiveRegion="polite">
+                {visibleStatus}
               </Text>
-              {isFocused === 'notNow' ? <View style={styles.focusRing} /> : null}
-            </Pressable>
-          ) : (
-            <>
+            )}
+            {connectionState === 'denied' && (
+              <Text style={styles.noticeMessage}>
+                Step access wasn’t granted.
+              </Text>
+            )}
+            {connectionState === 'provider-update' && (
+              <Text style={styles.noticeMessage}>
+                Health Connect needs to be installed or updated.
+              </Text>
+            )}
+            {connectionState === 'unavailable' && (
+              <Text style={styles.noticeMessage}>
+                Health Connect isn’t available on this device.
+              </Text>
+            )}
+            {errorMessage && (
+              <Text style={styles.errorText} accessibilityRole="alert">
+                {errorMessage}
+              </Text>
+            )}
+            {!isConnected && connectionState !== 'unavailable' && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={
-                  connectionState === 'read-error' ||
-                  connectionState === 'connect-error' ||
-                  connectionState === 'denied'
-                    ? 'Try again'
-                    : 'Connect to Health Connect'
+                accessibilityLabel={connectLabel}
+                accessibilityState={{ disabled: blocked }}
+                disabled={blocked}
+                onPress={
+                  connectionState === 'provider-update'
+                    ? handleOpenProvider
+                    : connectionState === 'read-error'
+                    ? handleRetryRead
+                    : handleConnect
                 }
-                accessibilityState={{
-                  disabled: isConnecting || isSubmitting || isNativePending,
-                }}
-                disabled={isConnecting || isSubmitting || isNativePending}
-                onPress={connectionState === 'read-error' ? handleRetryRead : handleConnect}
-                onFocus={() => setIsFocused('connect')}
-                onBlur={() => setIsFocused(null)}
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  isCompact && styles.primaryButtonCompact,
-                  pressed &&
-                    !isConnecting &&
-                    !isSubmitting &&
-                    !isNativePending &&
-                    styles.primaryButtonPressed,
-                  (isConnecting || isSubmitting || isNativePending) &&
-                    styles.primaryButtonDisabled,
+                style={[
+                  styles.connectButton,
+                  blocked && styles.primaryButtonDisabled,
                 ]}
               >
                 {isConnecting ? (
-                  <View style={styles.buttonLoadingRow}>
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                    <Text
-                      style={[
-                        styles.primaryButtonText,
-                        isCompact && styles.primaryButtonTextCompact,
-                        styles.buttonLoadingText,
-                      ]}
-                    >
-                      Connecting…
-                    </Text>
-                  </View>
+                  <ActivityIndicator size="small" color="#4F68D5" />
                 ) : (
-                  <Text
-                    style={[
-                      styles.primaryButtonText,
-                      isCompact && styles.primaryButtonTextCompact,
-                    ]}
-                  >
-                    {connectionState === 'read-error' ||
-                    connectionState === 'connect-error' ||
-                    connectionState === 'denied'
-                      ? 'Try again'
-                      : 'Connect to Health Connect'}
-                  </Text>
+                  <Text style={styles.connectText}>{connectLabel}</Text>
                 )}
-                {isFocused === 'connect' ? <View style={styles.focusRing} /> : null}
               </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Not now"
-                disabled={isSubmitting}
-                onPress={handleProceed}
-                onFocus={() => setIsFocused('notNow')}
-                onBlur={() => setIsFocused(null)}
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && !isSubmitting && styles.secondaryButtonPressed,
-                  isSubmitting && styles.secondaryButtonDisabled,
-                ]}
-              >
-                <Text style={styles.secondaryButtonText}>Not now</Text>
-                {isFocused === 'notNow' ? <View style={styles.focusRingSecondary} /> : null}
-              </Pressable>
-            </>
-          )}
-
-          <Text style={styles.privacyNote}>You choose what to share.</Text>
+            )}
+            {isConnected &&
+              adapter.requestProfilePermissions &&
+              (!body.heightCm || !body.weightKg) && (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={blocked}
+                  onPress={handleConnect}
+                  style={styles.connectButton}
+                >
+                  <Text style={styles.connectText}>
+                    Import body measurements
+                  </Text>
+                </Pressable>
+              )}
+          </View>
+          <View style={styles.bodyHeading}>
+            <Text style={styles.connectionTitle}>Body profile</Text>
+            <Text style={styles.noticeMessage}>
+              For calorie and distance estimates, and muscle maps.
+            </Text>
+          </View>
+          <BodyProfileFields
+            profile={body}
+            imported={imported}
+            disabled={blocked}
+            onChange={async patch => {
+              const ok = await saveBodyProfile(patch);
+              if (ok) {
+                setBody(getBodyProfile());
+                setImported(prev => prev.filter(key => !(key in patch)));
+              }
+              return ok;
+            }}
+          />
+          <Text style={styles.privacyNote}>
+            All fields are optional. You choose what to share.
+          </Text>
+        </ScrollView>
+        <View style={styles.actionSection}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              isConnected ? 'Continue' : 'Continue without connecting'
+            }
+            accessibilityState={{ disabled: isSubmitting }}
+            disabled={isSubmitting}
+            onPress={handleProceed}
+            style={[
+              styles.primaryButton,
+              isCompact && styles.primaryButtonCompact,
+              isSubmitting && styles.primaryButtonDisabled,
+            ]}
+          >
+            <Text style={styles.primaryButtonText}>Continue</Text>
+          </Pressable>
         </View>
       </View>
     </SafeAreaView>
@@ -764,22 +693,10 @@ export default function HealthIntroScreen({
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F7F3EC',
-  },
-  screenLayout: {
-    flex: 1,
-    paddingHorizontal: 26,
-    paddingBottom: 24,
-  },
-  scrollBody: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: 3,
-    paddingBottom: 14,
-  },
+  safeArea: { flex: 1, backgroundColor: '#F7F3EC' },
+  screenLayout: { flex: 1, paddingHorizontal: 26, paddingBottom: 20 },
+  scrollBody: { flex: 1 },
+  scrollContent: { paddingTop: 10, paddingBottom: 14, gap: 15 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -790,16 +707,9 @@ const styles = StyleSheet.create({
   backButton: {
     width: 44,
     height: 44,
+    marginLeft: -10,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: -10,
-    borderRadius: 22,
-  },
-  backButtonPressed: {
-    opacity: 0.7,
-  },
-  backButtonDisabled: {
-    opacity: 0.4,
   },
   brand: {
     fontSize: 13,
@@ -807,223 +717,84 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#273046',
   },
-  mascotSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    height: 72,
-    marginBottom: 6,
-  },
-  mascotSectionCompact: {
-    height: 64,
-  },
-  glowWrapper: {
-    position: 'absolute',
-    width: 220,
-    height: 100,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  glowWrapperCompact: {
-    width: 190,
-    height: 88,
-  },
-  mascotRotate: {
-    transform: [{ rotate: '-4deg' }],
-  },
+  introHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  introText: { flex: 1, minWidth: 0 },
   heading: {
-    fontSize: 32,
+    fontSize: 34,
+    lineHeight: 38,
     fontWeight: '800',
-    lineHeight: 35,
     letterSpacing: -1,
     color: '#273046',
   },
-  headingCompact: {
-    fontSize: 30,
-    lineHeight: 33,
+  headingCompact: { fontSize: 30, lineHeight: 34 },
+  subtitle: { fontSize: 15, lineHeight: 21, color: '#505B70', marginTop: 7 },
+  mascotSmall: {
+    width: 68,
+    height: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: '#505B70',
-    marginTop: 8,
-    marginBottom: 12,
-  },
-  noticeBanner: {
-    backgroundColor: '#FFF8E1',
+  connectionCard: {
+    backgroundColor: '#FFFEFC',
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#FFE082',
-    borderRadius: 14,
+    borderColor: '#E4E0D9',
     padding: 14,
-    marginTop: 18,
+    gap: 10,
   },
-  noticeTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#795548',
-    marginBottom: 4,
+  connectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  healthIcon: {
+    width: 41,
+    height: 41,
+    borderRadius: 14,
+    backgroundColor: '#E6EBFA',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  connectionTitle: { fontSize: 17, fontWeight: '800', color: '#273046' },
   noticeMessage: {
     fontSize: 13,
     lineHeight: 18,
-    color: '#6D4C41',
-  },
-  activityPreview: {
-    backgroundColor: '#FFFEFA',
-    borderColor: '#E2DDD2',
-    borderWidth: 1,
-    borderRadius: 22,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  activityPreviewLabel: {
     color: '#505B70',
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 10,
+    marginTop: 3,
   },
-  activityMetrics: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#D7D1C6',
-    flexDirection: 'row',
-    gap: 6,
-    paddingTop: 10,
+  connectedMark: { fontSize: 22, color: '#367649', fontWeight: '800' },
+  statusText: { fontSize: 13, lineHeight: 18, color: '#367649' },
+  errorText: { fontSize: 13, lineHeight: 18, color: '#8A3D28' },
+  connectButton: {
+    minHeight: 43,
+    borderRadius: 13,
+    backgroundColor: '#E8ECFB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
   },
-  activityMetric: {
-    flex: 1,
-    justifyContent: 'space-between',
-  },
-  activityMetricLabel: {
-    color: '#424D61',
+  connectText: { fontSize: 14, fontWeight: '700', color: '#4057BD' },
+  bodyHeading: { gap: 2 },
+  privacyNote: {
     fontSize: 12,
     lineHeight: 17,
-    marginBottom: 8,
-  },
-  activityMetricValue: {
-    color: '#273046',
-    fontSize: 22,
-    lineHeight: 26,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  activityMetricUnit: {
-    color: '#424D61',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  activityHeartRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    marginTop: 10,
-  },
-  activityHeartLabel: {
-    flexShrink: 1,
-    color: '#505B70',
-    fontSize: 13,
-    lineHeight: 18,
+    textAlign: 'center',
+    color: '#6A788F',
   },
   actionSection: {
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: '#D7D1C6',
   },
-  statusText: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#505B70',
-    marginBottom: 4,
-    textAlign: 'center',
-  },
-  errorText: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#8A3D28',
-    marginBottom: 4,
-    textAlign: 'center',
-  },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 56,
     borderRadius: 18,
     backgroundColor: '#4F68D5',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
-    position: 'relative',
   },
-  primaryButtonCompact: {
-    minHeight: 48,
-  },
-  primaryButtonPressed: {
-    backgroundColor: '#4057BD',
-  },
-  primaryButtonDisabled: {
-    opacity: 0.6,
-  },
+  primaryButtonCompact: { minHeight: 48 },
+  primaryButtonDisabled: { opacity: 0.6 },
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 17,
     fontWeight: '800',
     letterSpacing: 0.2,
-  },
-  primaryButtonTextCompact: {
-    fontSize: 16,
-  },
-  secondaryButton: {
-    minHeight: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    position: 'relative',
-    paddingVertical: 10,
-  },
-  secondaryButtonPressed: {
-    backgroundColor: 'rgba(53, 90, 70, 0.08)',
-  },
-  secondaryButtonDisabled: {
-    opacity: 0.5,
-  },
-  secondaryButtonText: {
-    color: '#355A46',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  buttonLoadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  buttonLoadingText: {
-    color: '#FFFFFF',
-  },
-  privacyNote: {
-    fontSize: 13,
-    color: '#505B70',
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  focusRing: {
-    position: 'absolute',
-    top: 4,
-    left: 4,
-    right: 4,
-    bottom: 4,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  focusRingSecondary: {
-    position: 'absolute',
-    top: 2,
-    left: 2,
-    right: 2,
-    bottom: 2,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#355A46',
   },
 });

@@ -4,6 +4,7 @@ import ReactTestRenderer from 'react-test-renderer';
 import HealthIntroScreen from './health-intro';
 import { clearAll, hydrate, type Persistence } from '../shared/storage';
 import { getOnboardingMilestone, getOnboardingStep } from '../modules/onboarding/onboarding';
+import { getBodyProfile, saveBodyProfile } from '../modules/profile/body-profile';
 import type { HealthConnectAdapter } from '../modules/health/health-connect';
 
 const mockReset = jest.fn();
@@ -78,12 +79,13 @@ test('HealthIntroScreen renders exact approved copy, privacy note, and actions',
   const texts = root.findAllByType(Text).map((t) => t.props.children);
 
   expect(texts).toContain('FITLENS');
-  expect(texts).toContain('See your movement\ncome to life.');
-  expect(texts).toContain('Bring your daily activity into FitLens with Health Connect.');
+  expect(texts).toContain('Health & activity.');
+  expect(texts).toContain('Set up activity tracking and estimates.');
   expect(texts).toContain('Connect to Health Connect');
-  expect(texts).toContain('Not now');
-  expect(texts).toContain('You choose what to share.');
-  expect(texts).toContain('Example data');
+  expect(texts).toContain('Continue');
+  expect(texts).toContain('All fields are optional. You choose what to share.');
+  expect(texts).toContain('Body profile');
+  expect(texts).not.toContain('Example data');
   expect(texts).not.toContain('What FitLens can read');
   expect(adapter.requestPermission).not.toHaveBeenCalled();
 });
@@ -226,7 +228,7 @@ test('User taps Connect to Health Connect -> denies -> shows polite notice and T
   const retryBtn = renderer!.root.findByProps({ accessibilityLabel: 'Try again' });
   expect(retryBtn).toBeDefined();
 
-  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   expect(notNowBtn).toBeDefined();
 });
 
@@ -253,7 +255,7 @@ test('Shows update banner and Update button when Health Connect requires provide
   expect(adapter.openHealthConnectProvider).toHaveBeenCalledTimes(1);
 
   // Still provides Not now to proceed cleanly
-  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   expect(notNowBtn).toBeDefined();
 });
 
@@ -270,7 +272,7 @@ test('Shows unavailable banner and single Not now button when Health Connect is 
   const texts = renderer!.root.findAllByType(Text).map((t) => t.props.children);
   expect(texts).toContain('Health Connect isn’t available on this device.');
 
-  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   expect(notNowBtn).toBeDefined();
 
   // Primary Connect to Health Connect button is NOT shown
@@ -369,7 +371,7 @@ test('Tapping Not now while connection is in-flight invalidates late resolve and
   });
 
   const connectBtn = renderer!.root.findByProps({ accessibilityLabel: 'Connect to Health Connect' });
-  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
 
   await ReactTestRenderer.act(async () => {
     connectBtn.props.onPress();
@@ -425,7 +427,7 @@ test('Pressing Not now saves notifications milestone and navigates to Notificati
     renderer = ReactTestRenderer.create(<HealthIntroScreen adapter={adapter} />);
   });
 
-  const button = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const button = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   await ReactTestRenderer.act(async () => {
     await button.props.onPress();
   });
@@ -446,7 +448,7 @@ test('Forward → Back → forward re-enables controls and navigates to Notifica
     renderer = ReactTestRenderer.create(<HealthIntroScreen adapter={adapter} />);
   });
 
-  const button = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const button = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
 
   // 1. First forward tap
   await ReactTestRenderer.act(async () => {
@@ -480,7 +482,7 @@ test('Failed milestone save on HealthIntro retains screen and shows retryable er
     renderer = ReactTestRenderer.create(<HealthIntroScreen adapter={adapter} />);
   });
 
-  const button = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const button = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   await ReactTestRenderer.act(async () => {
     await button.props.onPress();
   });
@@ -574,7 +576,7 @@ test('Guards concurrent Back and Skip while save is pending', async () => {
   });
 
   const root = renderer!.root;
-  const skipBtn = root.findByProps({ accessibilityLabel: 'Not now' });
+  const skipBtn = root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   const backBtn = root.findByProps({ accessibilityLabel: 'Back' });
 
   await ReactTestRenderer.act(async () => {
@@ -658,7 +660,7 @@ test('Android system Back consumes event and does not trigger second transition 
     renderer = ReactTestRenderer.create(<HealthIntroScreen adapter={adapter} />);
   });
 
-  const skipBtn = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const skipBtn = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   let skipPromise: Promise<void>;
   ReactTestRenderer.act(() => {
     skipPromise = skipBtn.props.onPress();
@@ -776,7 +778,7 @@ test('Surfaces error when checking granted permissions fails on silent refresh i
 
   // Provides retry button and Not now
   expect(renderer!.root.findByProps({ accessibilityLabel: 'Try again' })).toBeDefined();
-  expect(renderer!.root.findByProps({ accessibilityLabel: 'Not now' })).toBeDefined();
+  expect(renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' })).toBeDefined();
 });
 
 test('Blur / refocus invalidates old in-flight requests so late results do not override newer state', async () => {
@@ -942,7 +944,7 @@ test('Open provider failure displays error and keeps retry / skip path', async (
   expect(errorAlert.props.children).toBe('Could not open store. Please search for Health Connect in Google Play.');
 
   // User is not trapped: Not now remains accessible
-  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   expect(notNowBtn).toBeDefined();
   await ReactTestRenderer.act(async () => {
     await notNowBtn.props.onPress();
@@ -997,7 +999,7 @@ test('Foreground return from provider-update-required to available with no grant
   const connectBtn = renderer!.root.findByProps({ accessibilityLabel: 'Connect to Health Connect' });
   expect(connectBtn).toBeDefined();
   expect(connectBtn.props.accessibilityState?.disabled ?? false).toBe(false);
-  expect(renderer!.root.findByProps({ accessibilityLabel: 'Not now' })).toBeDefined();
+  expect(renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' })).toBeDefined();
 
   appStateSpy.mockRestore();
 });
@@ -1040,7 +1042,7 @@ test('Refocus from unavailable to available with no grant switches to ready-to-c
   const connectBtn = renderer!.root.findByProps({ accessibilityLabel: 'Connect to Health Connect' });
   expect(connectBtn).toBeDefined();
   expect(connectBtn.props.accessibilityState?.disabled ?? false).toBe(false);
-  expect(renderer!.root.findByProps({ accessibilityLabel: 'Not now' })).toBeDefined();
+  expect(renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' })).toBeDefined();
 });
 
 test('Pending permission request -> Not now -> failed destination save stays on Health, displays save error, exits waiting state, and retrying Not now succeeds once settled', async () => {
@@ -1086,7 +1088,7 @@ test('Pending permission request -> Not now -> failed destination save stays on 
   expect(waitingAnnouncement).toBeDefined();
 
   // 2. While request is pending, user taps Not now -> destination save fails
-  const notNowBtn = root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   await ReactTestRenderer.act(async () => {
     await notNowBtn.props.onPress();
   });
@@ -1245,7 +1247,7 @@ test('Silent recheck does not clear progress-save error before user can see it',
     renderer = ReactTestRenderer.create(<HealthIntroScreen adapter={adapter} />);
   });
 
-  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = renderer!.root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   await ReactTestRenderer.act(async () => {
     await notNowBtn.props.onPress();
   });
@@ -1300,7 +1302,7 @@ test('Pending Connect -> successful Not now -> blur -> refocus with no grant cle
   expect(root.findByProps({ children: 'Waiting for your choice…' })).toBeDefined();
 
   // 2. Tap Not now and let progress save succeed -> navigates to NotificationsIntro
-  const notNowBtn = root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   await ReactTestRenderer.act(async () => {
     await notNowBtn.props.onPress();
   });
@@ -1325,7 +1327,7 @@ test('Pending Connect -> successful Not now -> blur -> refocus with no grant cle
   // Ready-to-connect buttons are shown: Connect to Health Connect and Not now
   const connectBtnRefocused = root.findByProps({ accessibilityLabel: 'Connect to Health Connect' });
   expect(connectBtnRefocused).toBeDefined();
-  const notNowRefocused = root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowRefocused = root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   expect(notNowRefocused).toBeDefined();
 
   // Skip ("Not now") still works
@@ -1395,7 +1397,7 @@ test('Pending Connect -> Not now -> blur -> refocus -> late native success trigg
   });
 
   // 2. Skip to NotificationsIntro
-  const notNowBtn = root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   await ReactTestRenderer.act(async () => {
     await notNowBtn.props.onPress();
   });
@@ -1454,7 +1456,7 @@ test('Pending Connect -> Not now -> blur -> refocus -> late native failure relea
   });
 
   // 2. Skip
-  const notNowBtn = root.findByProps({ accessibilityLabel: 'Not now' });
+  const notNowBtn = root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   await ReactTestRenderer.act(async () => {
     await notNowBtn.props.onPress();
   });
@@ -1581,3 +1583,15 @@ test('Invalidated read after blur does not display error when rejecting late aft
   expect(root.findAllByProps({ accessibilityRole: 'alert' })).toHaveLength(0);
   expect(connectionStatus.props.children).toBe('Health Connect connected.');
 });
+
+ test('explicit body import fills missing measurement without replacing manual value, even when steps denied', async () => {
+   await saveBodyProfile({weightKg: 68});
+   const adapter = createFakeAdapter({requestProfilePermissions: jest.fn().mockResolvedValue(false), getBodyMeasurements: jest.fn().mockResolvedValue({heightCm: 173, weightKg: 70})});
+   let renderer: ReactTestRenderer.ReactTestRenderer;
+   await ReactTestRenderer.act(async () => {renderer=ReactTestRenderer.create(<HealthIntroScreen adapter={adapter}/>);});
+   expect(adapter.getBodyMeasurements).not.toHaveBeenCalled();
+   await ReactTestRenderer.act(async () => {await renderer!.root.findByProps({accessibilityLabel:'Connect to Health Connect'}).props.onPress();});
+   expect(getBodyProfile()).toEqual({heightCm:173,weightKg:68});
+   expect(renderer!.root.findAllByType(Text).map(t=>t.props.children)).toContain('From Health Connect');
+   await ReactTestRenderer.act(async () => renderer!.unmount());
+ });

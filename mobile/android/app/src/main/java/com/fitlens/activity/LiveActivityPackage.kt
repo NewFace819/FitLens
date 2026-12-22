@@ -74,7 +74,7 @@ private class LiveActivityModule(private val context: ReactApplicationContext) :
       id = options.getString("id"), kind = kind, title = options.getString("title"),
       startedAt = System.currentTimeMillis(), gps = gps, goalType = goalType,
       goalValue = goalValue, voice = options.getBoolean("voice"),
-      weightKg = weightKg.takeIf { goalType == "calories" },
+      weightKg = weightKg.takeIf { gps },
     ), promise)
   }
 

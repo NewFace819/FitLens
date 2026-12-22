@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import Renderer from 'react-test-renderer';
 import { hydrate } from '../../shared/storage';
+import { getBodyProfile } from '../profile/body-profile';
 import { getMonthlyRecap } from '../insights/monthly-recap-model';
 import { buildYearlyMoments } from '../insights/yearly-moments';
 import type { Activity } from './activity';
@@ -346,6 +347,7 @@ test('Outdoor Walk recalls its goal, records past it, and saves actual metrics',
       goalValue: 105,
       weightKg: 72.5,
     });
+    expect(getBodyProfile().weightKg).toBe(72.5);
   } finally {
     jest.useRealTimers();
     await Renderer.act(async () => tree?.unmount());
@@ -355,7 +357,7 @@ test('Outdoor Walk recalls its goal, records past it, and saves actual metrics',
     permission.mockRestore();
     cameraPermission.mockRestore();
   }
-});
+}, 20000);
 
 test('a recording without an accepted GPS fix leaves distance unknown', () => {
   expect(

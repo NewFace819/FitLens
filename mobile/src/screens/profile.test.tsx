@@ -107,6 +107,8 @@ test('ProfileScreen renders Settings overview, title, mascot, and 5 rows across 
   expect(texts).toContain('FitLens Account');
 
   // Groups
+  expect(texts).toContain('PERSONAL');
+  expect(texts).toContain('Body Profile');
   expect(texts).toContain('TRAINING');
   expect(texts).toContain('CONNECTIONS');
   expect(texts).toContain('INFORMATION');
@@ -576,7 +578,7 @@ test('Health Connect status page displays connection state and settings button c
 
   const texts = root.findAllByType(Text).map((t) => t.props.children);
   expect(texts).toContain(
-    'FitLens only reads your daily step count. It never writes or modifies Health Connect records.'
+    'FitLens reads daily steps and, if you permit it, imports height and weight. It never writes Health Connect records.'
   );
 
   // Press Open Health Connect settings

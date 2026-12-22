@@ -1024,6 +1024,8 @@ export function estimateWorkoutKcal(entry: Pick<HistoryEntry, 'durationSec' | 's
 }
 
 export function estimateActivityKcal(activity: Pick<Activity, 'durationSec' | 'type' | 'effort' | 'elevationM'>): number {
+  const active = (activity as { activeKcal?: unknown }).activeKcal;
+  if (typeof active === 'number' && Number.isFinite(active) && active >= 0) return Math.round(active);
   const explicit = (activity as { caloriesKcal?: unknown }).caloriesKcal;
   if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit > 0) {
     return Math.round(explicit);

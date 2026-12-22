@@ -9,7 +9,7 @@
 import React from 'react';
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-export type SettingsIconKind = 'plan' | 'equipment' | 'health' | 'reminders' | 'privacy';
+export type SettingsIconKind = 'plan' | 'equipment' | 'health' | 'reminders' | 'privacy' | 'body';
 
 interface SquircleIconTileProps {
   kind: SettingsIconKind;
@@ -22,6 +22,7 @@ export const SQUIRCLE_PATH =
   'M 50.00,0.00 L 54.92,0.00 L 59.94,0.01 L 65.15,0.05 L 70.62,0.21 L 76.38,0.64 L 82.31,1.65 L 88.01,3.68 L 92.86,7.14 L 96.32,11.99 L 98.35,17.69 L 99.36,23.62 L 99.79,29.38 L 99.95,34.85 L 99.99,40.06 L 100.00,45.08 L 100.00,50.00 L 100.00,54.92 L 99.99,59.94 L 99.95,65.15 L 99.79,70.62 L 99.36,76.38 L 98.35,82.31 L 96.32,88.01 L 92.86,92.86 L 88.01,96.32 L 82.31,98.35 L 76.38,99.36 L 70.62,99.79 L 65.15,99.95 L 59.94,99.99 L 54.92,100.00 L 50.00,100.00 L 45.08,100.00 L 40.06,99.99 L 34.85,99.95 L 29.38,99.79 L 23.62,99.36 L 17.69,98.35 L 11.99,96.32 L 7.14,92.86 L 3.68,88.01 L 1.65,82.31 L 0.64,76.38 L 0.21,70.62 L 0.05,65.15 L 0.01,59.94 L 0.00,54.92 L 0.00,50.00 L 0.00,45.08 L 0.01,40.06 L 0.05,34.85 L 0.21,29.38 L 0.64,23.62 L 1.65,17.69 L 3.68,11.99 L 7.14,7.14 L 11.99,3.68 L 17.69,1.65 L 23.62,0.64 L 29.38,0.21 L 34.85,0.05 L 40.06,0.01 L 45.08,0.00 Z';
 
 const TILE_GRADIENTS: Record<SettingsIconKind, { start: string; end: string; id: string }> = {
+  body: { start: '#7693BA', end: '#536E99', id: 'fl-grad-body' },
   plan: {
     start: '#4B7A62',
     end: '#365B48',
@@ -51,6 +52,8 @@ const TILE_GRADIENTS: Record<SettingsIconKind, { start: string; end: string; id:
 
 function renderLucideGlyph(kind: SettingsIconKind) {
   switch (kind) {
+    case 'body':
+      return <G stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" fill="none"><Path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></G>;
     case 'plan':
       // calendar-days (Lucide 24x24)
       return (

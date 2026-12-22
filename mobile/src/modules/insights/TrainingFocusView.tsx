@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { toDateKey, toLocalDate, type DateKey } from '../../shared/dates';
-import { read, write } from '../../shared/storage';
+import { bodyModel, saveBodyModel } from '../profile/body-profile';
 import { getHistory } from '../history/history-repository';
 import { BodyHeatmapCard } from './BodyHeatmapCard';
 import { FocusStoryHero } from './FocusStoryHero';
@@ -39,7 +39,6 @@ import {
   type MuscleGroupId,
 } from './training-focus-model';
 
-const GENDER_KEY = 'fitlens.insights.bodyModel';
 const ANDROID_PICKER_MODULES = [
   'RNCDatePicker',
   'RNCTimePicker',
@@ -69,10 +68,7 @@ export function TrainingFocusView({
   const [anchorDate, setAnchorDate] = useState<DateKey>(() =>
     pickDefaultFocusAnchor(allEntries, today),
   );
-  const [gender, setGender] = useState<BodyGender>(() => {
-    const saved = read<string>(GENDER_KEY, 'male');
-    return saved === 'female' ? 'female' : 'male';
-  });
+  const [gender, setGender] = useState<BodyGender>(bodyModel);
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroupId | null>(null);
   const [activeZone, setActiveZone] = useState<BodyZone | null>(null);
 
@@ -130,7 +126,7 @@ export function TrainingFocusView({
 
   const handleToggleGender = (next: BodyGender) => {
     setGender(next);
-    write(GENDER_KEY, next);
+    saveBodyModel(next);
   };
 
   const handleSelectMuscle = (id: MuscleGroupId) => {

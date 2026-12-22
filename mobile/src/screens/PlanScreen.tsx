@@ -10,7 +10,8 @@ import { Button, Chip, ConfirmDialog, Sheet } from '../ui/parts';
 import { BodyMap } from '../ui/body-map';
 import { bodyAreas, plainLabels, weekMuscles, workoutMuscles } from '../modules/workouts/plan-muscles';
 import type { BodyGender } from '../modules/insights/anatomy-paths';
-import { read } from '../shared/storage';
+import { bodyModel } from '../modules/profile/body-profile';
+import { subscribe } from '../shared/storage';
 import ExerciseGuideButton from '../ui/exercise-guide';
 import { ExerciseFilterBar, LevelBadge } from '../ui/exercise-filter-bar';
 import { EMPTY_FILTER, exerciseFilterable, filterExercises, type ExerciseFilter } from '../modules/workouts/exercise-filter';
@@ -47,7 +48,7 @@ const PRESETS = [
 const pad = (n: number) => String(n).padStart(2, '0');
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
 // Same body figure the user picked in Insights > Training Focus (key owned by insights/TrainingFocusView.tsx).
-const bodyGender = (): BodyGender => (read<string>('fitlens.insights.bodyModel', 'male') === 'female' ? 'female' : 'male');
+
 
 type PlanProps = {
   store: AppStore;
@@ -188,7 +189,8 @@ export default function PlanScreen({ store, today, onStart, getProfile, savePref
     return () => clearTimeout(t);
   }, [message]);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [gender] = useState<BodyGender>(bodyGender);
+  const [gender, setGender] = useState<BodyGender>(bodyModel);
+  useEffect(() => subscribe(() => setGender(bodyModel())), []);
   // Planned sessions already in next week; set while asking whether to replace them.
   const [replaceCount, setReplaceCount] = useState<number | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<Session | null>(null);

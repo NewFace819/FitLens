@@ -79,11 +79,12 @@ import {
   SquircleIconTile,
 } from '../ui/settings-icons';
 
+import { BodyProfileSettings } from '../modules/profile/BodyProfileFields';
 import { ContinuousSurface, SETTINGS_COLORS } from '../ui/settings-surface';
 
 export { ContinuousSurface, SETTINGS_COLORS } from '../ui/settings-surface';
 
-type SettingsView = 'overview' | 'preferredName' | 'trainingPlan' | 'equipmentAreas' | 'healthConnect' | 'privacy';
+type SettingsView = 'overview' | 'preferredName' | 'trainingPlan' | 'equipmentAreas' | 'healthConnect' | 'privacy' | 'bodyProfile';
 
 interface ProfileScreenProps {
   healthConnectAdapter?: HealthConnectAdapter;
@@ -568,6 +569,8 @@ export default function ProfileScreen({
   // -------------------------------------------------------------
   // Sub-view: Health Connect Focused Status Page
   // -------------------------------------------------------------
+  if (currentView === 'bodyProfile') return <BodyProfileSettings adapter={healthConnectAdapter} onBack={() => setCurrentView('overview')} />;
+
   if (currentView === 'healthConnect') {
     return (
       <HealthConnectStatusPage
@@ -650,6 +653,13 @@ export default function ProfileScreen({
             <Text style={styles.chevron}>›</Text>
           </ContinuousSurface>
         </Pressable>
+
+        <View style={styles.groupSection}>
+          <Text style={styles.groupHeader}>PERSONAL</Text>
+          <ContinuousSurface radius={22}>
+            <SettingsRow kind="body" label="Body Profile" onPress={() => setCurrentView('bodyProfile')} showDivider={false} isFirst={true} isLast={true}/>
+          </ContinuousSurface>
+        </View>
 
         {/* Group 1: TRAINING */}
         <View style={styles.groupSection}>
@@ -1753,7 +1763,7 @@ function HealthConnectStatusPage({
           {status.guidance ? <Text style={styles.editorSectionFooter}>{status.guidance}</Text> : null}
           {sdkStatus === 'available' ? (
             <Text style={styles.editorSectionFooter}>
-              FitLens only reads your daily step count. It never writes or modifies Health Connect records.
+              FitLens reads daily steps and, if you permit it, imports height and weight. It never writes Health Connect records.
             </Text>
           ) : null}
         </View>
@@ -1865,7 +1875,7 @@ function PrivacyDataPage({ onBack }: PrivacyDataPageProps) {
             <View style={styles.infoRow}>
               <Text style={styles.infoRowTitle}>Health Connect Permissions</Text>
               <Text style={styles.infoRowDesc}>
-                FitLens reads your daily steps when you grant access in Health Connect.
+                FitLens reads daily steps, height and weight only with your permission. Body profile data stays on this device.
               </Text>
             </View>
             <View style={[styles.innerDivider, styles.editorInsetDivider]} />

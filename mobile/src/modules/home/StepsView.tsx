@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { addDays, dayLabel, shortDate, toDateKey, weekStartOf, type DateKey } from '../../shared/dates';
 import { averageDailySteps, getStoredSteps, type StepsByDate } from '../health/steps-history';
 import type { TodaySteps } from '../health/today-steps';
+import { estimatedDistanceKm, getBodyProfile } from '../profile/body-profile';
 import { days, SAMPLE_STEPS_DAY } from './stepsData';
 
 const WEEKDAY_LETTERS = 'MTWTFSS';
@@ -66,7 +67,7 @@ export function StepsScreen({
     const canGoPrev = weekStart > earliestWeekStart;
     const canGoNext = weekStart < currentWeekStart;
 
-    const estKm = (selectedSteps * 0.00075).toFixed(1);
+    const estKm = estimatedDistanceKm(selectedSteps, getBodyProfile());
     const estMin = Math.round(selectedSteps / 100);
     const estTime = estMin >= 60 ? `${Math.floor(estMin / 60)}h ${estMin % 60}m` : `${estMin}m`;
 
@@ -205,8 +206,8 @@ export function StepsScreen({
         <View style={s.row}>
           <View style={s.card}>
             <Text style={s.body}>Distance</Text>
-            <Text style={s.heading}>{`${estKm} km`}</Text>
-            <Text style={s.body}>Estimated</Text>
+            <Text style={s.heading}>{estKm === null ? '—' : `${estKm.toFixed(2)} km`}</Text>
+            <Text style={s.body}>{estKm === null ? 'Add height in Body Profile' : 'Estimated'}</Text>
           </View>
           <View style={s.card}>
             <Text style={s.body}>Walking time</Text>
