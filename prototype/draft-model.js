@@ -105,6 +105,15 @@ function lightenWorkout(workout,n){
  return out;
 }
 
+/* How heavy a workout is on paper, as two numbers that must be read together (neither is fair alone):
+   seconds = the same sum as estimateMinutes, not rounded; effort = sets x exercise level.
+   Levels were set by hand. This measures the plan, not the body. */
+function loadOf(workout){
+ let seconds=0,effort=0;
+ for(const i of workout.items){const m=TIMED.exec(String(i.reps)),e=Ex.getExercise(i.exerciseId);
+  seconds+=i.sets*((m?Number(m[1])*60:40)+i.rest);effort+=i.sets*(e?e.level:1);}
+ return {seconds,effort};
+}
 /* workouts: Workout[] (usually listWorkouts()). Only workouts that carry `goals` are suggested (the plan templates).
    Returns { weekStart, profile, adjust, sessions:[{workoutId,date,time:null}], missedDays } or null when nothing safe is available.
    After a hard or pain week every session also carries light: 1|2 (the sets lightenWorkout takes off).
@@ -166,6 +175,6 @@ function applyDraft(draft,scheduleModel,options={}){
  }
  return {ok:true,added,skipped};
 }
-const api={PATTERNS,pickDays,maxRunFor,longestRun,GYM_EQUIPMENT,LOAD_MIN,LOAD_MAX,adjustFor,lightFor,lightenWorkout,cleanProfile,profileFromLegacyForm,generateDraft,applyDraft};
+const api={PATTERNS,pickDays,maxRunFor,longestRun,GYM_EQUIPMENT,LOAD_MIN,LOAD_MAX,adjustFor,lightFor,lightenWorkout,loadOf,cleanProfile,profileFromLegacyForm,generateDraft,applyDraft};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FitLensDraftModel=api;
 })(typeof window!=='undefined'?window:globalThis);

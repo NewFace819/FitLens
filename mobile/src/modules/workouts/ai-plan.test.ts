@@ -1,7 +1,7 @@
 /** AI week suggestion: what is sent, and that any bad or failed answer keeps the on-device draft. */
 import { hydrate } from '../../shared/storage';
 import { getStore } from './store';
-import { aiUsesLeft, getInstallId, recordAiUse, safeCandidates, suggestWeek } from './ai-plan';
+import { aiUsesLeft, getInstallId, readResponse, recordAiUse, safeCandidates, suggestWeek } from './ai-plan';
 import type { Draft } from './types';
 
 const WEEK = '2026-11-09';
@@ -208,4 +208,32 @@ test('late in the week only the sessions that fit are asked for', async () => {
   await suggestWeek({ today: sat, baseUrl: 'https://api.test', store: getStore(), draft, fetchImpl: impl });
   expect(calls[0].body.first_day_offset).toBe(5);
   expect(calls[0].body.adjust.days_per_week).toBe(2);
+});
+
+describe('lighter week: an AI answer heavier than the on-device week is dropped', () => {
+  const profile = { goal: 'habit' as const, daysPerWeek: 3 as const, minutes: 45, equipment: [], avoidRegions: [] };
+  const dates = ['2026-11-09', '2026-11-11', '2026-11-13'];
+  const answer = (ids: string[]) => ({ summary: 'A week.', sessions: ids.map((workout_id, i) => ({ workout_id, date: dates[i], reason: '' })) });
+  const read = (draft: Draft, ids: string[]) =>
+    readResponse(answer(ids), draft, safeCandidates(getStore(), draft), getStore().weekDates(WEEK));
+
+  test.each([[-0.2, 'hard'], [-0.3, 'pain']])('loadAdjust %s (%s)', (loadAdjust, reason) => {
+    const draft = getStore().generateDraft(profile, WEEK, loadAdjust)!;
+    expect(draft.adjust.reason).toBe(reason);
+    const mine = draft.sessions.map(s => s.workoutId);
+    const longer = Array(mine.length).fill('tpl-walk'); // 15 minutes each; the beginner's draft has 10-12 minute workouts
+    // The same workouts in another order are as light as the on-device week: accepted.
+    const ok = read(draft, [...mine].reverse());
+    expect(ok).not.toBeNull();
+    expect(ok!.draft.adjust).toEqual(draft.adjust); // so applyDraft still takes the sets off
+    // Longer workouts make the week heavier than the on-device one: dropped, the on-device week stays.
+    expect(read(draft, longer.slice(0, mine.length))).toBeNull();
+  });
+
+  test('a normal or easy week is not limited', () => {
+    for (const loadAdjust of [0, 0.1]) {
+      const draft = getStore().generateDraft(profile, WEEK, loadAdjust)!;
+      expect(read(draft, ['tpl-walk', 'tpl-cardio', 'tpl-walk'])).not.toBeNull();
+    }
+  });
 });

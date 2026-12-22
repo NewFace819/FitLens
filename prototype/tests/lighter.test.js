@@ -107,3 +107,9 @@ test('applyDraft stores the flag (from adjust.reason, also when the sessions wer
  Dr.applyDraft(Dr.generateDraft(p,WEEK,workouts,0),sch);Dr.applyDraft(Dr.generateDraft(p,'2026-11-16',workouts,0.1),sch,{replace:true});
  assert.ok(sch.listSessions().length>0&&sch.listSessions().every(s=>!('light' in s)));
 });
+test('loadOf gives the two numbers this file measures with (seconds as in estimateMinutes, effort = sets x level)',()=>{
+ for(const w of workouts){
+  assert.deepEqual(Dr.loadOf(w),{seconds:secs(w),effort:L(w)});
+  assert.equal(Math.round(Dr.loadOf(w).seconds/60),W.estimateMinutes(w));
+ }
+});
