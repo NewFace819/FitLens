@@ -43,7 +43,6 @@ import { YearlyRecapIntro } from './YearlyRecapIntro';
 import type { collectYearlyEnergy } from './yearly-activity-chapters';
 import {
   getPhotoSourceKey,
-  resolveSkiaImageSource,
   SkiaPhotoPreloader,
   UNIT_SQUIRCLE_PATH,
 } from './squircle-geometry';
