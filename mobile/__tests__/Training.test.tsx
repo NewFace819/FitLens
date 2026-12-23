@@ -782,3 +782,46 @@ test('the start list warns before a workout that loads an area to avoid', async 
   await tapDialog('start-caution-confirm');
   expect(getActiveTraining()?.workoutId).toBe(lower.id);
 });
+
+test('opening the workout that is already running for today’s plan resumes it without a question', async () => {
+  const planned = getStore().addSession({ workoutId: 'tpl-upper', date: '2026-11-19', time: null });
+  if (!planned.ok) throw new Error('setup');
+  await reopenTraining({ workout: 'tpl-upper' });
+  const started = getActiveTraining()!;
+  expect(started.sessionId).toBe(planned.session.id);
+  await reopenTraining({ workout: 'tpl-upper' });
+  expect(JSON.stringify(app.toJSON())).not.toContain('A workout is in progress');
+  expect(getActiveTraining()!.id).toBe(started.id);
+});
+
+test('a planned session that now loads an area to avoid asks once before it starts', async () => {
+  const planned = getStore().addSession({ workoutId: 'tpl-upper', date: '2026-11-19', time: null });
+  if (!planned.ok) throw new Error('setup');
+  await saveProfilePreferences({ avoidRegions: ['shoulders'] });
+  const press = async (id: string) => {
+    const target = app.root.findAll(n => n.props.testID === id && typeof n.props.onPress === 'function')[0];
+    await act(async () => { target.props.onPress(); });
+  };
+  await reopenTraining({ session: planned.session.id });
+  expect(getActiveTraining()).toBeNull();
+  expect(JSON.stringify(app.toJSON())).toContain('Heads up for your body');
+  await press('start-caution-cancel');
+  expect(getActiveTraining()).toBeNull();
+  await click('Start selected workout');
+  await press('start-caution-confirm');
+  expect(getActiveTraining()!.sessionId).toBe(planned.session.id);
+});
+
+test('an unfinished workout that cannot be read can be removed, then a new one starts', async () => {
+  disk.set(KEYS.activeTraining, JSON.stringify({ v: 1, data: { v: 1, id: 'hs-broken' } }));
+  await hydrate(persistence);
+  await reopenTraining();
+  expect(button(getStore().getWorkout('tpl-upper')!.title).props.disabled).toBe(true);
+  await click('Remove unfinished workout');
+  await act(async () => {
+    app.root.findAll(n => n.props.testID === 'discard-confirm' && typeof n.props.onPress === 'function')[0].props.onPress();
+  });
+  expect(getActiveTraining()).toBeNull();
+  await click(getStore().getWorkout('tpl-upper')!.title);
+  expect(getActiveTraining()).not.toBeNull();
+});

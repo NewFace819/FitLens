@@ -200,7 +200,7 @@ function MonthlyCard({
         </Svg>
       </View>
       <Text style={styles.monthTopLabel}>
-        {month.sample ? 'Sample recap' : month.hasData ? 'Monthly' : 'No activity'}
+        {month.sample ? 'Sample recap' : !month.hasData ? 'No activity' : month.soFar ? 'So far' : 'Monthly'}
       </Text>
       <Text
         style={styles.monthName}

@@ -3,14 +3,15 @@
  * The mascot gets STRONGER, not bigger: the level shows as an "Lv N" badge; its size never changes.
  *
  * Points only grow, so the level never drops after a break (that would punish rest):
- *   10 per finished session (a workout stopped for pain is not "finished", but its sets count)
+ *   10 per finished session (a workout stopped for pain is not "finished", but its sets count;
+ *      a plan session marked as done counts, with no sets)
  * +  1 per recorded set (volume that is fair to bodyweight training, unlike kg)
  * + 15 per week the weekly goal was met
  * +  5 per week of the longest streak
  * No backend; derived from history and rhythm every time.
  */
 import { getHistory } from '../history/history';
-import { getRhythm } from '../rhythm/rhythm';
+import { getMarkedDoneSessions, getRhythm } from '../rhythm/rhythm';
 
 export const POINTS = { session: 10, set: 1, goalWeek: 15, streakWeek: 5 } as const;
 
@@ -86,7 +87,7 @@ export function getStrength(date?: string): Strength {
   const history = getHistory();
   const rhythm = getRhythm(date);
   return strengthFrom({
-    sessions: history.filter((h) => !h.stoppedByPain).length,
+    sessions: history.filter((h) => !h.stoppedByPain).length + getMarkedDoneSessions().length,
     sets: history.reduce((n, h) => n + h.sets.length, 0),
     goalWeeks: rhythm.completedWeeks.length,
     longestStreak: rhythm.longestStreak,

@@ -260,8 +260,10 @@ describe('monthly-recap-model', () => {
           date: '2026-09-09',
           durationSec: 900,
           stoppedByPain: true,
-          sets: [],
+          sets: [{ exerciseId: 'push-up', kg: null, reps: 5 }],
         },
+        // Stopped before the first set: in History, but not a workout, so not counted here.
+        { id: 'h-3', sessionId: null, workoutId: 'tpl-core', date: '2026-09-15', durationSec: 60, stoppedByPain: true, sets: [] },
       ];
 
       const recap = getMonthlyRecap('2026-09', entries, new Date('2026-11-24T00:00:00Z'));

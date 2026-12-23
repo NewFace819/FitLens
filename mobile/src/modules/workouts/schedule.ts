@@ -6,7 +6,7 @@
 import { addDays, type DateKey, type TimeOfDay } from '../../shared/dates';
 import { KEYS, write, updateDurable, localStorageView } from '../../shared/storage';
 import { getStore } from './store';
-import type { Session, Workout } from './types';
+import type { Session, SessionDose, Workout } from './types';
 const { createScheduleModel } = require('../../../../prototype/schedule-model.js');
 
 
@@ -20,15 +20,16 @@ export function getWorkout(id: string): Workout | null {
   return getStore().getWorkout(id);
 }
 
-/** The workout as a session with `light` runs it: that many sets fewer (a copy; the template is not changed). */
-export function lightenWorkout(workout: Workout, light?: 1 | 2): Workout {
-  return getStore().lightenWorkout(workout, light);
+/** The workout as a session runs it: longer (`extra`) or lighter (`light`) than written. A copy; the template is not changed. */
+export function sessionWorkout(workout: Workout, session: SessionDose): Workout {
+  return getStore().sessionWorkout(workout, session);
 }
 
 export const getSession = (id: string): Session | null => createScheduleModel(localStorageView).getSession(id);
 
 type StatusModel = {
   markSessionDone(id: string): Session | null;
+  markSessionSkipped(id: string): Session | null;
   reopenSession(id: string): Session | null;
 };
 
@@ -51,10 +52,20 @@ export function markSessionDoneDurable(sessionId: string): Promise<Session | nul
   return runModelDurable(model => model.markSessionDone(sessionId));
 }
 
-/** Undo of markSessionDone, used when the workout recorded for this session is deleted from History.
- * Only a `done` session changes (back to `planned`); `null` if the session no longer exists. */
+/** The session was started but stopped before its first set: over, but not a done session (`skipped`). */
+export function markSessionSkippedDurable(sessionId: string): Promise<Session | null> {
+  return runModelDurable(model => model.markSessionSkipped(sessionId));
+}
+
+/** Undo of the two above, used when the workout recorded for this session is deleted from History.
+ * A `done` or `skipped` session goes back to `planned`; `null` if the session no longer exists. */
 export function reopenSessionDurable(sessionId: string): Promise<Session | null> {
   return runModelDurable(model => model.reopenSession(sessionId));
+}
+
+/** Every session of every week, sorted by date then time. */
+export function listSessions(): Session[] {
+  return getStore().listSessions();
 }
 
 /** Sessions of the week starting `weekStart` (Monday), sorted by date then time. */

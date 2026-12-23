@@ -25,7 +25,16 @@ const TEMPLATES=Object.freeze([
  tpl('bands','Band strength',['band-biceps-curl','band-pull-apart','seated-band-row'],{kind:'strength',goals:['strength','muscle']}),
  tpl('walk','A fresh-air walk',['easy-walking-warm-up','walk-at-your-own-pace','easy-walking-finish'],{kind:'habit',goals:['habit','endurance']}),
  tpl('cardio','Move to your rhythm',['march-in-place','side-steps','standing-reaches'],{kind:'habit',goals:['habit','endurance']}),
- tpl('full-plan','Full-body dumbbells',['goblet-squat','dumbbell-floor-press','dumbbell-hip-hinge'],{kind:'muscle',goals:['strength','muscle']})
+ tpl('full-plan','Full-body dumbbells',['goblet-squat','dumbbell-floor-press','dumbbell-hip-hinge'],{kind:'muscle',goals:['strength','muscle']}),
+ // longer sessions without equipment, for people who chose 30 minutes or more (the ones above take 10-15 minutes)
+ tpl('home-full','Full body at home',['march-in-place','chair-squat','wall-push-up','standing-hip-hinge','calf-raise','glute-bridge','dead-bug'],{kind:'strength',goals:['habit','strength','muscle']}),
+ tpl('home-core','Push, core and glutes',['wall-push-up','dead-bug','calf-raise','heel-slide','glute-bridge','supine-march'],{kind:'strength',goals:['habit','strength','muscle']}),
+ // gentle sets that keep off some areas. goals is empty: they are suggested only when no workout for the goal is safe
+ tpl('gentle-upper-calf','Gentle push and calves',['wall-push-up','calf-raise'],{kind:'habit',goals:[]}),
+ tpl('gentle-floor','Gentle floor work',['glute-bridge','heel-slide','supine-march'],{kind:'habit',goals:[]}),
+ tpl('gentle-upper-core','Gentle push and core',['standing-reaches','wall-push-up','dead-bug'],{kind:'habit',goals:[]}),
+ tpl('gentle-chair','Gentle chair and wall',['chair-squat','wall-push-up','heel-slide'],{kind:'habit',goals:[]}),
+ tpl('gentle-calf-core','Gentle calves and core',['standing-reaches','calf-raise','dead-bug'],{kind:'habit',goals:[]})
 ]);
 const templateById=new Map(TEMPLATES.map(t=>[t.id,t]));
 

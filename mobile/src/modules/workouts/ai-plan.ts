@@ -89,11 +89,21 @@ type Candidate = {
   exercises: string[];
 };
 
+/** Steps the plan adds to this workout so it fills the user's minutes, as generateDraft does. */
+function extraOf(w: Workout, draft: Draft): number {
+  const { profile, adjust } = draft;
+  const minutes = DraftModel.lightFor(adjust.reason) ? profile.minutes : adjust.minutes;
+  return DraftModel.extraFor(w, minutes, profile.experience, adjust.reason);
+}
+
+// Candidates are goal-tagged plan workouts, and only templates carry goals.
+const templateOf = (id: string) => (WorkoutModel.TEMPLATES as Workout[]).find(t => t.id === id);
+
 /** Same safety filter as generateDraft: goal-tagged plan workouts the profile can safely do. */
 export function safeCandidates(store: Pick<AppStore, 'listWorkouts' | 'estimateMinutes' | 'exerciseName'>, draft: Draft): Candidate[] {
   const have = draft.profile.equipment ?? [];
   const avoid = draft.profile.avoidRegions ?? [];
-  return store
+  const candidates = store
     .listWorkouts()
     .filter((w: Workout) => Array.isArray(w.goals) && w.items.length > 0)
     .map((w: Workout) => ({
@@ -103,17 +113,27 @@ export function safeCandidates(store: Pick<AppStore, 'listWorkouts' | 'estimateM
     }))
     .filter(({ equipment, regions }) =>
       equipment.every(e => (have as string[]).includes(e)) && !regions.some(r => (avoid as string[]).includes(r)))
+    // Gentle workouts carry no goal: they are the fallback for when nothing for a goal is safe (as in generateDraft).
+    .filter(({ w }, _i, all) => (w.goals ?? []).length > 0 || all.every(c => !c.w.goals?.length))
     .slice(0, 40)
     .map(({ w, equipment, regions }) => ({
       id: w.id,
       title: w.title.slice(0, 80),
-      minutes: Math.max(1, store.estimateMinutes(w)),
+      minutes: Math.max(1, store.estimateMinutes(DraftModel.extendWorkout(w, extraOf(w, draft)))),
       goals: w.goals ?? [],
       muscles: WorkoutModel.musclesOf(w) as string[],
       regions,
       equipment,
       exercises: w.items.slice(0, 20).map(i => store.exerciseName(i.exerciseId)),
     }));
+  // Offer only workouts close to the chosen minutes (the same 60% rule as generateDraft), so a 45-minute
+  // week does not come back with a 15-minute session. With fewer than two of those, or after a hard or pain
+  // week (short on purpose), offer everything.
+  if (DraftModel.lightFor(draft.adjust.reason)) return candidates;
+  const onGoal = candidates.filter(c => c.goals.includes(draft.profile.goal));
+  const longest = Math.max(0, ...(onGoal.length ? onGoal : candidates).map(c => c.minutes));
+  const near = candidates.filter(c => c.minutes >= longest * 0.6);
+  return near.length >= 2 ? near : candidates;
 }
 
 
@@ -146,14 +166,13 @@ export function buildRequest(draft: Draft, experience: string | undefined, candi
   };
 }
 
-/** Total load of a week of plan workouts once `light` sets are taken off each (draft-model.js loadOf). null = unknown workout. */
+/** Total load of a week as its sessions run, with `light` sets taken off each (draft-model.js loadOf). null = unknown workout. */
 function weekLoad(sessions: Draft['sessions'], light: 1 | 2): { seconds: number; effort: number } | null {
   const total = { seconds: 0, effort: 0 };
   for (const s of sessions) {
-    // Candidates are goal-tagged plan workouts, and only templates carry goals.
-    const w = (WorkoutModel.TEMPLATES as Workout[]).find(t => t.id === s.workoutId);
+    const w = templateOf(s.workoutId);
     if (!w) return null;
-    const load = DraftModel.loadOf(DraftModel.lightenWorkout(w, light)) as { seconds: number; effort: number };
+    const load = DraftModel.loadOf(DraftModel.sessionWorkout(w, { extra: s.extra, light })) as { seconds: number; effort: number };
     total.seconds += load.seconds;
     total.effort += load.effort;
   }
@@ -174,7 +193,9 @@ export function readResponse(body: unknown, draft: Draft, candidates: Candidate[
     if (typeof s.date !== 'string' || !weekDates.slice(firstDay).includes(s.date) || reasons[s.date] !== undefined) return null;
     reasons[s.date] = typeof s.reason === 'string' ? s.reason.trim().slice(0, 120) : '';
     // Same training time as the on-device draft (Build my week's "When do you usually train?").
-    sessions.push({ workoutId: s.workout_id, date: s.date, time: draft.sessions[0]?.time ?? null });
+    const template = templateOf(s.workout_id);
+    const extra = template ? extraOf(template, draft) : 0;
+    sessions.push({ workoutId: s.workout_id, date: s.date, time: draft.sessions[0]?.time ?? null, ...(extra ? { extra } : {}) });
   }
   if (sessions.length !== draft.sessions.length) return null;
   // Same rest-day rule as the on-device draft: a beginner never trains more than 2 days in a row.

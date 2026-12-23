@@ -6,6 +6,8 @@ import RecapScreen from '../src/screens/recap';
 import { hydrate, type Persistence } from '../src/shared/storage';
 import { appendReviewDurable, getHistory, getReview, saveHistory } from '../src/modules/history/history';
 import { buildReview } from '../src/modules/checkin/review-model';
+import { saveActivity } from '../src/modules/activity/activity';
+import { getStore } from '../src/modules/workouts/store';
 
 const mockNavigate = jest.fn();
 const mockPopTo = jest.fn();
@@ -114,11 +116,12 @@ test('history groups by week with month numbers, duration, volume, effort and pa
   await seed();
   await render(<HistoryScreen />);
   expect(shows('Your month in motion · November')).toBe(true);
-  expect(shows('2 workouts')).toBe(true); // October's workout is not in this month
+  // October's workout is not in this month, and one stopped before its first set is not a workout.
+  expect(texts()).toContain('1 workout');
   expect(shows('1 h 00 min')).toBe(true);
   expect(shows('400 kg')).toBe(true);
   expect(shows('This week · 1 workout · 40 min')).toBe(true);
-  expect(shows('Last week · 1 workout · 20 min')).toBe(true);
+  expect(shows('Last week · 0 workouts · 20 min')).toBe(true);
   expect(shows('Oct 26 – Nov 1 · 1 workout · 30 min')).toBe(true);
   expect(shows('Legs at home')).toBe(true); // the title saved at start wins
   expect(shows('Fri, Nov 27 · 40 min · 400 kg · Effort 7/10')).toBe(true);
@@ -130,6 +133,25 @@ test('history groups by week with month numbers, duration, volume, effort and pa
     typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Legs at home'))[0];
   await act(async () => { row.props.onPress(); });
   expect(mockNavigate).toHaveBeenCalledWith('Recap', { history: 'hs-fri' });
+});
+
+test('history also lists runs and sessions marked as done in the plan', async () => {
+  const store = getStore();
+  await act(async () => {
+    saveActivity({
+      id: 'ac-run', type: 'run', name: 'Morning run', date: '2026-11-26', durationSec: 25 * 60, distanceKm: 4.2,
+      elevationM: null, note: '', effort: null, at: '2026-11-26T00:00:00.000Z', source: 'live',
+    });
+    const added = store.addSession({ workoutId: 'tpl-core', date: '2026-11-25' });
+    if (added.ok) store.markSessionDone(added.session.id);
+  });
+  await render(<HistoryScreen />);
+  expect(shows('No workouts yet')).toBe(false);
+  expect(texts()).toContain('1 workout · 1 activity');
+  expect(shows('This week · 1 workout · 1 activity · 25 min')).toBe(true);
+  expect(shows('Morning run')).toBe(true);
+  expect(shows('Thu, Nov 26 · 25 min · 4.2 km')).toBe(true);
+  expect(shows('Wed, Nov 25 · Marked as done in your plan')).toBe(true);
 });
 
 test('recap shows the session numbers, its sets, effort and its month', async () => {
@@ -146,7 +168,7 @@ test('recap shows the session numbers, its sets, effort and its month', async ()
   expect(shows('1 exercise')).toBe(true);
   expect(shows('7/10')).toBe(true);
   expect(shows('Set 2 · 20 kg · 10 reps')).toBe(true);
-  expect(shows('2 workouts')).toBe(true);
+  expect(texts()).toContain('1 workout');
   expect(shows('1 h 00 min well spent · 400 kg lifted')).toBe(true);
   await press('Edit check-in');
   expect(mockNavigate).toHaveBeenCalledWith('CheckIn', { history: 'hs-fri' });
@@ -306,4 +328,36 @@ test('the shared card shows the same minutes as the recap', async () => {
   } finally {
     delete NativeModules.FitLensCheckInPhoto;
   }
+});
+
+test('History and Recap show the same month: marked-done sessions and activities count in both', async () => {
+  await seed();
+  const store = getStore();
+  await act(async () => {
+    saveActivity({
+      id: 'ac-run', type: 'run', name: 'Morning run', date: '2026-11-26', durationSec: 25 * 60, distanceKm: 4.2,
+      elevationM: null, note: '', effort: null, at: '2026-11-26T00:00:00.000Z', source: 'live',
+    });
+    const added = store.addSession({ workoutId: 'tpl-core', date: '2026-11-25' });
+    if (added.ok) store.markSessionDone(added.session.id);
+  });
+  await render(<HistoryScreen />);
+  expect(texts()).toContain('2 workouts · 1 activity');
+  expect(shows('1 h 25 min')).toBe(true);
+  await act(async () => app.unmount());
+  mockRecapId = 'hs-fri';
+  await render(<RecapScreen />);
+  expect(texts()).toContain('2 workouts · 1 activity');
+  expect(shows('1 h 25 min well spent')).toBe(true);
+});
+
+test('with only activities there is nothing to select, so History has no delete button', async () => {
+  await act(async () => {
+    saveActivity({
+      id: 'ac-run', type: 'run', name: 'Morning run', date: '2026-11-26', durationSec: 25 * 60, distanceKm: 4.2,
+      elevationM: null, note: '', effort: null, at: '2026-11-26T00:00:00.000Z', source: 'live',
+    });
+  });
+  await render(<HistoryScreen />);
+  expect(app.root.findAll(n => n.props.testID === 'history-trash-btn')).toHaveLength(0);
 });

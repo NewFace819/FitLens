@@ -1919,12 +1919,38 @@ function PrivacyDataPage({ onBack }: PrivacyDataPageProps) {
         </View>
 
         <View style={styles.editorSection}>
+          <Text style={[styles.editorSectionHeader, styles.privacySectionFont]}>Sent over the internet</Text>
+          <ContinuousSurface radius={22}>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoRowTitle}>AI weekly plan</Text>
+              <Text style={styles.infoRowDesc}>
+                When you preview a week in Plan, FitLens sends your goal, experience, training days, session length, equipment, areas to avoid, whether last week felt easy, hard or painful, and the workouts that suit you to the FitLens server. The server asks Google Gemini to arrange the week, and Google may use this text to improve its products.
+              </Text>
+            </View>
+            <View style={[styles.innerDivider, styles.editorInsetDivider]} />
+            <View style={styles.infoRow}>
+              <Text style={styles.infoRowTitle}>App ID for the weekly limit</Text>
+              <Text style={styles.infoRowDesc}>
+                A random ID made on this device goes to the FitLens server with each request, only to count your AI suggestions. Your name, photos, workout history and location are never part of it.
+              </Text>
+            </View>
+            <View style={[styles.innerDivider, styles.editorInsetDivider]} />
+            <View style={styles.infoRow}>
+              <Text style={styles.infoRowTitle}>Route maps</Text>
+              <Text style={styles.infoRowDesc}>
+                To draw the map behind a recorded route, FitLens downloads map images of that area from OpenFreeMap. The route itself stays on this device.
+              </Text>
+            </View>
+          </ContinuousSurface>
+        </View>
+
+        <View style={styles.editorSection}>
           <Text style={[styles.editorSectionHeader, styles.privacySectionFont]}>Data retention</Text>
           <ContinuousSurface radius={22}>
             <View style={styles.infoRow}>
-              <Text style={styles.infoRowTitle}>Zero Cloud Tracking</Text>
+              <Text style={styles.infoRowTitle}>No ads or analytics</Text>
               <Text style={styles.infoRowDesc}>
-                FitLens does not collect diagnostic analytics, tracking IDs, or personal telemetry. Clearing FitLens app data removes data stored locally by the app.
+                FitLens has no ads and no usage analytics. Clearing FitLens app data removes everything the app stores on this device.
               </Text>
             </View>
           </ContinuousSurface>

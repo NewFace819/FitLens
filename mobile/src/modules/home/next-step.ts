@@ -11,8 +11,11 @@ export type NextStepInput = {
   live?: { title: string; detail: string } | null;
   /** A session planned on the selected day. */
   planned?: { id: string; name: string; minutes?: number; exercises?: number; time?: string | null } | null;
-  /** Latest workout saved today, if any. */
-  doneToday?: { historyId: string } | null;
+  /**
+   * Training finished today, if any. historyId null = marked as done in Plan, so there is no recap.
+   * stoppedForPain: the workout ended because something hurt.
+   */
+  doneToday?: { historyId: string | null; stoppedForPain?: boolean } | null;
   week: { done: number; goal: number };
   /** The next planned session after today's, if the user has a plan. */
   next?: { name: string; date: string } | null;
@@ -50,7 +53,7 @@ export function nextStep(input: NextStepInput): NextStep {
       .join(' · ');
     return { label: `Start ${planned.name}`, hint, action: { type: 'start', sessionId: planned.id } };
   }
-  if (doneToday) {
+  if (doneToday?.historyId) {
     return {
       label: 'See today’s recap',
       hint: `${week.done} of ${week.goal} sessions this week`,
@@ -64,13 +67,22 @@ export function nextStep(input: NextStepInput): NextStep {
 }
 
 /** One line for today's card when nothing is running or planned on the selected day. */
-export function quietDayLine(input: Pick<NextStepInput, 'date' | 'today' | 'doneToday' | 'next'>): {
+export function quietDayLine(
+  input: Pick<NextStepInput, 'date' | 'today' | 'doneToday' | 'next'> & {
+    /** Runs, walks and other activities saved today. */
+    activitiesToday?: number;
+  },
+): {
   title: string;
   detail: string;
 } {
-  const { date, today, doneToday, next } = input;
+  const { date, today, doneToday, next, activitiesToday = 0 } = input;
   if (date > today) return { title: 'Nothing planned', detail: 'Open Plan to add a workout on this day.' };
+  if (doneToday?.stoppedForPain) {
+    return { title: 'Take it easy today', detail: 'You stopped because something hurt. Rest, and come back when it feels better.' };
+  }
   if (doneToday) return { title: 'Done for today', detail: 'Nice work. Rest is part of training too.' };
+  if (activitiesToday > 0) return { title: 'You moved today', detail: 'Every bit of movement counts.' };
   if (next) return { title: 'Rest day', detail: 'Recovery counts too.' };
   return { title: 'Nothing planned today', detail: 'Plan your week to get a schedule that fits you.' };
 }

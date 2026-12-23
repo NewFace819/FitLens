@@ -7,8 +7,9 @@ import {
   getWorkout,
   getSession,
   getWeekSchedule,
-  lightenWorkout,
+  sessionWorkout,
   markSessionDoneDurable,
+  markSessionSkippedDurable,
 } from '../workouts/schedule';
 import { completedSets } from './training-model';
 import {
@@ -107,8 +108,8 @@ export async function beginWorkout(
     if (scheduled && params.workout && params.workout !== scheduled.workoutId)
       throw new Error('Workout and schedule do not match.');
     const template = getWorkout(scheduled?.workoutId ?? params.workout ?? '');
-    // A session planned after a hard or pain week runs with fewer sets (Plan's `light` flag).
-    const workout = template && scheduled?.light ? lightenWorkout(template, scheduled.light) : template;
+    // A planned session runs as Plan shows it: longer to fill the chosen minutes, lighter after a hard or pain week.
+    const workout = template && scheduled ? sessionWorkout(template, scheduled) : template;
     if (!workout || workout.items.some(item => !getExercise(item.exerciseId)))
       throw new Error('Workout is unavailable.');
     startInput = {
@@ -154,6 +155,18 @@ export async function discardTraining(id: string): Promise<void> {
   });
 }
 
+/**
+ * Removes an unfinished workout whose saved data can no longer be read. Without this the user could
+ * never start another workout. Call only after explicit confirmation; a readable one is refused.
+ */
+export async function discardDamagedTraining(): Promise<void> {
+  await updateDurable(KEYS.activeTraining, raw => {
+    if (raw != null && restoreTraining(raw))
+      throw new Error('This workout can still be opened. Reopen Training and try again.');
+    return null;
+  });
+}
+
 export type Completion = {
   history: HistoryEntry | null;
   missingSession: boolean;
@@ -192,8 +205,12 @@ async function finish(session: ActiveTraining): Promise<Completion> {
       sets,
       completedAt: valid.finishedAt,
     });
+    // A session counts as done only with at least one set (the same rule as Rhythm and History).
+    // Stopped for pain before that: the session is over for today, but it is not a done session.
     if (valid.sessionId)
-      missingSession = (await markSessionDoneDurable(valid.sessionId)) === null;
+      missingSession = (await (sets.length
+        ? markSessionDoneDurable(valid.sessionId)
+        : markSessionSkippedDurable(valid.sessionId))) === null;
   }
   await updateDurable(KEYS.activeTraining, raw => {
     const current = restoreTraining(raw);

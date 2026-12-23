@@ -126,14 +126,38 @@ describe('InsightsScreen', () => {
     expect(root.findAllByProps({ accessibilityLabel: 'About the Gemini connection' })).toHaveLength(0);
   });
 
-  test('keeps empty months muted and opens both sample recaps with empty history', () => {
+  test('the app never shows sample numbers: an empty year says so, and one workout counts as one', () => {
+    ReactTestRenderer.act(() => { write(KEYS.history, []); });
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<InsightsScreen />); });
+    const root = renderer!.root;
+    const open = () => ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Your Activity Recap 2026' }).props.onPress());
+    expect(root.findAllByProps({ accessibilityLabel: 'October 2026 Monthly, sample recap' })).toHaveLength(0);
+    expect(root.findByProps({ accessibilityLabel: 'November 2026 Monthly, no activity' })).toBeTruthy();
+    open();
+    expect(root.findAllByType(YearlyRecapIntro)).toHaveLength(0);
+    expect(root.findByProps({ children: 'Your year starts with one workout' })).toBeTruthy();
+    ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Close flipbook' }).props.onPress());
+
+    ReactTestRenderer.act(() => { write(KEYS.history, [{ ...mockHistory[0], id: 'hs-now', date: '2026-11-30' }]); });
+    open();
+    const intro = root.findByType(YearlyRecapIntro);
+    expect(intro.props).toMatchObject({ demo: false, sampleRecap: false, activityTotal: 1 });
+    ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Close flipbook' }).props.onPress());
+    // The current month opens right away instead of waiting for the next one.
+    ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'November 2026 Monthly' }).props.onPress());
+    expect(root.findByType(MonthlyRecapDetail).props).toMatchObject({ sampleRecap: false, recap: { monthKey: '2026-11', workoutCount: 1 } });
+    ReactTestRenderer.act(() => renderer!.unmount());
+  });
+
+  test('keeps empty months muted and opens both sample recaps with empty history (design preview)', () => {
     ReactTestRenderer.act(() => {
       write(KEYS.history, []);
     });
 
     let renderer: ReactTestRenderer.ReactTestRenderer;
     ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<InsightsScreen />);
+      renderer = ReactTestRenderer.create(<InsightsScreen sampleRecaps />);
     });
 
     const root = renderer!.root;
@@ -141,12 +165,12 @@ describe('InsightsScreen', () => {
       node.props.accessibilityLabel?.endsWith('Monthly, no activity'),
     );
     expect(emptyCards.map((card) => card.props.accessibilityLabel)).toEqual([
+      'November 2026 Monthly, no activity',
       'September 2026 Monthly, no activity',
       'August 2026 Monthly, no activity',
       'July 2026 Monthly, no activity',
       'June 2026 Monthly, no activity',
       'May 2026 Monthly, no activity',
-      'April 2026 Monthly, no activity',
     ]);
     const mutedTints = emptyCards.map(card => {
       expect(card.findAllByProps({ fillOpacity: 0.68 })[0].props.fill).toMatch(/^url\(#recap-/);
@@ -538,11 +562,9 @@ describe('InsightsScreen', () => {
     });
     expect(root.findByProps({ children: 'Activities.' })).toBeTruthy();
     const intro = root.findByType(YearlyRecapIntro);
-    expect(intro.props.demo).toBe(true);
-    expect(intro.props.sampleRecap).toBe(true);
+    expect(intro.props.demo).toBe(false);
+    expect(intro.props.sampleRecap).toBe(false);
     expect(intro.props.onContinue).toBeUndefined();
-    expect(intro.findAllByProps({ children: 'December' }).length).toBeGreaterThan(0);
-    expect(intro.findAllByProps({ children: 'January' }).length).toBeGreaterThan(0);
     expect(root.findByProps({ accessibilityLabel: 'Close flipbook' })).toBeTruthy();
 
     ReactTestRenderer.act(() => {

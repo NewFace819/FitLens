@@ -73,8 +73,8 @@ function pickDays(start,want,fromDate,maxRun=3){
 
 /* Last week's check-in result (Tu's getLoadAdjustForWeek): -0.3 (pain) … +0.1 (felt easy). Anything else → 0.
    Hard (-0.1/-0.2) and pain (-0.3) weeks choose the SAME workouts as a normal week and lower the dose of
-   each session instead (lightenWorkout: 1 set less after hard, 2 after pain). The 8 plan templates all take
-   10-15 minutes, so choosing between them cannot make a week lighter. A pain week also drops one session
+   each session instead (lightenWorkout: 1 set less after hard, 2 after pain; and extraFor adds only half of
+   the usual extra after hard, none after pain). A pain week also drops one session
    (never below 2 a week). An easy week (+0.1) gets a bigger time budget and prefers longer workouts.
    The safety filter (avoidRegions, equipment) runs first and is never relaxed.
    adjust.minutes is the check-in's time budget; workouts are chosen with it only in an easy week. */
@@ -105,6 +105,39 @@ function lightenWorkout(workout,n){
  return out;
 }
 
+/* The other direction: a longer COPY of a workout, so a session can fill the minutes the user chose.
+   n steps are added, each to the exercise that takes the least time so far (tie: the first one): one more set,
+   or one more minute for a timed block. Same exercises, same order, so the regions and the equipment cannot
+   change. extraFor decides n; a session keeps it as `extra`. */
+const itemSeconds=i=>{const m=TIMED.exec(String(i.reps));return i.sets*((m?Number(m[1])*60:40)+i.rest);};
+const nextToGrow=items=>items.reduce((best,i)=>!best||itemSeconds(i)<itemSeconds(best)?i:best,null);
+function grow(i){const m=TIMED.exec(String(i.reps));if(m)i.reps=Number(m[1])+1+' min';else i.sets+=1;}
+function extendWorkout(workout,n){
+ const items=workout.items.map(i=>({...i})),out={...workout,items};
+ if(!items.length||!Number.isInteger(n)||n<1)return out;
+ for(let k=0;k<Math.min(n,60);k++)grow(nextToGrow(items));
+ return out;
+}
+/* Most sets of one exercise, and most minutes of one timed block, that extraFor goes up to. */
+const capsFor=experience=>cleanExperience(experience)==='beginner'?{sets:3,minutes:10}:{sets:4,minutes:15};
+/* How many steps to add so the workout comes as close to `minutes` as it can without going over it or over the caps.
+   reason (adjustFor): after a hard week half of them, after a pain week none; an easy week may go 2 steps past
+   the caps, so it is also a little longer for someone already at them. */
+function extraFor(workout,minutes,experience,reason=null){
+ if(reason==='pain'||!workout.items.length)return 0;
+ const caps=capsFor(experience),items=workout.items.map(i=>({...i}));let n=0,bonus=reason==='easy'?2:0;
+ while(n<60){
+  const pick=nextToGrow(items),m=TIMED.exec(String(pick.reps));
+  if((m?Number(m[1])>=caps.minutes:pick.sets>=caps.sets)&&bonus--<=0)break;
+  grow(pick);
+  if(items.reduce((s,i)=>s+itemSeconds(i),0)>minutes*60)break;
+  n++;
+ }
+ return reason==='hard'?Math.floor(n/2):n;
+}
+/* The workout as a planned session runs it: its extra steps first, then the sets taken off after a hard or pain week. */
+const sessionWorkout=(workout,session)=>lightenWorkout(extendWorkout(workout,session&&session.extra),session&&session.light);
+
 /* How heavy a workout is on paper, as two numbers that must be read together (neither is fair alone):
    seconds = the same sum as estimateMinutes, not rounded; effort = sets x exercise level.
    Levels were set by hand. This measures the plan, not the body. */
@@ -117,6 +150,7 @@ function loadOf(workout){
 /* workouts: Workout[] (usually listWorkouts()). Only workouts that carry `goals` are suggested (the plan templates).
    Returns { weekStart, profile, adjust, sessions:[{workoutId,date,time:null}], missedDays } or null when nothing safe is available.
    After a hard or pain week every session also carries light: 1|2 (the sets lightenWorkout takes off).
+   A session shorter than the user's minutes carries extra: n (the steps extendWorkout adds).
    adjust = { loadAdjust, reason: 'pain'|'hard'|'easy'|null, minutes, daysPerWeek } (what was actually used).
    options.fromDate (YYYY-MM-DD, usually today): no session is put before it. missedDays = sessions wanted that no longer fit this week.
    restLimited = some of those were dropped to keep rest days (maxRunFor), not because the days ran out.
@@ -132,23 +166,31 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
  // Hard and pain weeks choose like a normal week (same budget, same sort); only the dose changes.
  const light=lightFor(adjust.reason),budget=light?p.minutes:adjust.minutes;
  const fits=safe.filter(w=>WM.estimateMinutes(w)<=budget);
- const pool=(fits.length?fits:safe).map(w=>({w,onGoal:w.goals.includes(p.goal),muscles:WM.musclesOf(w),minutes:WM.estimateMinutes(w)}));
- // Beginners get the shortest suitable workouts first. Intermediate/advanced get the longest that still
- // fit their time. After an easy week everyone gets longer first.
- const longerFirst=adjust.reason==='easy'||p.experience!=='beginner';
- pool.sort((a,b)=>Number(b.onGoal)-Number(a.onGoal)||(longerFirst?b.minutes-a.minutes:a.minutes-b.minutes)||(a.w.id<b.w.id?-1:1));
- const preferred=pool.some(c=>c.onGoal)?pool.filter(c=>c.onGoal):pool;
+ const pool=(fits.length?fits:safe).map(w=>({w,onGoal:w.goals.includes(p.goal),muscles:WM.musclesOf(w),minutes:WM.estimateMinutes(extendWorkout(w,extraFor(w,budget,p.experience)))}));
+ // Closest to the chosen minutes first (nothing goes over them). Beginners stay gentler through capsFor:
+ // at most 3 sets of an exercise and 10 minutes of a timed block.
+ pool.sort((a,b)=>Number(b.onGoal)-Number(a.onGoal)||b.minutes-a.minutes||(a.w.id<b.w.id?-1:1));
+ // Workouts for the goal; when only one of those is safe, the other safe ones join so the week is not one
+ // workout repeated (they still come after it, see the order below).
+ const forGoal=pool.filter(c=>c.onGoal),preferred=forGoal.length>1?forGoal:pool;
  const fromDate=options&&Dates.isValidDate(options.fromDate)?options.fromDate:null;
  const time=options&&Dates.isValidTime(options.time)?options.time:null;
+ const longest=Math.max(...preferred.map(c=>c.minutes)),near=c=>c.minutes>=longest*0.6;
  const days=pickDays(start,adjust.daysPerWeek,fromDate,maxRunFor(p.experience)),sessions=[];let prev=null;const used=new Map();
  const restLimited=days.length<pickDays(start,adjust.daysPerWeek,fromDate,7).length;
  days.forEach((offset,i)=>{
-  // least used first, then prefer a different muscle group from the previous session, then goal order
-  const ranked=[...preferred].sort((a,b)=>(used.get(a.w.id)||0)-(used.get(b.w.id)||0)
+  // Not the same workout twice in a row, even if the other one is shorter. Then close to the chosen minutes,
+  // unless the previous session was yesterday: then variety matters more. After that: least used, a different
+  // muscle group from the previous session, then the order above.
+  const rested=i===0||offset-days[i-1]>1,again=c=>prev&&c.w.id===prev.w.id;
+  const ranked=[...preferred].sort((a,b)=>Number(!!again(a))-Number(!!again(b))
+   ||(rested?Number(near(b))-Number(near(a)):0)
+   ||(used.get(a.w.id)||0)-(used.get(b.w.id)||0)
    ||Number(prev?overlaps(a.muscles,prev.muscles):0)-Number(prev?overlaps(b.muscles,prev.muscles):0)
    ||preferred.indexOf(a)-preferred.indexOf(b));
   const pick=ranked[0];used.set(pick.w.id,(used.get(pick.w.id)||0)+1);prev=pick;
-  sessions.push({workoutId:pick.w.id,date:Dates.addDays(start,offset),time,...(light?{light}:{})});
+  const extra=extraFor(pick.w,budget,p.experience,adjust.reason);
+  sessions.push({workoutId:pick.w.id,date:Dates.addDays(start,offset),time,...(extra?{extra}:{}),...(light?{light}:{})});
  });
  return {weekStart:start,profile:p,adjust,sessions,missedDays:adjust.daysPerWeek-sessions.length,restLimited};
 }
@@ -162,7 +204,7 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
 function applyDraft(draft,scheduleModel,options={}){
  if(!draft||!Array.isArray(draft.sessions))return {ok:false,reason:'invalidDraft'};
  const light=lightFor(draft.adjust&&draft.adjust.reason);
- const flag=s=>({workoutId:s.workoutId,date:s.date,time:s.time,...(light?{light}:{})});
+ const flag=s=>({workoutId:s.workoutId,date:s.date,time:s.time,...(s.extra?{extra:s.extra}:{}),...(light?{light}:{})});
  if(options&&options.replace){
   const r=scheduleModel.replaceWeekPlan(draft.weekStart,draft.sessions.map(s=>s&&flag(s)));
   return r.ok?{ok:true,added:r.created.length,skipped:r.skipped,removed:r.removed}:{ok:false,reason:r.reason};
@@ -175,6 +217,6 @@ function applyDraft(draft,scheduleModel,options={}){
  }
  return {ok:true,added,skipped};
 }
-const api={PATTERNS,pickDays,maxRunFor,longestRun,GYM_EQUIPMENT,LOAD_MIN,LOAD_MAX,adjustFor,lightFor,lightenWorkout,loadOf,cleanProfile,profileFromLegacyForm,generateDraft,applyDraft};
+const api={PATTERNS,pickDays,maxRunFor,longestRun,GYM_EQUIPMENT,LOAD_MIN,LOAD_MAX,adjustFor,lightFor,lightenWorkout,extendWorkout,extraFor,capsFor,sessionWorkout,loadOf,cleanProfile,profileFromLegacyForm,generateDraft,applyDraft};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FitLensDraftModel=api;
 })(typeof window!=='undefined'?window:globalThis);

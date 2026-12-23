@@ -6,7 +6,7 @@ import { toDateKey, type DateKey } from '../../shared/dates';
 import { KEYS, read, write } from '../../shared/storage';
 import { getHistory } from '../history/history';
 import { getProfile } from '../profile/profile';
-import { getWorkout } from '../workouts/schedule';
+import { getWorkout, listSessions, type Session } from '../workouts/schedule';
 import {
   EMPTY_STATE, computeRhythm, parseState, withPause, withProfileGoalChange, withResume, withWeeklyGoal,
   type Rhythm, type RhythmState,
@@ -16,11 +16,24 @@ const VERSION = 1;
 const loadState = (): RhythmState => read(KEYS.rhythm, EMPTY_STATE, { version: VERSION, parse: parseState });
 const saveState = (s: RhythmState) => write(KEYS.rhythm, s, VERSION);
 
+/**
+ * Plan sessions the user marked as done without recording a workout. They count for the weekly goal,
+ * but have no sets or time, so Recap and Insights (built from recorded workouts) leave them out.
+ */
+export function getMarkedDoneSessions(): Session[] {
+  const recorded = new Set(getHistory().map((h) => h.sessionId));
+  return listSessions().filter((s) => s.status === 'done' && !recorded.has(s.id));
+}
+
 export function getRhythm(date: DateKey = toDateKey(new Date())): Rhythm {
   // A workout stopped before its first set (e.g. "I feel pain" right away) is in History but is not a session.
-  const sessions = getHistory()
-    .filter((h) => h.sets.length > 0)
-    .map((h) => ({ id: h.id, date: h.date, title: getWorkout(h.workoutId)?.title ?? 'Workout' }));
+  const sessions = [
+    ...getHistory()
+      .filter((h) => h.sets.length > 0)
+      .map((h) => ({ id: h.id, date: h.date, title: h.workoutTitle ?? getWorkout(h.workoutId)?.title ?? 'Workout' })),
+    ...getMarkedDoneSessions()
+      .map((s) => ({ id: s.id, date: s.date, title: getWorkout(s.workoutId)?.title ?? 'Workout' })),
+  ];
   return computeRhythm(sessions, loadState(), getProfile().daysPerWeek, date);
 }
 

@@ -43,7 +43,6 @@ import { YearlyRecapIntro } from './YearlyRecapIntro';
 import type { collectYearlyEnergy } from './yearly-activity-chapters';
 import {
   getPhotoSourceKey,
-  resolveSkiaImageSource,
   SkiaPhotoPreloader,
   UNIT_SQUIRCLE_PATH,
 } from './squircle-geometry';
@@ -87,9 +86,8 @@ export function YearlyFlipbookModal({
   const [loadedImages, setLoadedImages] = useState<Record<string, SkImage>>({});
   const sampleRecap = demoIntro;
   const showIntro = visible && (sampleRecap || activityTotal > 0);
-  const useDemoPhotos = sampleRecap || !frames.some(
-    frame => typeof resolveSkiaImageSource(frame.photoSource) === 'string',
-  );
+  // Demo photos only in the labelled sample; a real recap without photos goes on without them.
+  const useDemoPhotos = sampleRecap;
 
   const cardScale = useSharedValue(1);
 
@@ -221,7 +219,7 @@ export function YearlyFlipbookModal({
               <Text style={styles.counterText}>
                 {frames.length >= MIN_FLIPBOOK_PHOTOS
                   ? `${index + 1} / ${frames.length}`
-                  : 'Flipbook Locked'}
+                  : activityTotal === 0 ? 'Nothing recorded yet' : 'Flipbook Locked'}
               </Text>
             </View>
 
@@ -237,9 +235,13 @@ export function YearlyFlipbookModal({
 
           {frames.length < MIN_FLIPBOOK_PHOTOS || !current ? (
             <View style={styles.thresholdCard}>
-              <Text style={styles.thresholdTitle}>Not enough workout photos</Text>
+              <Text style={styles.thresholdTitle}>
+                {activityTotal === 0 ? 'Your year starts with one workout' : 'Not enough workout photos'}
+              </Text>
               <Text style={styles.thresholdBody}>
-                {`In order to generate your ${year} Flipbook video, you need at least ${MIN_FLIPBOOK_PHOTOS} post-workout photos logged across the year.`}
+                {activityTotal === 0
+                  ? 'Finish a workout or log an activity, and your year in motion shows up here with your own numbers.'
+                  : `In order to generate your ${year} Flipbook video, you need at least ${MIN_FLIPBOOK_PHOTOS} post-workout photos logged across the year.`}
               </Text>
               <Pressable
                 accessibilityRole="button"

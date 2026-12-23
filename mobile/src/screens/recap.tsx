@@ -9,16 +9,16 @@ import { effortLevel } from '../modules/checkin/review-model';
 import {
   deleteHistoryBatchDurable,
   deleteReviewDurable,
-  getHistory,
   type SetRecord,
 } from '../modules/history/history';
 import {
+  countLabels,
   formatDuration,
   formatKg,
-  monthTotals,
   plural,
   totals,
 } from '../modules/history/history-summary';
+import { getMonthInMotion } from '../modules/history/month';
 import { getRhythm } from '../modules/rhythm/rhythm';
 import { goHome, useAppNavigation, useAppRoute } from '../navigation';
 import { dayLabel, shortDate } from '../shared/dates';
@@ -94,7 +94,7 @@ export default function RecapScreen() {
   // Ask where it hurt only until the check-in says so.
   const painAreas = existing?.discomfortRegions ?? [];
   const session = totals([entry]);
-  const month = monthTotals(getHistory(), entry.date);
+  const month = getMonthInMotion(entry.date);
   const streak = getRhythm().streakWeeks;
   const shareToFacebook = async () => {
     if (sharing || !existing) return;
@@ -228,7 +228,7 @@ export default function RecapScreen() {
 
       <View style={[styles.month, styles.section]}>
         <Text style={type.eyebrow}>{`Your month in motion · ${month.month}`}</Text>
-        <Text style={type.h2}>{plural(month.sessions, 'workout')}</Text>
+        <Text style={type.h2}>{countLabels(month.workouts, month.activities).join(' · ')}</Text>
         <Text style={type.body}>
           {`${formatDuration(month.durationSec)} well spent · ${formatKg(month.volumeKg)} lifted`}
         </Text>

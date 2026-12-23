@@ -7,7 +7,7 @@ import { Text, TextInput } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import App from '../App';
-import { clearAll, hydrate } from '../src/shared/storage';
+import { clearAll, hydrate, read, storageReady, write } from '../src/shared/storage';
 import { nativePersistence } from '../src/shared/storage-native';
 import {
   getOnboardingStep,
@@ -201,4 +201,39 @@ test('Complete via skip path: resets root stack to Home, and subsequent restart 
   // Confirmed completed step routes directly to Home on startup
   expect(findPressableByLabel(activeRenderer!.root, 'Open Profile and Settings')).toBeDefined();
   expect(findTexts(activeRenderer!)).not.toContain('Welcome to\nFitLens.');
+});
+
+test('saved data that cannot be read shows Try again instead of looking like a new install', async () => {
+  markWelcomeSeen();
+  await saveProfileName('Đỗ Huy');
+  await saveOnboardingStep('health');
+  (AsyncStorage.getAllKeys as jest.Mock).mockRejectedValueOnce(new Error('disk'));
+  await ReactTestRenderer.act(async () => {
+    activeRenderer = ReactTestRenderer.create(<App />);
+  });
+  expect(findTexts(activeRenderer!)).toContain('We couldn’t load your data');
+  expect(findTexts(activeRenderer!)).not.toContain('Welcome to\nFitLens.');
+  const retry = activeRenderer!.root.findAll(n => n.props.title === 'Try again' && typeof n.props.onPress === 'function')[0];
+  await ReactTestRenderer.act(async () => {
+    await retry.props.onPress();
+  });
+  expect(findTexts(activeRenderer!)).toContain('See your movement\ncome to life.');
+});
+
+test('one unreadable value does not hide the others and is not overwritten', async () => {
+  await AsyncStorage.setItem('fitlens.good', JSON.stringify({ v: 1, data: 'kept' }));
+  await AsyncStorage.setItem('fitlens.huge', JSON.stringify({ v: 1, data: 'too big' }));
+  // The library's own mock is a jest.fn, so put its implementation back instead of mockRestore().
+  const getItem = AsyncStorage.getItem as jest.Mock;
+  const readItem = getItem.getMockImplementation()!;
+  (AsyncStorage.multiGet as jest.Mock).mockRejectedValueOnce(new Error('Row too big'));
+  getItem.mockImplementation(async (key: string) => {
+    if (key === 'fitlens.huge') throw new Error('Row too big');
+    return readItem(key);
+  });
+  await hydrate(nativePersistence);
+  getItem.mockImplementation(readItem);
+  expect(storageReady()).toBe(true);
+  expect(read('fitlens.good', null)).toBe('kept');
+  expect(write('fitlens.huge', 'new')).toBe(false);
 });

@@ -225,6 +225,7 @@ export function MonthlyRecapDetail({
           onOpenMoment={setMomentModal}
           photoHighlightCount={photoHighlights.length}
           samplePhotoHighlights={showSamplePhotos}
+          allowSampleMoments={showSamplePhotos}
           onOpenPhotoHighlights={onOpenChat && (() => onOpenChat({
             title: 'Photo highlights',
             detail: monthDetail,

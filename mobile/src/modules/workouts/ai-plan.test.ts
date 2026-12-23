@@ -210,6 +210,16 @@ test('late in the week only the sessions that fit are asked for', async () => {
   expect(calls[0].body.adjust.days_per_week).toBe(2);
 });
 
+test('the AI only gets workouts close to the chosen minutes, and its sessions are as long as the on-device ones', () => {
+  const draft = getStore().generateDraft({ goal: 'habit', daysPerWeek: 3, minutes: 45, equipment: [], avoidRegions: [] }, WEEK)!;
+  const candidates = safeCandidates(getStore(), draft);
+  expect(candidates.map(c => c.id)).not.toContain('tpl-bodyweight'); // 15 minutes at most for a beginner
+  expect(candidates.every(c => c.goals.length > 0 && c.minutes >= 20)).toBe(true);
+  const first = draft.sessions[0];
+  const body = { summary: 'A week.', sessions: draft.sessions.map(s => ({ workout_id: s.workoutId, date: s.date, reason: '' })) };
+  expect(readResponse(body, draft, candidates, getStore().weekDates(WEEK))!.draft.sessions[0].extra).toBe(first.extra);
+});
+
 describe('lighter week: an AI answer heavier than the on-device week is dropped', () => {
   const profile = { goal: 'habit' as const, daysPerWeek: 3 as const, minutes: 45, equipment: [], avoidRegions: [] };
   const dates = ['2026-11-09', '2026-11-11', '2026-11-13'];
@@ -221,7 +231,7 @@ describe('lighter week: an AI answer heavier than the on-device week is dropped'
     const draft = getStore().generateDraft(profile, WEEK, loadAdjust)!;
     expect(draft.adjust.reason).toBe(reason);
     const mine = draft.sessions.map(s => s.workoutId);
-    const longer = Array(mine.length).fill('tpl-walk'); // 15 minutes each; the beginner's draft has 10-12 minute workouts
+    const longer = Array(mine.length).fill('tpl-home-full'); // the longest workout, every day
     // The same workouts in another order are as light as the on-device week: accepted.
     const ok = read(draft, [...mine].reverse());
     expect(ok).not.toBeNull();

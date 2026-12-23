@@ -19,18 +19,18 @@ import {
   type Activity,
 } from '../modules/activity/activity';
 import { WorkoutFlow, type WorkoutFlowHandle } from '../modules/activity/WorkoutFlow';
-import { HomeScreen as HomeView, NextStepBar } from '../modules/home/HomeView';
+import { HomeScreen as HomeView, NextStepBar, type HomeInProgress } from '../modules/home/HomeView';
 import { nextStep } from '../modules/home/next-step';
 import { StepsScreen } from '../modules/home/StepsView';
 import { Button, styles as s, colors } from '../modules/home/primitives';
 import { getHistory } from '../modules/history/history';
 import { getProfile } from '../modules/profile/profile';
-import { getRhythm } from '../modules/rhythm/rhythm';
+import { getMarkedDoneSessions, getRhythm } from '../modules/rhythm/rhythm';
 import {
   getNextSession,
   getWeekSchedule,
   getWorkout,
-  lightenWorkout,
+  sessionWorkout,
 } from '../modules/workouts/schedule';
 import { getStore } from '../modules/workouts/store';
 import { supportsCameraExercise } from '../modules/camera/camera-session';
@@ -39,7 +39,6 @@ import { noteActivityMood } from '../modules/mascot/mascot';
 import { getStrength, strengthHint } from '../modules/mascot/strength';
 import { toDateKey, weekStartOf } from '../shared/dates';
 import { SAFETY_NOTICE } from '../shared/safety';
-import { onStorageError } from '../shared/storage';
 import ExerciseGuideButton from '../ui/exercise-guide';
 import { ConfirmDialog } from '../ui/parts';
 import { useStore } from '../ui/use-store';
@@ -58,7 +57,7 @@ function inProgressCard(active: ActiveTraining) {
   const detail = active.finishedAt
     ? 'Finished, not saved yet'
     : `${done} of ${sets.length} sets done · ${minutes} min${active.training.phase === 'paused' ? ' · Paused' : ''}`;
-  return { title: active.title, detail };
+  return { title: active.title, detail, sessionId: active.sessionId };
 }
 export default function HomeScreen({
   healthAdapter = nativeHealthConnectAdapter,
@@ -118,17 +117,13 @@ export default function HomeScreen({
   const cautionRegions = {
     profile: getProfile().avoidRegions,
   };
-  useEffect(
-    () => onStorageError(message => Alert.alert('Storage', message)),
-    [],
-  );
   const activities = getActivities(),
     history = getHistory(),
     rhythm = getRhythm(),
     strength = getStrength();
   const next = getNextSession();
   // A saved workout that needs recovery still opens Workout, which shows the recovery message.
-  let inProgress: { title: string; detail: string } | null = null;
+  let inProgress: HomeInProgress | null = null;
   try {
     const active = getActiveTraining();
     if (active) inProgress = inProgressCard(active);
@@ -144,15 +139,22 @@ export default function HomeScreen({
         date: session.date,
         name: workout?.title ?? 'Workout',
         minutes: workout
-          ? getStore().estimateMinutes(session.light ? lightenWorkout(workout, session.light) : workout)
+          ? getStore().estimateMinutes(sessionWorkout(workout, session))
           : undefined,
         exercises: workout?.items.length,
         time: session.time,
       };
     });
   const todayKey = toDateKey(new Date());
-  const latestToday = history.find(h => h.date === todayKey);
-  const doneToday = latestToday ? { historyId: latestToday.id } : null;
+  // Prefer a workout with sets; one stopped for pain before its first set is not "done", but it did happen.
+  const historyToday = history.filter(h => h.date === todayKey);
+  const latestToday = historyToday.find(h => h.sets.length > 0) ?? historyToday[0];
+  const markedDone = getMarkedDoneSessions();
+  const doneToday = latestToday
+    ? { historyId: latestToday.id, stoppedForPain: latestToday.stoppedByPain }
+    : markedDone.some(session => session.date === todayKey)
+      ? { historyId: null }
+      : null;
   const upNext = next ? { name: getWorkout(next.workoutId)?.title ?? 'Workout', date: next.date } : null;
   const step = nextStep({
     date,
@@ -226,11 +228,10 @@ export default function HomeScreen({
           onAccount={() => nav.navigate('Profile')}
           entries={records}
           plans={plans}
-          workouts={history.map(h => ({
-            date: h.date,
-            durationSec: h.durationSec,
-            sets: h.sets.length,
-          }))}
+          workouts={[
+            ...history.map(h => ({ date: h.date, durationSec: h.durationSec, sets: h.sets.length })),
+            ...activities.map(a => ({ date: a.date, durationSec: a.durationSec, sets: 0, kind: 'activity' as const })),
+          ]}
           date={date}
           onDateChange={setDate}
           inProgress={inProgress}

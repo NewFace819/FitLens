@@ -6,6 +6,9 @@ const WEEK='2026-11-09';
 const all=()=>W.createWorkoutModel(new MemoryStorage()).listWorkouts();
 const subsets=a=>a.reduce((acc,x)=>acc.concat(acc.map(s=>[...s,x])),[[]]);
 const byId=Object.fromEntries(all().map(w=>[w.id,w]));
+/* Minutes of a session as it really runs (extra and light included). */
+const minsOf=s=>W.estimateMinutes(Dr.sessionWorkout(byId[s.workoutId],s));
+const bare=s=>{const {extra,light,...rest}=s;return rest;};
 
 test('SAFETY: no session ever contains an exercise that loads an avoided region (exhaustive)',()=>{
  const workouts=all();let drafts=0,nulls=0;
@@ -117,15 +120,15 @@ test('hard week (-0.1/-0.2): the same workouts as a normal week, every session f
  for(const adj of [-0.1,-0.2]){
   const d=Dr.generateDraft(base,WEEK,all(),adj);
   assert.equal(d.adjust.reason,'hard');assert.equal(d.sessions.length,3);
-  const mins=x=>x.sessions.reduce((n,s)=>n+W.estimateMinutes(byId[s.workoutId]),0);
-  assert.ok(mins(d)<=mins(normal),adj+': '+mins(d)+' > '+mins(normal));
-  assert.deepEqual(d.sessions,normal.sessions.map(s=>({...s,light:1})));
+  const mins=x=>x.sessions.reduce((n,s)=>n+minsOf(s),0);
+  assert.ok(mins(d)<mins(normal),adj+': '+mins(d)+' > '+mins(normal));
+  assert.deepEqual(d.sessions.map(bare),normal.sessions.map(bare));assert.ok(d.sessions.every(s=>s.light===1));
  }
 });
 test('easy week (+0.1): bigger budget and longer workouts preferred',()=>{
  const normal=Dr.generateDraft({...base,minutes:45},WEEK,all()),d=Dr.generateDraft({...base,minutes:45},WEEK,all(),0.1);
  assert.equal(d.adjust.reason,'easy');assert.equal(d.adjust.minutes,50);
- const mins=x=>x.sessions.reduce((n,s)=>n+W.estimateMinutes(byId[s.workoutId]),0);
+ const mins=x=>x.sessions.reduce((n,s)=>n+minsOf(s),0);
  assert.ok(mins(d)>=mins(normal));
 });
 test('out-of-range or junk loadAdjust is clamped / ignored',()=>{
@@ -145,17 +148,18 @@ test('SAFETY holds for every loadAdjust (avoided regions and missing equipment n
  }
 });
 
-test('experience changes the pick: beginners start shorter, intermediate/advanced take the longest that fits',()=>{
+test('experience changes the dose: beginners stay shorter, intermediate/advanced get closer to the time they chose',()=>{
  const base={goal:'strength',daysPerWeek:3,minutes:60,equipment:['dumbbells','bands','mat','bench'],avoidRegions:[]};
- const mins=d=>d.sessions.map(s=>W.estimateMinutes(byId[s.workoutId]));
+ const mins=d=>d.sessions.map(minsOf);
  const avg=a=>a.reduce((n,x)=>n+x,0)/a.length;
  const beginner=Dr.generateDraft({...base,experience:'beginner'},WEEK,all());
  const advanced=Dr.generateDraft({...base,experience:'advanced'},WEEK,all());
  assert.ok(avg(mins(advanced))>avg(mins(beginner)),`advanced ${mins(advanced)} vs beginner ${mins(beginner)}`);
  for(const m of mins(advanced))assert.ok(m<=60);
- // A hard week keeps the same workouts (the dose of each is lowered instead, see lighter.test.js).
+ // A hard week keeps the same workouts with a lower dose (see lighter.test.js).
  const hardAdvanced=Dr.generateDraft({...base,experience:'advanced'},WEEK,all(),-0.2);
- assert.deepEqual(mins(hardAdvanced),mins(advanced));
+ assert.deepEqual(hardAdvanced.sessions.map(bare),advanced.sessions.map(bare));
+ mins(hardAdvanced).forEach((m,i)=>assert.ok(m<mins(advanced)[i]));
 });
 test('old onboarding experience values still map to a level',()=>{
  assert.equal(Dr.cleanProfile({experience:'regular'}).experience,'intermediate');
@@ -208,4 +212,53 @@ test('generateDraft drops a beginner’s extra sessions late in the week and say
  // Two days left and three wanted: the days ran out, rest is not the reason.
  const late=Dr.generateDraft({goal:'habit',experience:'beginner',daysPerWeek:3,minutes:30,equipment:[],avoidRegions:[]},WEEK,all(),0,{fromDate:'2026-11-14'});
  assert.equal(late.sessions.length,2);assert.equal(late.restLimited,false);
+});
+
+test('minutes: 15, 30 and 45 give clearly different weeks, never longer than asked, for every goal and level',()=>{
+ for(const goal of C.Goal)for(const experience of ['beginner','intermediate','advanced'])for(const daysPerWeek of [2,3,4,5]){
+  const avg=minutes=>{const d=Dr.generateDraft({goal,experience,daysPerWeek,minutes,equipment:[],avoidRegions:[]},WEEK,all());
+   for(const s of d.sessions)assert.ok(minsOf(s)<=minutes,`${goal} ${experience} ${minutes}: ${minsOf(s)}`);
+   return d.sessions.reduce((n,s)=>n+minsOf(s),0)/d.sessions.length;};
+  const [a,b,c]=[15,30,45].map(avg);
+  assert.ok(b>=a*1.3,`${goal} ${experience} ${daysPerWeek}d 15 -> ${a}, 30 -> ${b}`);assert.ok(c>=b,`${goal} ${experience} ${daysPerWeek}d 30 -> ${b}, 45 -> ${c}`);
+ }
+});
+test('extendWorkout: same exercises in order, template unchanged; extraFor respects the caps and the minutes',()=>{
+ const before=JSON.stringify(W.TEMPLATES);
+ for(const w of all().filter(x=>x.goals))for(const experience of ['beginner','advanced'])for(const minutes of [10,15,30,45,60,120]){
+  const n=Dr.extraFor(w,minutes,experience),m=Dr.extendWorkout(w,n),caps=Dr.capsFor(experience);
+  assert.deepEqual(m.items.map(i=>i.exerciseId),w.items.map(i=>i.exerciseId));
+  assert.deepEqual(W.regionsOf(m),W.regionsOf(w));assert.deepEqual(W.equipmentOf(m),W.equipmentOf(w));
+  m.items.forEach((i,k)=>{const t=/^(\d+)\s*min/.exec(i.reps);if(t)assert.ok(Number(t[1])<=caps.minutes);else assert.ok(i.sets<=Math.max(caps.sets,w.items[k].sets));});
+  if(n)assert.ok(W.estimateMinutes(m)<=minutes);
+  assert.equal(Dr.extraFor(w,minutes,experience,'pain'),0);assert.equal(Dr.extraFor(w,minutes,experience,'hard'),Math.floor(n/2));
+ }
+ for(const n of [0,-1,1.5,undefined,null])assert.deepEqual(Dr.extendWorkout(byId['tpl-core'],n),byId['tpl-core']);
+ assert.equal(JSON.stringify(W.TEMPLATES),before);
+});
+test('a safe week exists with no equipment for every pair of areas except shoulders + hips, and after pain in any exercise',()=>{
+ const E=require('../shared/exercises.js');
+ const cases=[];C.Region.forEach((a,i)=>{cases.push([a]);C.Region.slice(i+1).forEach(b=>cases.push([a,b]));});
+ for(const e of E.listExercises())cases.push([...e.regions]);
+ const none=cases.filter(avoid=>!Dr.generateDraft({goal:'habit',daysPerWeek:3,minutes:30,equipment:[],avoidRegions:avoid},WEEK,all())).map(a=>[...a].sort().join('+'));
+ assert.deepEqual([...new Set(none)],['hips+shoulders']);
+});
+test('gentle workouts (no goal) are left out while a workout for the goal is safe',()=>{
+ for(const goal of C.Goal){const d=Dr.generateDraft({goal,daysPerWeek:5,minutes:15,equipment:[],avoidRegions:[]},WEEK,all());
+  assert.ok(d.sessions.every(s=>byId[s.workoutId].goals.includes(goal)));}
+});
+test('applyDraft keeps the extra on every session, and copyWeek carries it over',()=>{
+ for(const replace of [true,false]){
+  const sch=Sch.createScheduleModel(new MemoryStorage()),d=Dr.generateDraft({goal:'habit',daysPerWeek:3,minutes:45,equipment:[],avoidRegions:[]},WEEK,all());
+  assert.ok(d.sessions.every(s=>s.extra>0));Dr.applyDraft(d,sch,{replace});
+  assert.deepEqual(sch.getWeekSchedule(WEEK).map(s=>s.extra),d.sessions.map(s=>s.extra));
+  sch.copyWeek(WEEK,'2026-11-16');assert.deepEqual(sch.getWeekSchedule('2026-11-16').map(s=>s.extra),d.sessions.map(s=>s.extra));
+ }
+});
+test('a week is never one workout repeated, whatever the user avoids or owns',()=>{
+ for(const goal of C.Goal)for(const experience of ['beginner','advanced'])for(const minutes of [15,30,60])for(const equipment of [[],['mat'],['dumbbells','bands','mat','bench']])for(const avoid of [[],...C.Region.map(r=>[r])]){
+  const d=Dr.generateDraft({goal,experience,daysPerWeek:3,minutes,equipment,avoidRegions:avoid},WEEK,all());
+  assert.ok(d,`${goal} ${minutes} avoids ${avoid}`);
+  d.sessions.forEach((s,i)=>assert.ok(i===0||s.workoutId!==d.sessions[i-1].workoutId,`${goal} ${minutes} [${equipment}] avoids ${avoid}: ${s.workoutId} twice in a row`));
+ }
 });

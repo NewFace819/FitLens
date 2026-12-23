@@ -42,7 +42,8 @@ export function totals(entries: readonly HistoryEntry[]): Totals {
   }
   // Round once so 0.1 kg steps don't show float noise.
   return {
-    sessions: entries.length,
+    // A workout stopped before its first set stays in the list but is not a session (same rule as Rhythm).
+    sessions: entries.filter(entry => entry.sets.length > 0).length,
     sets,
     exercises: exercises.size,
     volumeKg: Math.round(volumeKg * 10) / 10,
@@ -101,5 +102,11 @@ export function formatKg(kg: number): string {
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${grouped}${decimal ? `.${decimal}` : ''} kg`;
 }
+
+/** "2 workouts", "1 activity", or both; "0 workouts" when there is nothing. */
+export const countLabels = (workouts: number, activities: number): string[] => [
+  ...(workouts || !activities ? [plural(workouts, 'workout')] : []),
+  ...(activities ? [activities === 1 ? '1 activity' : `${activities} activities`] : []),
+];
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
