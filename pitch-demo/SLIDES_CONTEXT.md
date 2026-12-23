@@ -40,10 +40,10 @@
 - **Phone / Visual:** Real screenshot: n03-name.webp | Magnified loupe: "Her name" | Animated tap cue
 - **Author notes:** The mascot changes expression at each step of onboarding.
 
-### Slide 7 / 75 — Steps from Health Connect. (`#health`)
-- **On-screen text:** Permissions, explained first Steps from Health Connect. Before Android asks, FitLens shows exactly what it would read, with example numbers. Linh chooses; “Not now” is always there.
-- **Phone / Visual:** Real screenshot: n05-health.webp | Magnified loupe: "What it would read" | Animated tap cue
-- **Author notes:** We explain before the system dialog. FitLens only asks to read Steps.
+### Slide 7 / 75 — Steps, height and weight—on her terms. (`#health`)
+- **On-screen text:** Health & body profile Steps, height and weight—on her terms. Linh can connect Health Connect or enter optional height, weight, sex and birth year for accurate calorie, distance and muscle-map estimates. Every field stays optional and local.
+- **Phone / Visual:** Real screenshot: n05-health.webp | Magnified loupe: "Health Connect & body profile" | Animated tap cue
+- **Author notes:** Updated onboarding: Health Connect plus optional Body profile (sex, birth year, height, weight) for calorie/distance estimates. All fields are optional. Tap Continue.
 
 ### Slide 8 / 75 — A preview of the nudge, before the permission. (`#nudge`)
 - **On-screen text:** Reminders A preview of the nudge, before the permission. She sees the reminder she will get, written with her name, and only then does Android ask. “General fitness information, not medical advice” appears from the first minute.
