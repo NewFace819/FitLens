@@ -217,7 +217,7 @@ test('saved data that cannot be read shows Try again instead of looking like a n
   await ReactTestRenderer.act(async () => {
     await retry.props.onPress();
   });
-  expect(findTexts(activeRenderer!)).toContain('See your movement\ncome to life.');
+  expect(findTexts(activeRenderer!)).toContain('Health & activity.');
 });
 
 test('one unreadable value does not hide the others and is not overwritten', async () => {
