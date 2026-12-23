@@ -10,14 +10,15 @@ import {
   type HistoryEntry,
 } from '../modules/history/history';
 import {
+  countLabels,
   formatDuration,
   formatKg,
   groupByWeek,
-  monthTotals,
   plural,
   totals,
   weekHeading,
 } from '../modules/history/history-summary';
+import { getMonthInMotion } from '../modules/history/month';
 import { activityTypes, getActivities } from '../modules/activity/activity';
 import { getMarkedDoneSessions, getRhythm } from '../modules/rhythm/rhythm';
 import { getWorkout } from '../modules/workouts/schedule';
@@ -195,16 +196,7 @@ export default function HistoryScreen() {
     );
   }
 
-  const month = monthTotals(entries, today);
-  const monthOthers = others.filter(row => row.date.startsWith(today.slice(0, 7)));
-  const monthWorkouts = month.sessions + monthOthers.filter(row => !row.activity).length;
-  const monthActivities = monthOthers.filter(row => row.activity).length;
-  const monthSec = month.durationSec + monthOthers.reduce((sum, row) => sum + row.durationSec, 0);
-  const counts = (workouts: number, activities: number) =>
-    [
-      workouts || !activities ? plural(workouts, 'workout') : null,
-      activities ? (activities === 1 ? '1 activity' : `${activities} activities`) : null,
-    ].filter(Boolean);
+  const month = getMonthInMotion(today);
   // Selecting is for deleting recorded workouts, so the other lines are left out while it is on.
   const shownOthers = selecting ? [] : others;
   const byWeek = groupByWeek(entries);
@@ -278,7 +270,7 @@ export default function HistoryScreen() {
                 {allSelected ? 'Clear' : 'Select all'}
               </Text>
             </Pressable>
-          ) : (
+          ) : entries.length === 0 ? undefined : (
             <Pressable
               testID="history-trash-btn"
               accessibilityRole="button"
@@ -297,13 +289,13 @@ export default function HistoryScreen() {
         <View style={styles.card}>
           <Text style={type.eyebrow}>{`Your month in motion · ${month.month}`}</Text>
           <Text style={type.title} accessibilityRole="header">
-            {monthWorkouts + monthActivities ? counts(monthWorkouts, monthActivities).join(' · ') : 'A fresh month'}
+            {month.workouts + month.activities ? countLabels(month.workouts, month.activities).join(' · ') : 'A fresh month'}
           </Text>
-          {monthWorkouts + monthActivities ? null : (
+          {month.workouts + month.activities ? null : (
             <Text style={type.caption}>Your next workout starts this month’s count.</Text>
           )}
           <View style={styles.tiles}>
-            <StatTile label="Time well spent" value={formatDuration(monthSec)} />
+            <StatTile label="Time well spent" value={formatDuration(month.durationSec)} />
             <StatTile label="Weight lifted" value={formatKg(month.volumeKg)} />
             <StatTile label="Rhythm streak" value={plural(streak, 'week')} />
           </View>
@@ -315,7 +307,7 @@ export default function HistoryScreen() {
           <Text style={type.eyebrow}>
             {[
               weekHeading(week.weekStart, today),
-              ...counts(week.workouts, week.activities),
+              ...countLabels(week.workouts, week.activities),
               formatDuration(week.durationSec),
             ].join(' · ')}
           </Text>

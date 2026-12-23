@@ -155,6 +155,18 @@ export async function discardTraining(id: string): Promise<void> {
   });
 }
 
+/**
+ * Removes an unfinished workout whose saved data can no longer be read. Without this the user could
+ * never start another workout. Call only after explicit confirmation; a readable one is refused.
+ */
+export async function discardDamagedTraining(): Promise<void> {
+  await updateDurable(KEYS.activeTraining, raw => {
+    if (raw != null && restoreTraining(raw))
+      throw new Error('This workout can still be opened. Reopen Training and try again.');
+    return null;
+  });
+}
+
 export type Completion = {
   history: HistoryEntry | null;
   missingSession: boolean;

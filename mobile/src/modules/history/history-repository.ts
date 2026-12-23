@@ -134,7 +134,9 @@ export async function deleteReviewDurable(historyId: string): Promise<Review | n
 /**
  * Durably removes one or more history entries and any associated check-in reviews.
  * A planned session that was marked done by a removed workout goes back to planned, so the Plan
- * does not keep showing "Done" for a workout that is no longer in History.
+ * does not keep showing "Done" for a workout that is no longer in History. The sessions are reopened
+ * before the workouts go: if the app is closed in between, the workout is still in the list and
+ * deleting it again finishes the job.
  */
 export async function deleteHistoryBatchDurable(
   historyIds: readonly string[],
@@ -150,23 +152,23 @@ export async function deleteHistoryBatchDurable(
     return list.filter(r => !idSet.has(r.historyId));
   });
 
+  const saved = allHistory();
+  // Only reopen a session no remaining workout still points to.
+  const stillLinked = new Set(saved.filter(h => !idSet.has(h.id)).map(h => h.sessionId));
+  const sessionsToReopen = new Set(
+    saved
+      .filter(h => idSet.has(h.id))
+      .map(h => h.sessionId)
+      .filter((id): id is string => !!id && !stillLinked.has(id)),
+  );
+  for (const sessionId of sessionsToReopen) await reopenSessionDurable(sessionId);
+
   let removedIds: string[] = [];
-  let sessionsToReopen: string[] = [];
   await updateDurable(KEYS.history, data => {
     const entries = parseHistory(data, isDateKey);
-    const removed = entries.filter(h => idSet.has(h.id));
-    removedIds = removed.map(h => h.id);
-    if (removedIds.length === 0) return entries;
-    const kept = entries.filter(h => !idSet.has(h.id));
-    // Only reopen a session no remaining workout still points to.
-    const stillLinked = new Set(kept.map(h => h.sessionId));
-    sessionsToReopen = [
-      ...new Set(removed.map(h => h.sessionId).filter((id): id is string => !!id && !stillLinked.has(id))),
-    ];
-    return kept;
+    removedIds = entries.filter(h => idSet.has(h.id)).map(h => h.id);
+    return entries.filter(h => !idSet.has(h.id));
   });
-
-  for (const sessionId of sessionsToReopen) await reopenSessionDurable(sessionId);
 
   return { removedIds, removedReviews };
 }

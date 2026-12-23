@@ -27,7 +27,12 @@ export type HomePlan = {
 /** A workout or an activity; an activity (run, walk…) has no sets. */
 export type WorkoutMetric = { date: string; durationSec: number; sets: number; kind?: 'activity' };
 /** A workout that was started and not finished yet (shown on today's card before any schedule). */
-export type HomeInProgress = { title: string; detail: string };
+export type HomeInProgress = {
+  title: string;
+  detail: string;
+  /** The planned session it was started from, so the card does not list it a second time. */
+  sessionId?: string | null;
+};
 const stepsCard = {
   flex: 1,
   backgroundColor: '#e4ecd9',
@@ -238,6 +243,7 @@ export function HomeScreen({
   const planned = isPast ? undefined : plans.find(p => p.date === date);
   // An unfinished workout wins over today's schedule, so Home never invites a second start.
   const live = isToday && inProgress ? inProgress : null;
+  const alsoPlanned = live ? plans.find(p => p.date === date && p.id !== live.sessionId) : undefined;
   const dateLabel = new Date(date + 'T12:00:00').toLocaleDateString('en', {
     month: 'short',
     day: 'numeric',
@@ -474,9 +480,9 @@ export function HomeScreen({
         ) : (
           <>
             {detail ? <Text style={s.body}>{detail}</Text> : null}
-            {live && planned && (
+            {alsoPlanned && (
               <Text style={{ color: colors.muted, fontSize: 12 }}>
-                Also scheduled today: {planned.name}
+                Also scheduled today: {alsoPlanned.name}
               </Text>
             )}
             {/* Today too: a run saved a minute ago has to show up somewhere. */}

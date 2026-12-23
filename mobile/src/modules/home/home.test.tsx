@@ -213,6 +213,10 @@ test('an unfinished workout replaces the scheduled one on the today card and res
   expect(shown('Evening push')).toBe(true);
   expect(shown('1 of 3 sets done')).toBe(true);
   expect(shown('Also scheduled today')).toBe(true);
+  // Started from that scheduled session: it is the same workout, not another one.
+  Renderer.act(() => { write(KEYS.activeTraining, { ...active, sessionId: 'ss-home' }); });
+  expect(shown('In progress')).toBe(true);
+  expect(shown('Also scheduled today')).toBe(false);
   expect(pinned(tree!).props.accessibilityLabel).toBe('Resume Evening push');
   Renderer.act(() => {
     pinned(tree!).props.onPress();

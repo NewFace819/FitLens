@@ -150,8 +150,15 @@ export function write(key: string, data: unknown, currentVersion = 1): boolean {
   cache.set(key, env);
   changed();
   const target = persistence;
-  if (target) enqueue(() => target.save(key, raw)).catch(() => reportError('Couldn’t save on this device. Please try again.'));
+  if (target) enqueue(() => saveCached(target, key)).catch(() => reportError('Couldn’t save on this device. Please try again.'));
   return true;
+}
+
+/** Saves what the cache holds when the queue gets here, not what it held when the write was made:
+ * a durable update that finished in between is already in the cache and must not be undone on disk. */
+function saveCached(target: Persistence, key: string): Promise<void> {
+  const env = cache.get(key);
+  return env ? target.save(key, JSON.stringify(env)) : Promise.resolve(); // removed since: its own removal is queued
 }
 
 /** Acknowledged storage write for onboarding. Failure returns false without publishing. */
@@ -194,35 +201,46 @@ export const localStorageView = {
 };
 /** Serial read-modify-write, acknowledged by the device before publishing cache.
  * Used for history/review/active-session writes; legacy write remains synchronous.
+ * If a plain `write` changes the key while the device is saving, `update` runs again on the new
+ * value, so neither change is lost. `update` must therefore only depend on what it is given.
  * hydrate(null) is a memory-only fixture, not a durable device adapter.
  */
 export function updateDurable<T>(key: string, update: (current: unknown) => T, currentVersion = 1): Promise<T> {
+  return runDurable(key, update, currentVersion, true);
+}
+
+function runDurable<T>(key: string, update: (current: unknown) => T, currentVersion: number, merge: boolean): Promise<T> {
   const target = persistence;
   if (!writable || !target) return Promise.reject(new Error('Storage is not ready for durable writes.'));
   const generation = resetGeneration;
   queuedKeys.add(key);
   return enqueue(async () => {
-    const existing = cache.get(key);
-    if (!writable || generation !== resetGeneration || target !== persistence || protectedKeys.has(key) || (existing && existing.v > currentVersion)) {
-      throw new Error('Saved data cannot be overwritten by this version.');
+    for (;;) {
+      const existing = cache.get(key);
+      if (!writable || generation !== resetGeneration || target !== persistence || protectedKeys.has(key) || (existing && existing.v > currentVersion)) {
+        throw new Error('Saved data cannot be overwritten by this version.');
+      }
+      const rev = revisions.get(key) ?? 0;
+      const value = update(existing ? JSON.parse(JSON.stringify(existing.data)) : undefined);
+      const raw = JSON.stringify({ v: currentVersion, data: value });
+      await target.save(key, raw);
+      if (generation !== resetGeneration) throw new Error('Saved data was reset.');
+      if ((revisions.get(key) ?? 0) === rev) {
+        cache.set(key, JSON.parse(raw));
+        changed();
+      } else if (merge && cache.has(key)) {
+        continue; // Changed meanwhile by `write`: apply the update on top of that change.
+      }
+      return JSON.parse(raw).data as T;
     }
-    const rev = revisions.get(key) ?? 0;
-    const value = update(existing ? JSON.parse(JSON.stringify(existing.data)) : undefined);
-    const raw = JSON.stringify({ v: currentVersion, data: value });
-    await target.save(key, raw);
-    if (generation !== resetGeneration) throw new Error('Saved data was reset.');
-    if ((revisions.get(key) ?? 0) === rev) {
-      cache.set(key, JSON.parse(raw));
-      changed();
-    }
-    return JSON.parse(raw).data as T;
   });
 }
 
 export function writeDurable<T>(key: string, value: T, currentVersion = 1): Promise<T> {
   // Capture the value now: later caller mutations must not change queued writes.
   const snapshot = JSON.parse(JSON.stringify(value)) as T;
-  return updateDurable(key, () => snapshot, currentVersion);
+  // A whole value, not a change: a later `write` replaces it instead of being merged.
+  return runDurable(key, () => snapshot, currentVersion, false);
 }
 
 export function has(key: string): boolean {

@@ -18,6 +18,7 @@ import {
 import {
   beginWorkout,
   completeWorkout,
+  discardDamagedTraining,
   discardTraining,
   getActiveTraining,
   saveActiveTraining,
@@ -77,6 +78,8 @@ const workoutCaution = (items: readonly { exerciseId: string }[]) =>
     { profile: getProfile().avoidRegions },
   );
 
+type StartInput = { workout?: string; session?: string; exercise?: string };
+
 /** "4:05", or "1:04:05" once past an hour. */
 const time = (ms: number) => {
   const total = Math.floor(ms / 1000);
@@ -97,7 +100,7 @@ export default function WorkoutScreen() {
   const selectionKey = selectedId
     ? `${params?.session ? 'session' : params?.workout ? 'workout' : 'exercise'}:${selectedId}`
     : null;
-  const [initial] = useState(() => {
+  const [initial, setInitial] = useState(() => {
     try {
       return { session: getActiveTraining(), error: '' };
     } catch (e) {
@@ -204,7 +207,7 @@ export default function WorkoutScreen() {
     if (selectionKey) setAcceptedSelection({ activeId, key: selectionKey });
   };
   const begin = async (
-    input: { workout?: string; session?: string; exercise?: string },
+    input: StartInput,
     replace?: ActiveTraining,
   ) => {
     if (busyRef.current) return;
@@ -223,6 +226,16 @@ export default function WorkoutScreen() {
       setBusy(false);
     }
   };
+  /** Starts what the user chose. A planned session may have been planned before an area started to
+   * hurt, so it is checked against today's areas to avoid: ask once, never block. */
+  const startChosen = (input: StartInput) => {
+    const planned = input.session ? getSession(input.session) : null;
+    const workout = planned && getStore().getWorkout(planned.workoutId);
+    const warn = workout ? workoutCaution(workout.items) : null;
+    if (workout && warn)
+      setCautionStart({ input, message: `${workout.title} ${warn.summary.toLowerCase()}.` });
+    else begin(input);
+  };
   // Opening Workout with a chosen workout or session starts it straight away. Runs once per
   // selection; an existing workout still goes through the resume/discard choice below.
   const handledSelection = useRef<string | null>(null);
@@ -230,7 +243,7 @@ export default function WorkoutScreen() {
     if (!selectionKey || handledSelection.current === selectionKey) return;
     handledSelection.current = selectionKey;
     if (current.current || initial.error || !storageReady() || !params) return;
-    begin(params);
+    startChosen(params);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectionKey]);
   const finish = async (pain = false) => {
@@ -325,8 +338,8 @@ export default function WorkoutScreen() {
   const [discarded, setDiscarded] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [endDialogOpen, setEndDialogOpen] = useState(false);
-  // Picked from the start list, but it loads an area the user avoids: ask once, never block.
-  const [cautionStart, setCautionStart] = useState<{ workout: string; message: string } | null>(null);
+  // Chosen, but it loads an area the user avoids: ask once, never block.
+  const [cautionStart, setCautionStart] = useState<{ input: StartInput; message: string } | null>(null);
   useEffect(() => {
     if (discarded && !busy && pending === 0 && !session) {
       goBackOrHome(nav);
@@ -361,11 +374,19 @@ export default function WorkoutScreen() {
   const discard = () => setConfirmDiscardOpen(true);
   const confirmDiscard = async () => {
     setConfirmDiscardOpen(false);
-    if (!current.current || busyRef.current || pending) return;
+    if (busyRef.current || pending) return;
+    const live = current.current;
+    if (!live && !initial.error) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      await discardTraining(current.current.id);
+      if (!live) {
+        await discardDamagedTraining();
+        setInitial({ session: null, error: '' });
+        setError('');
+        return;
+      }
+      await discardTraining(live.id);
       publish(null);
       setAck(0);
       setError('');
@@ -404,7 +425,8 @@ export default function WorkoutScreen() {
     ? session?.sessionId === params.session
     : params?.exercise
       ? session?.sessionId === null && session.workoutId === `quick:${params.exercise}`
-      : session?.sessionId === null && session.workoutId === params?.workout;
+      // Also when it counts for today's plan: beginWorkout links it to the planned session.
+      : session?.workoutId === params?.workout;
   const showConflict = !!session && !!selectionKey && !matchesSelection &&
     !(acceptedSelection?.activeId === session.id && acceptedSelection.key === selectionKey);
   const selectedWorkoutId = showConflict
@@ -707,13 +729,19 @@ export default function WorkoutScreen() {
         <View style={styles.stack}>
           <Text style={type.title}>Start a workout</Text>
           <SafetyNotice />
+          {initial.error && storageReady() ? (
+            <>
+              <Text style={type.body}>
+                Your last unfinished workout can’t be opened. Remove it to start a new one. Your finished workouts are safe.
+              </Text>
+              <Button title="Remove unfinished workout" variant="danger" disabled={busy} onPress={discard} />
+            </>
+          ) : null}
           {params?.workout || params?.session ? (
             <Button
               title="Start selected workout"
               disabled={busy || !!initial.error || !storageReady()}
-              onPress={() => {
-                begin(params);
-              }}
+              onPress={() => startChosen(params)}
             />
           ) : null}
           {getStore().listWorkouts().map(workout => {
@@ -727,7 +755,7 @@ export default function WorkoutScreen() {
                   onPress={() => {
                     if (warn) {
                       setCautionStart({
-                        workout: workout.id,
+                        input: { workout: workout.id },
                         message: `${workout.title} ${warn.summary.toLowerCase()}.`,
                       });
                       return;
@@ -752,9 +780,7 @@ export default function WorkoutScreen() {
                 title={`${getStore().getWorkout(s.workoutId)?.title ?? 'Workout'} · ${dayLabel(s.date)} · ${s.time ?? 'Any time'}`}
                 variant="secondary"
                 disabled={busy || !!initial.error || !storageReady()}
-                onPress={() => {
-                  begin({ session: s.id });
-                }}
+                onPress={() => startChosen({ session: s.id })}
               />
             ))
           ) : (
@@ -865,7 +891,7 @@ export default function WorkoutScreen() {
         onConfirm={() => {
           const picked = cautionStart;
           setCautionStart(null);
-          if (picked) begin({ workout: picked.workout });
+          if (picked) begin(picked.input);
         }}
       />
       <ConfirmDialog

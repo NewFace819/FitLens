@@ -329,3 +329,35 @@ test('the shared card shows the same minutes as the recap', async () => {
     delete NativeModules.FitLensCheckInPhoto;
   }
 });
+
+test('History and Recap show the same month: marked-done sessions and activities count in both', async () => {
+  await seed();
+  const store = getStore();
+  await act(async () => {
+    saveActivity({
+      id: 'ac-run', type: 'run', name: 'Morning run', date: '2026-11-26', durationSec: 25 * 60, distanceKm: 4.2,
+      elevationM: null, note: '', effort: null, at: '2026-11-26T00:00:00.000Z', source: 'live',
+    });
+    const added = store.addSession({ workoutId: 'tpl-core', date: '2026-11-25' });
+    if (added.ok) store.markSessionDone(added.session.id);
+  });
+  await render(<HistoryScreen />);
+  expect(texts()).toContain('2 workouts · 1 activity');
+  expect(shows('1 h 25 min')).toBe(true);
+  await act(async () => app.unmount());
+  mockRecapId = 'hs-fri';
+  await render(<RecapScreen />);
+  expect(texts()).toContain('2 workouts · 1 activity');
+  expect(shows('1 h 25 min well spent')).toBe(true);
+});
+
+test('with only activities there is nothing to select, so History has no delete button', async () => {
+  await act(async () => {
+    saveActivity({
+      id: 'ac-run', type: 'run', name: 'Morning run', date: '2026-11-26', durationSec: 25 * 60, distanceKm: 4.2,
+      elevationM: null, note: '', effort: null, at: '2026-11-26T00:00:00.000Z', source: 'live',
+    });
+  });
+  await render(<HistoryScreen />);
+  expect(app.root.findAll(n => n.props.testID === 'history-trash-btn')).toHaveLength(0);
+});

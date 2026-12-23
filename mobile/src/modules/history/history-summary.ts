@@ -103,4 +103,10 @@ export function formatKg(kg: number): string {
   return `${grouped}${decimal ? `.${decimal}` : ''} kg`;
 }
 
+/** "2 workouts", "1 activity", or both; "0 workouts" when there is nothing. */
+export const countLabels = (workouts: number, activities: number): string[] => [
+  ...(workouts || !activities ? [plural(workouts, 'workout')] : []),
+  ...(activities ? [activities === 1 ? '1 activity' : `${activities} activities`] : []),
+];
+
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

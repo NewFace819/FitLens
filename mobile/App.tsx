@@ -3,8 +3,8 @@
  * Hydrates shared storage, loads sample data (contract §8), then shows the stack.
  * Home + dock belong to Đỗ Huy; 'Home' is a temporary dev hub for now.
  */
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, DevSettings, StatusBar, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, DevSettings, StatusBar, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
@@ -29,9 +29,10 @@ import RhythmScreen from './src/screens/rhythm';
 import { PlanRoute, WorkoutDetailRoute, WorkoutsRoute } from './src/screens/workouts-routes';
 import type { RootStackParamList } from './src/shared/routes';
 import { prepareStartData } from './src/shared/seed';
-import { hydrate } from './src/shared/storage';
+import { hydrate, onStorageError, storageReady } from './src/shared/storage';
 import { nativePersistence } from './src/shared/storage-native';
-import { colors } from './src/ui/theme';
+import { Button } from './src/ui/components';
+import { colors, space, type } from './src/ui/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const navigation = createNavigationContainerRef<RootStackParamList>();
@@ -40,9 +41,28 @@ const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: c
 
 export default function App() {
   const [ready, setReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList>('Home');
   const [route, setRoute] = useState<string | undefined>();
   const trackRoute = () => setRoute(navigation.getCurrentRoute()?.name);
+
+  const load = useCallback(() => {
+    setLoadFailed(false);
+    hydrate(nativePersistence)
+      .then(() => {
+        // Going on with nothing loaded would look like a new install, and nothing could be saved.
+        if (!storageReady()) {
+          setLoadFailed(true);
+          return;
+        }
+        prepareStartData(__DEV__); // sample data in debug builds only; the release APK starts clean (#40)
+        const startup = getStartupRoute();
+        setInitialRoute(startup.rootRoute);
+        setReady(true);
+        return syncReminderNotifications(); // never prompts here
+      })
+      .catch(() => setReady(true));
+  }, []);
 
   useEffect(() => {
     if (__DEV__) {
@@ -52,16 +72,14 @@ export default function App() {
         }
       });
     }
-    hydrate(nativePersistence)
-      .then(() => {
-        prepareStartData(__DEV__); // sample data in debug builds only; the release APK starts clean (#40)
-        const startup = getStartupRoute();
-        setInitialRoute(startup.rootRoute);
-        setReady(true);
-        return syncReminderNotifications(); // never prompts here
-      })
-      .catch(() => setReady(true));
-  }, []);
+    load();
+  }, [load]);
+
+  // A save that fails is reported on every screen, onboarding included.
+  useEffect(() => {
+    if (!ready) return undefined;
+    return onStorageError(message => Alert.alert('Storage', message));
+  }, [ready]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -101,6 +119,14 @@ export default function App() {
           </View>
           <AppDock current={route} onSelect={tab => navigation.reset(tabState(tab))} />
         </NavigationContainer>
+      ) : loadFailed ? (
+        <View style={{ flex: 1, justifyContent: 'center', gap: space.md, padding: space.lg, backgroundColor: colors.background }}>
+          <Text style={type.title} accessibilityRole="header">We couldn’t load your data</Text>
+          <Text style={type.body}>
+            Your workouts are still on this phone and nothing was changed. Try again, or close FitLens and open it once more.
+          </Text>
+          <Button title="Try again" onPress={load} />
+        </View>
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
           <ActivityIndicator color={colors.accent} />

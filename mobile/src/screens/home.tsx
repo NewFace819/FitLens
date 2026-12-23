@@ -19,7 +19,7 @@ import {
   type Activity,
 } from '../modules/activity/activity';
 import { WorkoutFlow, type WorkoutFlowHandle } from '../modules/activity/WorkoutFlow';
-import { HomeScreen as HomeView, NextStepBar } from '../modules/home/HomeView';
+import { HomeScreen as HomeView, NextStepBar, type HomeInProgress } from '../modules/home/HomeView';
 import { nextStep } from '../modules/home/next-step';
 import { StepsScreen } from '../modules/home/StepsView';
 import { Button, styles as s, colors } from '../modules/home/primitives';
@@ -39,7 +39,6 @@ import { noteActivityMood } from '../modules/mascot/mascot';
 import { getStrength, strengthHint } from '../modules/mascot/strength';
 import { toDateKey, weekStartOf } from '../shared/dates';
 import { SAFETY_NOTICE } from '../shared/safety';
-import { onStorageError } from '../shared/storage';
 import ExerciseGuideButton from '../ui/exercise-guide';
 import { ConfirmDialog } from '../ui/parts';
 import { useStore } from '../ui/use-store';
@@ -58,7 +57,7 @@ function inProgressCard(active: ActiveTraining) {
   const detail = active.finishedAt
     ? 'Finished, not saved yet'
     : `${done} of ${sets.length} sets done · ${minutes} min${active.training.phase === 'paused' ? ' · Paused' : ''}`;
-  return { title: active.title, detail };
+  return { title: active.title, detail, sessionId: active.sessionId };
 }
 export default function HomeScreen({
   healthAdapter = nativeHealthConnectAdapter,
@@ -118,17 +117,13 @@ export default function HomeScreen({
   const cautionRegions = {
     profile: getProfile().avoidRegions,
   };
-  useEffect(
-    () => onStorageError(message => Alert.alert('Storage', message)),
-    [],
-  );
   const activities = getActivities(),
     history = getHistory(),
     rhythm = getRhythm(),
     strength = getStrength();
   const next = getNextSession();
   // A saved workout that needs recovery still opens Workout, which shows the recovery message.
-  let inProgress: { title: string; detail: string } | null = null;
+  let inProgress: HomeInProgress | null = null;
   try {
     const active = getActiveTraining();
     if (active) inProgress = inProgressCard(active);
