@@ -422,9 +422,9 @@
 - **Author notes:** User-perspective UI/UX evaluation: effortless onboarding, encouraging non-punishing tone, transparent safety warnings, plus honest UX polish items.
 
 ### Slide 76 / 78 — Fast on-device. Resilient offline. (`#eval-perf`)
-- **On-screen text:** Evaluation · Latency & reliability Fast on-device. Resilient offline. &lt;40ms pose inference on Android (~25–30 FPS) &lt;50ms offline rule-based plan fallback 0% unsafe AI moves—filtered on-device first $0 operating cost, local-first &amp; free tiers AI plan calls take ~1.5–4s with backend pre-warming; 95% of features work completely offline.
+- **On-screen text:** Evaluation · Latency & reliability Fast on-device. Resilient offline. &lt;40ms pose inference on Android (~25–30 FPS) &lt;50ms offline rule-based plan fallback 0% unsafe AI moves—filtered on-device first AI plan calls take ~1.5–4s with backend pre-warming; 95% of features work completely offline.
 - **Phone / Visual:** Full-width slide (no phone)
-- **Author notes:** Key system evaluation metrics: real-time on-device pose latency (<40ms/frame), instant local fallback (<50ms), zero unsafe AI suggestions, and $0 cost.
+- **Author notes:** Key system evaluation metrics: real-time on-device pose latency (<40ms/frame), instant local fallback (<50ms), and zero unsafe AI suggestions.
 
 ### Slide 77 / 78 — Honest limits, clear roadmap. (`#eval-limits`)
 - **On-screen text:** Evaluation · Trade-offs & next steps Honest limits, clear roadmap. Camera lighting &amp; angle Needs clear framing; manual rep entry is always one tap away. Local-only storage Full privacy with no login, but no cross-device sync yet. Future work Encrypted cloud backup, more camera moves, iOS support.
