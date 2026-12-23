@@ -31,7 +31,6 @@ import {
   useAppNavigation,
   useScopedBackHandler,
 } from '../navigation';
-import { Mascot } from '../ui/components';
 
 export type HealthConnectionState =
   | 'idle'
@@ -326,7 +325,9 @@ export default function HealthIntroScreen({
         // The denied banner already shows this sentence; announce it for screen readers
         // instead of printing it a second time in the status line.
         setStatusAnnouncement(null);
-        AccessibilityInfo.announceForAccessibility('Step access wasn’t granted.');
+        AccessibilityInfo.announceForAccessibility(
+          'Step access wasn’t granted.',
+        );
       }
     } catch {
       if (opId !== operationIdRef.current || !isScreenFocusedRef.current) {
@@ -540,24 +541,15 @@ export default function HealthIntroScreen({
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.introHeading}>
-            <View style={styles.introText}>
-              <Text
-                accessibilityRole="header"
-                style={[styles.heading, isCompact && styles.headingCompact]}
-              >
-                Health & activity.
-              </Text>
-              <Text style={styles.subtitle}>
-                Set up activity tracking and estimates.
-              </Text>
-            </View>
-            <View
-              accessibilityElementsHidden
-              aria-hidden
-              style={styles.mascotSmall}
+            <Text
+              accessibilityRole="header"
+              style={[styles.heading, isCompact && styles.headingCompact]}
             >
-              <Mascot mood={isConnected ? 'content' : 'calm'} size={64} />
-            </View>
+              Health & activity.
+            </Text>
+            <Text style={styles.subtitle}>
+              Set up activity tracking and estimates.
+            </Text>
           </View>
           <View style={styles.connectionCard}>
             <View style={styles.connectionHeader}>
@@ -651,6 +643,9 @@ export default function HealthIntroScreen({
             <Text style={styles.noticeMessage}>
               For calorie and distance estimates, and muscle maps.
             </Text>
+            <Text style={styles.privacyNote}>
+              All fields are optional. You choose what to share.
+            </Text>
           </View>
           <BodyProfileFields
             profile={body}
@@ -665,9 +660,6 @@ export default function HealthIntroScreen({
               return ok;
             }}
           />
-          <Text style={styles.privacyNote}>
-            All fields are optional. You choose what to share.
-          </Text>
         </ScrollView>
         <View style={styles.actionSection}>
           <Pressable
@@ -694,9 +686,9 @@ export default function HealthIntroScreen({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F7F3EC' },
-  screenLayout: { flex: 1, paddingHorizontal: 26, paddingBottom: 20 },
+  screenLayout: { flex: 1, paddingHorizontal: 24, paddingBottom: 16 },
   scrollBody: { flex: 1 },
-  scrollContent: { paddingTop: 10, paddingBottom: 14, gap: 15 },
+  scrollContent: { paddingTop: 8, paddingBottom: 16, gap: 14 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -717,36 +709,30 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#273046',
   },
-  introHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  introHeading: { gap: 5 },
   introText: { flex: 1, minWidth: 0 },
   heading: {
-    fontSize: 34,
-    lineHeight: 38,
+    fontSize: 32,
+    lineHeight: 37,
     fontWeight: '800',
     letterSpacing: -1,
     color: '#273046',
   },
-  headingCompact: { fontSize: 30, lineHeight: 34 },
-  subtitle: { fontSize: 15, lineHeight: 21, color: '#505B70', marginTop: 7 },
-  mascotSmall: {
-    width: 68,
-    height: 68,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  headingCompact: { fontSize: 28, lineHeight: 33 },
+  subtitle: { fontSize: 14, lineHeight: 20, color: '#505B70' },
   connectionCard: {
     backgroundColor: '#FFFEFC',
     borderRadius: 22,
     borderWidth: 1,
     borderColor: '#E4E0D9',
-    padding: 14,
-    gap: 10,
+    padding: 12,
+    gap: 8,
   },
-  connectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  connectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   healthIcon: {
-    width: 41,
-    height: 41,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: '#E6EBFA',
     alignItems: 'center',
     justifyContent: 'center',
@@ -762,23 +748,29 @@ const styles = StyleSheet.create({
   statusText: { fontSize: 13, lineHeight: 18, color: '#367649' },
   errorText: { fontSize: 13, lineHeight: 18, color: '#8A3D28' },
   connectButton: {
-    minHeight: 43,
+    minHeight: 44,
     borderRadius: 13,
     backgroundColor: '#E8ECFB',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
+    paddingVertical: 8,
   },
-  connectText: { fontSize: 14, fontWeight: '700', color: '#4057BD' },
-  bodyHeading: { gap: 2 },
+  connectText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#4057BD',
+    textAlign: 'center',
+  },
+  bodyHeading: { gap: 2, marginTop: 2 },
   privacyNote: {
     fontSize: 12,
     lineHeight: 17,
-    textAlign: 'center',
+    marginTop: 3,
     color: '#6A788F',
   },
   actionSection: {
-    paddingTop: 10,
+    paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: '#D7D1C6',
   },

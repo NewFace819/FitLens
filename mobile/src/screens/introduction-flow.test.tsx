@@ -152,13 +152,10 @@ test('Real container: Full progression Welcome -> NameEntry -> Greeting -> Healt
   });
 
   expect(getOnboardingStep()).toBe('health');
-  expect(findTexts(activeRenderer!)).toContain('See your movement\ncome to life.');
+  expect(findTexts(activeRenderer!)).toContain('Health & activity.');
 
-  // 4. HealthIntro -> NotificationsIntro (via skip path Maybe later / Not now)
-  const skipHealthBtns = root.findAllByProps({ accessibilityLabel: 'Maybe later' });
-  const skipHealthBtn = skipHealthBtns.length > 0
-    ? skipHealthBtns[0]
-    : root.findByProps({ accessibilityLabel: 'Not now' });
+  // 4. HealthIntro -> NotificationsIntro with all optional fields unset.
+  const skipHealthBtn = root.findByProps({ accessibilityLabel: 'Continue without connecting' });
   await ReactTestRenderer.act(async () => {
     await skipHealthBtn.props.onPress();
   });
@@ -188,7 +185,7 @@ test('Real container: Resume restores HealthIntro when step is health', async ()
     activeRenderer = ReactTestRenderer.create(<TestAppRoot />);
   });
 
-  expect(findTexts(activeRenderer!)).toContain('See your movement\ncome to life.');
+  expect(findTexts(activeRenderer!)).toContain('Health & activity.');
 });
 
 test('Real container: Resume restores Greeting when step is greeting', async () => {
@@ -315,7 +312,7 @@ test('Real container: Back on resumed local root (HealthIntro) resets local stac
     activeRenderer = ReactTestRenderer.create(<TestAppRoot />);
   });
 
-  expect(findTexts(activeRenderer!)).toContain('See your movement\ncome to life.');
+  expect(findTexts(activeRenderer!)).toContain('Health & activity.');
 
   // Pressing Back on resumed HealthIntro (canGoBack is false) resets local stack to Greeting
   const backBtn = findPressableByLabel(activeRenderer!.root, 'Back');

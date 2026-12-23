@@ -6,11 +6,14 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import type { HealthConnectAdapter } from '../health/health-connect';
 import { ActivityWheel, WheelTray } from '../activity/ActivityWheel';
+import { SquircleIconTile } from '../../ui/settings-icons';
+import { SETTINGS_COLORS } from '../../ui/settings-surface';
 import {
   getBodyProfile,
   saveBodyProfile,
@@ -42,7 +45,10 @@ function valueLabel(profile: BodyProfile, field: Field): string {
       ? 'Female'
       : 'Choose';
   if (field === 'birthYear') return profile.birthYear?.toString() ?? 'Choose';
-  if (field === 'heightCm') return numText(profile.heightCm, 'cm');
+  if (field === 'heightCm')
+    return profile.heightCm == null
+      ? 'Choose'
+      : `${Math.round(profile.heightCm)} cm`;
   if (field === 'weightKg') return numText(profile.weightKg, 'kg');
   const step = stepLengthCm(profile);
   return profile.stepLengthCm
@@ -69,7 +75,7 @@ export function BodyProfileFields({
   const energy = settings ? restingEnergyEstimate(profile) : null;
   return (
     <View style={s.group}>
-      <View style={s.card}>
+      <View style={[s.card, settings && s.settingsCard]}>
         {all.map((key, index) => (
           <Pressable
             key={key}
@@ -79,24 +85,33 @@ export function BodyProfileFields({
             onPress={() => setField(key)}
             style={({ pressed }) => [
               s.row,
+              settings && s.settingsRow,
               index > 0 && s.divider,
               pressed && s.pressed,
             ]}
           >
             <View style={s.rowLabel}>
-              <Text style={s.label}>{LABELS[key]}</Text>
+              <Text style={[s.label, settings && s.settingsLabel]}>
+                {LABELS[key]}
+              </Text>
               {imported.includes(key) && profile[key] != null && (
                 <Text style={s.imported}>From Health Connect</Text>
               )}
             </View>
-            <Text style={[s.value, profile[key] == null && s.empty]}>
+            <Text
+              style={[
+                s.value,
+                profile[key] == null && s.empty,
+                settings && s.settingsValue,
+              ]}
+            >
               {valueLabel(profile, key)}
             </Text>
             <Svg width={15} height={15} viewBox="0 0 24 24">
               <Path
                 d="m9 5 7 7-7 7"
                 fill="none"
-                stroke="#8290a4"
+                stroke={settings ? SETTINGS_COLORS.textSecondary : '#8290a4'}
                 strokeWidth={2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -121,7 +136,11 @@ export function BodyProfileFields({
         <BodyFieldSheet
           key={field}
           field={field}
-          value={profile[field]}
+          value={
+            field === 'stepLengthCm'
+              ? stepLengthCm(profile) ?? undefined
+              : profile[field]
+          }
           onClose={() => setField(null)}
           onSave={async value => {
             const ok = await onChange({ [field]: value });
@@ -159,6 +178,9 @@ function BodyFieldSheet({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
+  const { width, fontScale } = useWindowDimensions();
+  const isSex = field === 'sex';
+  const stackedChoices = width < 340 || fontScale > 1.25;
   const canSwitch =
     field === 'heightCm' || field === 'weightKg' || field === 'stepLengthCm';
   const isHeight = field === 'heightCm' || field === 'stepLengthCm';
@@ -173,7 +195,11 @@ function BodyFieldSheet({
       : field === 'weightKg'
       ? 400
       : 150;
-  const step = field === 'birthYear' || unit === 'imperial' ? 1 : 0.1;
+  // Height is entered in whole centimetres or inches, not tenths of a cm.
+  const step =
+    field === 'birthYear' || field === 'heightCm' || unit === 'imperial'
+      ? 1
+      : 0.1;
   const start = Math.ceil(min / ratio / step) * step;
   const count = Math.floor((max / ratio - start) / step + 1e-8) + 1;
   const index = Math.max(
@@ -225,11 +251,14 @@ function BodyFieldSheet({
         <SafeAreaView edges={['bottom']} style={s.sheet}>
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={s.sheetContent}
+            contentContainerStyle={[s.sheetContent, isSex && s.sexSheetContent]}
           >
             <View style={s.handle} />
             <View style={s.sheetHeader}>
-              <Text accessibilityRole="header" style={s.title}>
+              <Text
+                accessibilityRole="header"
+                style={[s.title, isSex && s.sexTitle]}
+              >
                 {LABELS[field]}
               </Text>
               <Pressable
@@ -238,7 +267,14 @@ function BodyFieldSheet({
                 disabled={saving}
                 style={s.close}
               >
-                <Text style={s.closeText}>×</Text>
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Path
+                    d="m6 6 12 12M18 6 6 18"
+                    stroke="#273046"
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                  />
+                </Svg>
               </Pressable>
             </View>
             {field === 'sex' ? (
@@ -247,22 +283,38 @@ function BodyFieldSheet({
                   Used for energy estimates and the default body illustration.
                   Optional.
                 </Text>
-                {(['female', 'male'] as const).map(option => (
-                  <Pressable
-                    key={option}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selected === option }}
-                    onPress={() => setSelected(option)}
-                    style={[s.choice, selected === option && s.chosen]}
-                  >
-                    <Text style={s.label}>
-                      {option === 'male' ? 'Male' : 'Female'}
-                    </Text>
-                    <Text style={s.value}>
-                      {selected === option ? '✓' : '○'}
-                    </Text>
-                  </Pressable>
-                ))}
+                <View style={[s.choiceRow, stackedChoices && s.choiceStack]}>
+                  {(['female', 'male'] as const).map(option => (
+                    <Pressable
+                      key={option}
+                      accessibilityRole="radio"
+                      accessibilityLabel={option === 'male' ? 'Male' : 'Female'}
+                      accessibilityState={{
+                        checked: selected === option,
+                        disabled: saving,
+                      }}
+                      disabled={saving}
+                      onPress={() => setSelected(option)}
+                      style={[
+                        s.choice,
+                        stackedChoices && s.choiceStackItem,
+                        selected === option && s.chosen,
+                      ]}
+                    >
+                      <Text style={[s.label, s.choiceLabel]}>
+                        {option === 'male' ? 'Male' : 'Female'}
+                      </Text>
+                      <View
+                        style={[
+                          s.radioRing,
+                          selected === option && s.radioActive,
+                        ]}
+                      >
+                        {selected === option && <View style={s.radioDot} />}
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
               </>
             ) : (
               <>
@@ -407,12 +459,12 @@ export function BodyProfileSettings({
     <SafeAreaView style={s.settings} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={s.settingsContent}>
         <Pressable onPress={onBack} accessibilityRole="button" style={s.back}>
-          <Text style={s.value}>‹ Back</Text>
+          <Text style={s.settingsBackText}>‹ Back</Text>
         </Pressable>
-        <Text accessibilityRole="header" style={s.title}>
+        <Text accessibilityRole="header" style={[s.title, s.settingsLabel]}>
           Body Profile
         </Text>
-        <Text style={s.help}>
+        <Text style={[s.help, s.settingsValue]}>
           Used for activity estimates and muscle maps. All fields are optional.
         </Text>
         <BodyProfileFields
@@ -424,6 +476,7 @@ export function BodyProfileSettings({
             const ok = await saveBodyProfile(p);
             if (ok) {
               setProfile(getBodyProfile());
+              setMessage('');
               setImported(previous => previous.filter(k => !(k in p)));
             }
             return ok;
@@ -435,11 +488,28 @@ export function BodyProfileSettings({
               accessibilityRole="button"
               disabled={busy}
               onPress={importMeasurements}
-              style={[s.choice, busy && s.disabled]}
+              accessibilityLabel="Import from Health Connect"
+              style={[s.importCard, busy && s.disabled]}
             >
-              <Text style={s.label}>
-                {busy ? 'Importing…' : 'Import from Health Connect'}
-              </Text>
+              <SquircleIconTile kind="health" size={36} />
+              <View style={s.importText}>
+                <Text style={[s.label, s.settingsLabel]}>
+                  {busy ? 'Importing…' : 'Import from Health Connect'}
+                </Text>
+                <Text style={[s.help, s.settingsValue]}>
+                  Fill missing height or weight.
+                </Text>
+              </View>
+              <Svg width={18} height={18} viewBox="0 0 24 24">
+                <Path
+                  d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"
+                  fill="none"
+                  stroke={SETTINGS_COLORS.textSecondary}
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
             </Pressable>
           )}
         {message ? (
@@ -461,9 +531,9 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   row: {
-    minHeight: 49,
+    minHeight: 46,
     paddingHorizontal: 15,
-    paddingVertical: 11,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
@@ -493,6 +563,7 @@ const s = StyleSheet.create({
     maxHeight: '90%',
   },
   sheetContent: { padding: 24, gap: 14 },
+  sexSheetContent: { padding: 24, paddingTop: 14, paddingBottom: 12, gap: 12 },
   handle: {
     width: 34,
     height: 4,
@@ -519,7 +590,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeText: { fontSize: 26, color: '#273046' },
+  sexTitle: { fontSize: 24 },
   unitRow: {
     alignSelf: 'center',
     flexDirection: 'row',
@@ -533,16 +604,41 @@ const s = StyleSheet.create({
   unitTextActive: { color: '#273046' },
   wheelText: { fontSize: 23, fontWeight: '700', color: '#273046' },
   choice: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 15,
+    gap: 8,
+    padding: 12,
     backgroundColor: '#FFFEFC',
     borderWidth: 1,
     borderColor: '#DDDCE0',
     borderRadius: 15,
   },
   chosen: { borderColor: '#4F68D5', backgroundColor: '#E9EDFC' },
+  choiceRow: { flexDirection: 'row', gap: 10 },
+  choiceStack: { flexDirection: 'column' },
+  choiceStackItem: { flexBasis: 'auto', flexGrow: 0 },
+  choiceLabel: { flexShrink: 1 },
+  radioRing: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: '#8290a4',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  radioActive: { borderColor: '#4F68D5' },
+  radioDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#4F68D5',
+  },
   save: {
     minHeight: 52,
     borderRadius: 18,
@@ -554,7 +650,35 @@ const s = StyleSheet.create({
   saveText: { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
   secondary: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   error: { color: '#8A3D28' },
-  settings: { flex: 1, backgroundColor: '#F2F1F6' },
-  settingsContent: { padding: 24, gap: 14 },
+  settings: { flex: 1, backgroundColor: SETTINGS_COLORS.bg },
+  settingsContent: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 32,
+    gap: 14,
+  },
+  settingsCard: {
+    backgroundColor: SETTINGS_COLORS.card,
+    borderColor: SETTINGS_COLORS.border,
+  },
+  settingsRow: { minHeight: 52 },
+  settingsLabel: { color: SETTINGS_COLORS.textPrimary },
+  settingsValue: { color: SETTINGS_COLORS.textSecondary },
+  settingsBackText: {
+    color: SETTINGS_COLORS.accentBlue,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  importCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 18,
+    backgroundColor: SETTINGS_COLORS.card,
+    borderWidth: 1,
+    borderColor: SETTINGS_COLORS.border,
+  },
+  importText: { flex: 1, gap: 3 },
   back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
 });

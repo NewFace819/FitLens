@@ -14,6 +14,14 @@ test('stepsToDistanceKm and estimateMinutesFromSteps scale sensibly for run vs w
   expect(estimateMinutesFromSteps(3000, 'walk')).toBe(30);
 });
 
+test('walking uses body measurements; a measured step length overrides either fallback', () => {
+  expect(stepsToDistanceKm(1000, 'walk', { heightCm: 180, sex: 'male' })).toBe(0.75);
+  expect(stepsToDistanceKm(1000, 'walk', { heightCm: 150 })).toBe(0.62);
+  expect(stepsToDistanceKm(1000, 'run', { heightCm: 150 })).toBe(0.85);
+  expect(stepsToDistanceKm(1000, 'walk', { heightCm: 150, stepLengthCm: 80 })).toBe(0.8);
+  expect(stepsToDistanceKm(1000, 'run', { stepLengthCm: 100 })).toBe(1);
+});
+
 test('Running activity can sync distance from Health Connect steps or live run tracker', async () => {
   const todayKey = toDateKey(new Date());
   let currentSteps = 4000;
