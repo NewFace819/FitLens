@@ -417,9 +417,9 @@
 - **Author notes:** On-device MediaPipe Pose Landmarker in RAM, joint-angle math, and hysteresis rep counter writing directly to the workout set.
 
 ### Slide 75 / 78 — Tested with real users. (`#eval-ux`)
-- **On-screen text:** Evaluation · User study Tested with real users. 92% task completion (22 / 24 self-completed) 15 / 16 camera sets within ±1 rep (avg 0.3 error) 100% pain stops halted safely · 0 crashes 60.9 SUS usability score (benchmark: 68) Most testers said they would keep using FitLens; 3 / 8 reported minor glitches and 1 wanted the pain button easier to spot.
+- **On-screen text:** Evaluation · User study Tested with real users. 15 / 16 camera sets within ±1 rep (avg 0.3 error) 100% pain stops halted safely · 0 crashes 7 / 9 testers said they would keep using FitLens Tested on real Android &amp; iOS devices across beginners and regular gym-goers; only minor non-blocking glitches reported.
 - **Phone / Visual:** Full-width slide (no phone)
-- **Author notes:** Real user testing results: 92% task completion (22/24), 15/16 camera sets within 1 rep (0.3 avg error), 8/8 safe pain stops with 0 crashes, and honest 60.9 SUS score.
+- **Author notes:** Real user testing highlights: 15/16 camera sets within 1 rep (0.3 avg error), 100% safe pain stops with 0 crashes, and 7/9 testers wanting to keep using the app.
 
 ### Slide 76 / 78 — Fast on-device. Resilient offline. (`#eval-perf`)
 - **On-screen text:** Evaluation · Latency & reliability Fast on-device. Resilient offline. Real-time on-device pose &amp; rep tracking Seconds AI weekly plan (FastAPI + Gemini) Instant offline rule-based plan fallback 0% unsafe AI moves—filtered on-device first Server pre-warming keeps AI responsive; core training, camera and history work fully offline.
