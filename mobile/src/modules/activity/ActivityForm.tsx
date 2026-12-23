@@ -18,6 +18,7 @@ import { toDateKey } from '../../shared/dates';
 import { newId } from '../../shared/ids';
 import { Activity as Entry, activityTypes, validateActivity } from './activity';
 import { estimateMinutesFromSteps, stepsToDistanceKm } from './steps-distance';
+import { getBodyProfile } from '../profile/body-profile';
 import { activityColors as colors } from './activity-colors';
 import { ActivityWheel, WheelTray } from './ActivityWheel';
 import { Squircle, WorkoutGlyph } from './WorkoutCards';
@@ -162,7 +163,7 @@ export function ActivityScreen({
         setSyncNotice('No steps synced yet for this day. Open Steps on Home to connect Health Connect.');
         return;
       }
-      const km = stepsToDistanceKm(count, type);
+      const km = stepsToDistanceKm(count, type, getBodyProfile());
       setDistance(String(km));
       if (duration === 0) {
         setDuration(estimateMinutesFromSteps(count, type) * 60);
@@ -218,7 +219,7 @@ export function ActivityScreen({
       }
       const deltaSteps = Math.max(0, finalSteps - liveRun.baseSteps);
       const elapsedSec = Math.max(60, Math.round((Date.now() - liveRun.startedAt) / 1000));
-      const km = stepsToDistanceKm(deltaSteps, type);
+      const km = stepsToDistanceKm(deltaSteps, type, getBodyProfile());
       setDuration(elapsedSec);
       if (deltaSteps > 0) {
         setDistance(String(km));
@@ -429,6 +430,7 @@ export function ActivityScreen({
                         {`${stepsToDistanceKm(
                           Math.max(0, liveRun.currentSteps - liveRun.baseSteps),
                           type,
+                          getBodyProfile(),
                         ).toFixed(2)} km`}
                       </Text>
                       <Text style={styles.syncLabel}>Distance</Text>
@@ -461,7 +463,7 @@ export function ActivityScreen({
                 <>
                   <Text style={styles.syncCopy}>
                     {knownDaySteps !== null && knownDaySteps > 0
-                      ? `${knownDaySteps.toLocaleString('en')} steps recorded · ~${stepsToDistanceKm(knownDaySteps, type).toFixed(2)} km estimated for ${type === 'run' ? 'running' : 'walking'}.`
+                      ? `${knownDaySteps.toLocaleString('en')} steps recorded · ~${stepsToDistanceKm(knownDaySteps, type, getBodyProfile()).toFixed(2)} km estimated for ${type === 'run' ? 'running' : 'walking'}.`
                       : `Sync your Health Connect steps to estimate your ${type === 'run' ? 'running' : 'walking'} distance automatically.`}
                   </Text>
                   <View style={styles.syncActions}>

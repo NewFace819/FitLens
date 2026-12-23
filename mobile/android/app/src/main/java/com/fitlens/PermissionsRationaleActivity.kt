@@ -9,6 +9,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.WindowInsetsControllerCompat
 
 /**
  * Activity displayed when Health Connect requests the app's privacy policy
@@ -19,6 +20,10 @@ class PermissionsRationaleActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
 
         val scrollView = ScrollView(this).apply {
             setBackgroundColor(Color.parseColor("#F7F3EC"))
@@ -53,8 +58,8 @@ class PermissionsRationaleActivity : Activity() {
         container.addView(title)
 
         val rationale = TextView(this).apply {
-            text = "FitLens reads your daily step count from Health Connect solely to display your activity preview and progress on your device upon your request.\n\n" +
-                   "• Read only: FitLens requests permission only for steps (READ_STEPS).\n" +
+            text = "FitLens reads daily steps from Health Connect for your activity history and progress. If you allow it, FitLens also imports height and weight into your optional body profile for activity estimates.\n\n" +
+                   "• Read only: Steps, height and weight each require your permission. FitLens never writes Health Connect records.\n" +
                    "• Private by design: FitLens does not upload, sell, or transmit your health records to any server, analytics provider, advertising network, or AI service.\n" +
                    "• You choose what to share: You can revoke access at any time in Health Connect settings without affecting your workouts.\n\n" +
                    "Your workouts and routines in FitLens continue to work completely even if you choose not to connect Health Connect."

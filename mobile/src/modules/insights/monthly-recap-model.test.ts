@@ -1,5 +1,6 @@
 import type { HistoryEntry } from '../history/history-model';
 import {
+  estimateActivityKcal,
   formatTimeTrained,
   formatWorkoutDuration,
   getCompletedMonths,
@@ -697,4 +698,11 @@ describe('monthly-recap-model', () => {
       expect(recap?.elevationBreakdown?.previousComparison?.label).toBe('September 2026: 100 m');
     });
   });
+});
+
+test('recap preserves recorded active calories including zero', () => {
+  const activity = { type: 'run' as const, durationSec: 3600, effort: 'steady' as const, elevationM: 0, activeKcal: 321 };
+  expect(estimateActivityKcal(activity)).toBe(321);
+  const zero = { ...activity, activeKcal: 0 };
+  expect(estimateActivityKcal(zero)).toBe(0);
 });

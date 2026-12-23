@@ -17,6 +17,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { getBodyProfile, saveBodyProfile } from '../profile/body-profile';
 import { colors } from '../../ui/theme';
 import { Button } from '../home/primitives';
 import type { TabRoute } from '../home/Dock';
@@ -206,6 +207,7 @@ export const WorkoutFlow = forwardRef<WorkoutFlowHandle, Props>(
       }
       const config = settings[workout.kind] ?? defaultSettings;
       const goal = target ?? config.goal;
+      weightKg = weightKg ?? getBodyProfile().weightKg;
       if (goal.type === 'calories' && weightKg == null) {
         setWeightRequest({ workout, goal });
         return;
@@ -505,9 +507,12 @@ export const WorkoutFlow = forwardRef<WorkoutFlowHandle, Props>(
             onCancel={() => setWeightRequest(null)}
             onContinue={weightKg => {
               setWeightRequest(null);
-              perform(() =>
-                begin(weightRequest.workout, weightRequest.goal, weightKg),
-              );
+              perform(async () => {
+                if (!(await saveBodyProfile({ weightKg }))) {
+                  Alert.alert('Weight not saved', 'This workout will still use the weight you entered.');
+                }
+                await begin(weightRequest.workout, weightRequest.goal, weightKg);
+              });
             }}
           />
         )}
@@ -536,7 +541,7 @@ function WorkoutWeightPrompt({
           <Text style={styles.weightTitle}>Body weight</Text>
           <Text style={styles.subheading}>
             FitLens uses your weight and movement to estimate active calories
-            for this workout.
+            for this workout and saves it in Body Profile.
           </Text>
           <TextInput
             accessibilityLabel="Body weight in kilograms"

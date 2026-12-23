@@ -8,9 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -83,7 +86,12 @@ class FitLensHealthConnectModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun requestPermission(promise: Promise) {
+    fun requestPermission(promise: Promise) = requestPermissions(false, promise)
+
+    @ReactMethod
+    fun requestProfilePermissions(promise: Promise) = requestPermissions(true, promise)
+
+    private fun requestPermissions(includeMeasurements: Boolean, promise: Promise) {
         val currentActivity = reactApplicationContext.currentActivity as? ComponentActivity
         if (currentActivity == null) {
             promise.reject("NO_ACTIVITY", "No activity available to request Health Connect permission")
@@ -121,11 +129,43 @@ class FitLensHealthConnectModule(reactContext: ReactApplicationContext) :
                     checkPermission(promise)
                 }
                 unregister = launcher::unregister
-                launcher.launch(setOf(permission))
+                val permissions = if (includeMeasurements) setOf(permission,
+                    HealthPermission.getReadPermission(HeightRecord::class),
+                    HealthPermission.getReadPermission(WeightRecord::class)) else setOf(permission)
+                launcher.launch(permissions)
             } catch (e: Exception) {
                 unregister?.invoke()
                 permissionRequestInFlight = false
                 promise.reject("REQUEST_LAUNCH_ERROR", e.message, e)
+            }
+        }
+    }
+
+    /** Read the most recent accessible record of each independently granted measurement. */
+    @ReactMethod
+    fun getBodyMeasurements(promise: Promise) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            HealthConnectClient.getSdkStatus(reactApplicationContext) != HealthConnectClient.SDK_AVAILABLE) {
+            promise.resolve(Arguments.createMap())
+            return
+        }
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(reactApplicationContext)
+                val granted = client.permissionController.getGrantedPermissions()
+                val filter = TimeRangeFilter.before(Instant.now())
+                val result = Arguments.createMap()
+                if (granted.contains(HealthPermission.getReadPermission(HeightRecord::class))) {
+                    runCatching { client.readRecords(ReadRecordsRequest(HeightRecord::class, filter, ascendingOrder = false, pageSize = 1)).records.firstOrNull() }
+                        .getOrNull()?.let { result.putDouble("heightCm", it.height.inMeters * 100) }
+                }
+                if (granted.contains(HealthPermission.getReadPermission(WeightRecord::class))) {
+                    runCatching { client.readRecords(ReadRecordsRequest(WeightRecord::class, filter, ascendingOrder = false, pageSize = 1)).records.firstOrNull() }
+                        .getOrNull()?.let { result.putDouble("weightKg", it.weight.inKilograms) }
+                }
+                promise.resolve(result)
+            } catch (e: Throwable) {
+                promise.reject("READ_MEASUREMENTS_ERROR", e.message, e)
             }
         }
     }

@@ -16,6 +16,8 @@ export interface HealthConnectAdapter {
   getSdkStatus(): Promise<HealthConnectSdkStatus>;
   checkPermission(): Promise<boolean>;
   requestPermission(): Promise<boolean>;
+  requestProfilePermissions?(): Promise<boolean>;
+  getBodyMeasurements?(): Promise<{ heightCm?: number; weightKg?: number }>;
   getTodaySteps(): Promise<TodayStepsResult>;
   getStepsHistory?(days: number): Promise<DailyStepsRecord[]>;
   openHealthConnectSettings(): Promise<boolean>;
@@ -57,6 +59,20 @@ export const nativeHealthConnectAdapter: HealthConnectAdapter = {
       throw new Error('Health Connect is only available on Android');
     }
     return Boolean(await native.requestPermission());
+  },
+
+  async requestProfilePermissions(): Promise<boolean> {
+    const native = getNativeModule();
+    if (Platform.OS !== 'android' || !native) return false;
+    return Boolean(await (native.requestProfilePermissions ? native.requestProfilePermissions() : native.requestPermission()));
+  },
+
+  async getBodyMeasurements() {
+    const native = getNativeModule();
+    if (Platform.OS !== 'android' || !native?.getBodyMeasurements) return {};
+    const result = await native.getBodyMeasurements();
+    return { heightCm: typeof result?.heightCm === 'number' ? result.heightCm : undefined,
+      weightKg: typeof result?.weightKg === 'number' ? result.weightKg : undefined };
   },
 
   async getTodaySteps(): Promise<TodayStepsResult> {

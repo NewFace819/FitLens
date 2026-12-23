@@ -96,7 +96,7 @@ test('Restart with saved unfinished step: restores that screen (HealthIntro)', a
     activeRenderer = ReactTestRenderer.create(<App />);
   });
 
-  expect(findTexts(activeRenderer!)).toContain('See your movement\ncome to life.');
+  expect(findTexts(activeRenderer!)).toContain('Health & activity.');
   expect(getOnboardingStep()).toBe('health');
 });
 
@@ -162,12 +162,12 @@ test('Complete via skip path: resets root stack to Home, and subsequent restart 
   await ReactTestRenderer.act(async () => {
     await continueBtn.props.onPress();
   });
-  expect(findTexts(activeRenderer!)).toContain('See your movement\ncome to life.');
+  expect(findTexts(activeRenderer!)).toContain('Health & activity.');
 
   // HealthIntro -> NotificationsIntro via skip
   const skipHealth = root.findAll((node) => {
     return (
-      (node.props.accessibilityLabel === 'Maybe later' || node.props.accessibilityLabel === 'Not now') &&
+      node.props.accessibilityLabel === 'Continue without connecting' &&
       typeof node.props.onPress === 'function'
     );
   })[0];
@@ -217,7 +217,7 @@ test('saved data that cannot be read shows Try again instead of looking like a n
   await ReactTestRenderer.act(async () => {
     await retry.props.onPress();
   });
-  expect(findTexts(activeRenderer!)).toContain('See your movement\ncome to life.');
+  expect(findTexts(activeRenderer!)).toContain('Health & activity.');
 });
 
 test('one unreadable value does not hide the others and is not overwritten', async () => {
