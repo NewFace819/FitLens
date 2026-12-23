@@ -59,7 +59,14 @@ test('real module flow: scheduled workout to history, schedule, check-in and rhy
   await storage.hydrate(p);
   assert.equal(history.getHistory().length, 1);
   assert.equal(history.getReview(active.id).note, 'ok');
-  assert.equal(getRhythm('2026-11-19').thisWeek.length, 1);
+  // Counted once, from history. The sample plan's two earlier sessions have no history here,
+  // so they count as marked done in Plan.
+  assert.deepEqual(
+    getRhythm('2026-11-19')
+      .thisWeek.map(s => s.id)
+      .sort(),
+    [active.id, 'ss-seed00', 'ss-seed02'].sort(),
+  );
 });
 test('free workouts use null session, concurrent Finish calls share one operation', async () => {
   await setup();
@@ -155,7 +162,8 @@ test('ordinary empty finish skips history and schedule; pain stop keeps an empty
   );
   assert.equal(result.history.stoppedByPain, true);
   assert.deepEqual(result.history.sets, []);
-  assert.equal(workouts.getSession('ss-seed04').status, 'done');
+  // No set was done, so the session is over but not done.
+  assert.equal(workouts.getSession('ss-seed04').status, 'skipped');
 });
 test('invalid starts, duplicate active sessions and stale checkpoints do not overwrite data', async () => {
   await setup();
