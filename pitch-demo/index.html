@@ -1696,13 +1696,14 @@
         {
           id: 'eval-perf', sec: 'Wrap-up', wide: true,
           html: `<p class="chap"><i></i>Evaluation · Latency & reliability</p><h2>Fast on-device. Resilient offline.</h2>
-      <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="stats">
         <div class="stat"><b>&lt;40ms</b><span>pose inference on Android (~25–30 FPS)</span></div>
+        <div class="stat"><b>1.5–4s</b><span>AI weekly plan (FastAPI + Gemini)</span></div>
         <div class="stat"><b>&lt;50ms</b><span>offline rule-based plan fallback</span></div>
         <div class="stat"><b>0%</b><span>unsafe AI moves—filtered on-device first</span></div>
       </div>
-      <p class="sub">AI plan calls take ~1.5–4s with backend pre-warming; 95% of features work completely offline.</p>`,
-          notes: 'Key system evaluation metrics: real-time on-device pose latency (<40ms/frame), instant local fallback (<50ms), and zero unsafe AI suggestions.'
+      <p class="sub">Server pre-warming cuts AI wait time; 95% of features work completely offline.</p>`,
+          notes: 'Key system evaluation metrics: real-time on-device pose latency (<40ms/frame), AI weekly plan (~1.5–4s), instant local fallback (<50ms), and zero unsafe AI suggestions.'
         },
         {
           id: 'eval-limits', sec: 'Wrap-up', wide: true,
