@@ -1,0 +1,7 @@
+node_modules/
+# Rendered videos, stills and audio samples (regenerate with npm run render:*)
+out/
+# Licensed assets that must not be redistributed in this public repo.
+# Get them locally before rendering (see README.md).
+public/fonts/
+public/bgm*.mp3
