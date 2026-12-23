@@ -170,19 +170,21 @@ function generateDraft(profile,weekStart,workouts,loadAdjust=0,options={}){
  // Closest to the chosen minutes first (nothing goes over them). Beginners stay gentler through capsFor:
  // at most 3 sets of an exercise and 10 minutes of a timed block.
  pool.sort((a,b)=>Number(b.onGoal)-Number(a.onGoal)||b.minutes-a.minutes||(a.w.id<b.w.id?-1:1));
- const preferred=pool.some(c=>c.onGoal)?pool.filter(c=>c.onGoal):pool;
+ // Workouts for the goal; when only one of those is safe, the other safe ones join so the week is not one
+ // workout repeated (they still come after it, see the order below).
+ const forGoal=pool.filter(c=>c.onGoal),preferred=forGoal.length>1?forGoal:pool;
  const fromDate=options&&Dates.isValidDate(options.fromDate)?options.fromDate:null;
  const time=options&&Dates.isValidTime(options.time)?options.time:null;
  const longest=Math.max(...preferred.map(c=>c.minutes)),near=c=>c.minutes>=longest*0.6;
  const days=pickDays(start,adjust.daysPerWeek,fromDate,maxRunFor(p.experience)),sessions=[];let prev=null;const used=new Map();
  const restLimited=days.length<pickDays(start,adjust.daysPerWeek,fromDate,7).length;
  days.forEach((offset,i)=>{
-  // Close to the chosen minutes first, unless the previous session was yesterday: then variety matters more.
-  // After that: not the same workout twice in a row, least used, a different muscle group from the previous
-  // session, then the order above.
+  // Not the same workout twice in a row, even if the other one is shorter. Then close to the chosen minutes,
+  // unless the previous session was yesterday: then variety matters more. After that: least used, a different
+  // muscle group from the previous session, then the order above.
   const rested=i===0||offset-days[i-1]>1,again=c=>prev&&c.w.id===prev.w.id;
-  const ranked=[...preferred].sort((a,b)=>(rested?Number(near(b))-Number(near(a)):0)
-   ||Number(!!again(a))-Number(!!again(b))
+  const ranked=[...preferred].sort((a,b)=>Number(!!again(a))-Number(!!again(b))
+   ||(rested?Number(near(b))-Number(near(a)):0)
    ||(used.get(a.w.id)||0)-(used.get(b.w.id)||0)
    ||Number(prev?overlaps(a.muscles,prev.muscles):0)-Number(prev?overlaps(b.muscles,prev.muscles):0)
    ||preferred.indexOf(a)-preferred.indexOf(b));

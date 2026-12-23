@@ -255,3 +255,10 @@ test('applyDraft keeps the extra on every session, and copyWeek carries it over'
   sch.copyWeek(WEEK,'2026-11-16');assert.deepEqual(sch.getWeekSchedule('2026-11-16').map(s=>s.extra),d.sessions.map(s=>s.extra));
  }
 });
+test('a week is never one workout repeated, whatever the user avoids or owns',()=>{
+ for(const goal of C.Goal)for(const experience of ['beginner','advanced'])for(const minutes of [15,30,60])for(const equipment of [[],['mat'],['dumbbells','bands','mat','bench']])for(const avoid of [[],...C.Region.map(r=>[r])]){
+  const d=Dr.generateDraft({goal,experience,daysPerWeek:3,minutes,equipment,avoidRegions:avoid},WEEK,all());
+  assert.ok(d,`${goal} ${minutes} avoids ${avoid}`);
+  d.sessions.forEach((s,i)=>assert.ok(i===0||s.workoutId!==d.sessions[i-1].workoutId,`${goal} ${minutes} [${equipment}] avoids ${avoid}: ${s.workoutId} twice in a row`));
+ }
+});
