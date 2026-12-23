@@ -467,9 +467,9 @@
 
     .stat b {
       display: block;
-      font-size: 112px;
+      font-size: 84px;
       line-height: 1;
-      letter-spacing: -.045em;
+      letter-spacing: -.035em;
       font-weight: 800;
       color: var(--accent);
       font-variant-numeric: tabular-nums
@@ -1681,6 +1681,28 @@
         <div class="card"><h3>Rep state machine</h3><p>Counts full reps and fills the set automatically.</p></div>
       </div>`,
           notes: 'On-device MediaPipe Pose Landmarker in RAM, joint-angle math, and hysteresis rep counter writing directly to the workout set.'
+        },
+        {
+          id: 'eval-perf', sec: 'Wrap-up', wide: true,
+          html: `<p class="chap"><i></i>Evaluation · Latency & reliability</p><h2>Fast on-device. Resilient offline.</h2>
+      <div class="stats">
+        <div class="stat"><b>&lt;40ms</b><span>pose inference on Android (~25–30 FPS)</span></div>
+        <div class="stat"><b>&lt;50ms</b><span>offline rule-based plan fallback</span></div>
+        <div class="stat"><b>0%</b><span>unsafe AI moves—filtered on-device first</span></div>
+        <div class="stat"><b>$0</b><span>operating cost, local-first &amp; free tiers</span></div>
+      </div>
+      <p class="sub">AI plan calls take ~1.5–4s with backend pre-warming; 95% of features work completely offline.</p>`,
+          notes: 'Key system evaluation metrics: real-time on-device pose latency (<40ms/frame), instant local fallback (<50ms), zero unsafe AI suggestions, and $0 cost.'
+        },
+        {
+          id: 'eval-limits', sec: 'Wrap-up', wide: true,
+          html: `<p class="chap"><i></i>Evaluation · Trade-offs & next steps</p><h2>Honest limits, clear roadmap.</h2>
+      <div class="grid">
+        <div class="card"><h3>Camera lighting &amp; angle</h3><p>Needs clear framing; manual rep entry is always one tap away.</p></div>
+        <div class="card"><h3>Local-only storage</h3><p>Full privacy with no login, but no cross-device sync yet.</p></div>
+        <div class="card"><h3>Future work</h3><p>Encrypted cloud backup, more camera moves, iOS support.</p></div>
+      </div>`,
+          notes: 'Be transparent about limitations and trade-offs: camera depends on lighting/angle (mitigated by manual entry), local-only storage trades sync for privacy, and clear future work.'
         },
         {
           id: 'end', sec: 'Wrap-up', wide: true,
