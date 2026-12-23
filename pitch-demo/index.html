@@ -368,6 +368,61 @@
       color: #0E1713
     }
 
+    /* brand avatar hero & full-stage product film */
+    .hero-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 18px
+    }
+
+    .hero-brand .chap {
+      justify-content: center;
+      margin-bottom: 4px
+    }
+
+    .hero-avt {
+      width: 220px;
+      height: 220px;
+      border-radius: 52px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, .55), 0 0 80px rgba(134, 224, 166, .26), inset 0 0 0 2px rgba(255, 255, 255, .14);
+      margin-bottom: 10px
+    }
+
+    #filmOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      background: #0D1519;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s ease
+    }
+
+    #stage.film #filmOverlay {
+      opacity: 1;
+      pointer-events: auto
+    }
+
+    #filmOverlay video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block
+    }
+
+    #stage.film #bar {
+      z-index: 12;
+      opacity: 0;
+      transition: opacity .25s
+    }
+
+    #stage.film #bar:hover {
+      opacity: 1
+    }
+
     /* tech cards + flow map */
     .grid {
       display: grid;
@@ -507,12 +562,12 @@
     /* phone */
     #phone {
       position: absolute;
-      left: 1420px;
-      top: 62px;
-      width: 412px;
-      height: 882px;
-      padding: 16px;
-      border-radius: 64px;
+      left: 1408px;
+      top: 28px;
+      width: 440px;
+      height: 944px;
+      padding: 15px;
+      border-radius: 68px;
       background: linear-gradient(145deg, #3A4D46, #1A2421);
       box-shadow: 0 40px 100px rgba(0, 0, 0, .72), 0 0 70px rgba(134, 224, 166, .2), inset 0 0 0 2px rgba(255, 255, 255, .24);
       transition: transform .7s cubic-bezier(.2, .8, .2, 1), opacity .5s
@@ -525,22 +580,22 @@
 
     /* no magnifier on this step (title cards, recordings): bring the phone in from the edge so the slide isn't empty in the middle */
     #stage.solo #phone {
-      transform: translateX(-250px) scale(1.04)
+      transform: translateX(-240px) scale(1.015)
     }
 
     #screen {
       position: relative;
-      width: 380px;
-      height: 850px;
-      border-radius: 48px;
+      width: 410px;
+      height: 914px;
+      border-radius: 52px;
       overflow: hidden;
-      background: var(--bg)
+      background: #F7F6F2
     }
 
     .layer {
       position: absolute;
       inset: 0;
-      background: var(--bg)
+      background: #F7F6F2
     }
 
     .layer img,
@@ -1189,7 +1244,8 @@
       <button class="ctl" id="next" aria-label="Next">›</button>
     </div>
     <div id="prog"></div>
-    <audio id="bgm" src="audio/recap_bgm.mp3" loop preload="auto"></audio>
+    <div id="filmOverlay"><video id="filmPlayer" src="video/FitLens_V36_Audio03.mp4" controls playsinline preload="auto"></video></div>
+    <audio id="bgm" src="audio/recap_bgm.mp3" loop preload="none"></audio>
   </div>
   <script>
     {
@@ -1205,9 +1261,19 @@
       const STEPS = [
         /* ── Intro ─────────────────────────────────────────── */
         {
-          id: 'intro', sec: 'Intro', lock: LOCK_DAY1,
-          html: `<p class="chap"><i></i>CSC10014 · Group 01</p><h1>FitLens<b>.</b></h1><p class="lead" style="margin-top:30px">A personal trainer that lives in your phone.</p><p class="sub">Free for students. Built for Android.</p>`,
-          notes: 'Introduce the team and the app. Everything on the phone is the real app: screenshots and screen recordings from one device. Today we follow one new user from her first minute.'
+          id: 'intro', sec: 'Intro', wide: true,
+          html: `<div class="hero-brand"><img class="hero-avt" src="icon.png" alt="FitLens"><p class="chap"><i></i>CSC10014 · Group 01</p><h1>FitLens<b>.</b></h1><p class="lead">A personal trainer that lives in your phone.</p><p class="sub" style="margin-top:8px">Free for students. Built for Android.</p></div>`,
+          notes: 'Opening title with the FitLens avatar. Next click plays our product film.'
+        },
+        {
+          id: 'intro-film', sec: 'Intro', wide: true, film: 'video/FitLens_V36_Audio03.mp4',
+          html: ``,
+          notes: 'Product film (FitLens V36 Audio03). Plays automatically with sound; press Space or Right arrow when ready to continue.'
+        },
+        {
+          id: 'intro-start', sec: 'Intro', wide: true,
+          html: `<div class="hero-brand"><img class="hero-avt" src="icon.png" alt="FitLens"><p class="chap"><i></i>Live product walkthrough</p><h2>From film to the real app.</h2><p class="lead">Everything you are about to see on the phone is real—captured from one Android device.</p></div>`,
+          notes: 'Bridge back with the FitLens avatar before starting Linh’s live walkthrough.'
         },
         {
           id: 'problem', sec: 'Intro', lock: LOCK_DAY1,
@@ -1617,9 +1683,9 @@
           notes: 'On-device MediaPipe Pose Landmarker in RAM, joint-angle math, and hysteresis rep counter writing directly to the workout set.'
         },
         {
-          id: 'end', sec: 'Wrap-up', img: 'f-32-after', enter: 'fade',
-          html: `<p class="chap"><i></i>CSC10014 · Group 01</p><h1>FitLens<b>.</b></h1><p class="lead" style="margin-top:30px">Fitness for everyone.</p>`,
-          notes: 'Thank the audience. Use the chips at the bottom to jump back to any part.'
+          id: 'end', sec: 'Wrap-up', wide: true,
+          html: `<div class="hero-brand"><img class="hero-avt" src="icon.png" alt="FitLens"><p class="chap"><i></i>CSC10014 · Group 01</p><h1>FitLens<b>.</b></h1><p class="lead">Fitness for everyone.</p></div>`,
+          notes: 'Closing slide with the FitLens avatar. Use the chips at the bottom to jump back to any part.'
         },
       ];
 
@@ -1646,6 +1712,27 @@
   <div class="hint"></div>`;
 
       let segEnd = null, segStart = 0;
+      const imgCache = new Map();
+      const videoCache = new Map();
+      const getCachedImg = name => {
+        if (!imgCache.has(name)) {
+          const im = new Image();
+          im.decoding = 'async';
+          im.src = S(name);
+          imgCache.set(name, im);
+        }
+        return imgCache.get(name);
+      };
+      const getCachedVideo = name => {
+        if (!videoCache.has(name)) {
+          const v = document.createElement('video');
+          v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = V(name);
+          v.setAttribute('aria-label', 'Screen recording of the FitLens app');
+          videoCache.set(name, v);
+        }
+        return videoCache.get(name);
+      };
+
       const makeLayer = s => {
         const el = document.createElement('div');
         el.className = 'layer';
@@ -1653,12 +1740,12 @@
         if (s.sleep) { el.classList.add('sleep'); el.innerHTML = sleepHTML(s.sleep); }
         else if (s.lock) { el.classList.add('lock'); el.innerHTML = lockHTML(s.lock); }
         else if (s.video) {
-          const v = document.createElement('video');
-          v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = V(s.video[0]);
-          v.setAttribute('aria-label', 'Screen recording of the FitLens app');
-          el.appendChild(v);
+          el.dataset.vname = s.video[0];
+          el.appendChild(getCachedVideo(s.video[0]));
         } else {
-          const img = new Image(); img.src = S(s.img); img.alt = 'FitLens app screen'; el.appendChild(img);
+          const img = getCachedImg(s.img).cloneNode();
+          img.alt = 'FitLens app screen';
+          el.appendChild(img);
         }
         return el;
       };
@@ -1668,6 +1755,18 @@
         const key = keyOf(s);
         if (!key) return current;
         if (current && current.dataset.key === key) return current;
+        // Fast-path: switching segments inside the SAME video file — seek in place with zero flash!
+        if (s.video && current && current.dataset.vname === s.video[0]) {
+          current.dataset.key = key;
+          const v = current.querySelector('video');
+          if (v) {
+            [, segStart, segEnd] = s.video;
+            const rate = s.speed || 1;
+            const start = () => { v.playbackRate = rate; try { v.currentTime = segStart; } catch (e) { } v.play().catch(() => { }); };
+            v.readyState >= 1 ? start() : v.addEventListener('loadedmetadata', start, { once: true });
+          }
+          return current;
+        }
         current?.querySelector('video')?.pause();
         const next = makeLayer(s);
         screen.insertBefore(next, spot);
@@ -1684,14 +1783,17 @@
           const rate = s.speed || 1;
           const start = () => { v.playbackRate = rate; try { v.currentTime = segStart; } catch (e) { } v.play().catch(() => { }); };
           v.readyState >= 1 ? start() : v.addEventListener('loadedmetadata', start, { once: true });
-          v.addEventListener('timeupdate', () => { if (v.currentTime >= segEnd) { v.pause(); } });
+          if (!v._boundTimeUpdate) {
+            v._boundTimeUpdate = true;
+            v.addEventListener('timeupdate', () => { if (segEnd !== null && v.currentTime >= segEnd) { v.pause(); } });
+          }
         }
         return next;
       };
 
       /* Loupe: the outlined region, magnified to the left of the phone and wired to it. */
-      const SCR_X = 1420 + 16, SCR_Y = 62 + 16, UNIT = 380 / SW;
-      const LOUPE_RIGHT = 1372, LOUPE_MAX_W = 450, LOUPE_MAX_H = 520, LOUPE_MAX_K = 2.6;
+      const SCR_X = 1408 + 15, SCR_Y = 28 + 15, UNIT = 410 / SW;
+      const LOUPE_RIGHT = 1360, LOUPE_MAX_W = 450, LOUPE_MAX_H = 520, LOUPE_MAX_K = 2.6;
       let loupeTimer = 0;
       const showLoupe = s => {
         clearTimeout(loupeTimer);
@@ -1766,10 +1868,12 @@
 
       const render = (idx, dir) => {
         const s = STEPS[idx], prevStep = STEPS[i];
+        $('#filmPlayer')?.pause();
         i = idx;
         fadeBgm(YEAR_RECAP_IDS.has(s.id) ? 0.36 : 0);
         if (s.lock && s.lock.notif) setTimeout(playNotifChime, 260);
         stage.classList.toggle('wide', !!s.wide);
+        stage.classList.toggle('film', !!s.film);
         stage.classList.toggle('later', !!s.later);
         stage.classList.toggle('solo', !s.wide && !(s.spot && s.img));
         const back = { push: 'back', up: 'down', scroll: 'fade', down: 'fade', back: 'push' };
@@ -1792,6 +1896,17 @@
         if (s.id === 'flow') {
           $('#flowmap').innerHTML = FLOW.map(([scr, label, go]) => `<button class="thumb" data-go="${go}"><div class="mini"><img src="${S(scr)}" alt=""></div><span>${label}</span></button>`).join('');
         }
+        if (s.film) {
+          const fv = $('#filmPlayer');
+          if (fv) { fv.muted = muted; fv.currentTime = 0; fv.play().catch(() => { }); }
+        }
+        // Smart lookahead: always warm the next 6 slides & upcoming videos without choking initial load
+        for (let k = idx + 1; k <= Math.min(STEPS.length - 1, idx + 6); k++) {
+          const ns = STEPS[k];
+          if (ns.img) getCachedImg(ns.img);
+          if (ns.video) getCachedVideo(ns.video[0]);
+        }
+        if (idx >= 40 && bgm.preload === 'none') { bgm.preload = 'auto'; bgm.load(); }
 
         const secIdx = SECTIONS.indexOf(s.sec);
         document.querySelectorAll('.chip').forEach((c, k) => { c.classList.toggle('on', k === secIdx); c.classList.toggle('done', k < secIdx); });
@@ -1874,6 +1989,7 @@ send('hello');
       const jumpTo = id => { const k = STEPS.findIndex(s => s.id === id); if (k >= 0) go(k, k > i ? 1 : -1); };
 
       stage.addEventListener('click', e => {
+        if (e.target.closest('video')) return;
         const t = e.target.closest('button, #notes');
         if (t) {
           if (t.id === 'prev') prev(); else if (t.id === 'next') next();
@@ -1888,7 +2004,7 @@ send('hello');
         else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
         else if (e.key === 'Home') go(0, -1);
         else if (e.key === 'End') go(STEPS.length - 1, 1);
-        else if (e.key === 'm' || e.key === 'M') { muted = !muted; fadeBgm(YEAR_RECAP_IDS.has(STEPS[i].id) ? 0.36 : 0); }
+        else if (e.key === 'm' || e.key === 'M') { muted = !muted; fadeBgm(YEAR_RECAP_IDS.has(STEPS[i].id) ? 0.36 : 0); const fv = $('#filmPlayer'); if (fv) fv.muted = muted; }
         else if (e.key === 'n' || e.key === 'N') $('#notes').classList.toggle('on');
         else if (e.key === 'p' || e.key === 'P') openPresenter();
         else if (e.key === 'f' || e.key === 'F') {
@@ -1904,7 +2020,14 @@ send('hello');
       addEventListener('resize', fit);
       fit();
 
-      STEPS.forEach(s => { if (s.img) { const im = new Image(); im.src = S(s.img); } });
+      // Gentle background trickle-preload (3 images at a time) after first paint so Slide 1 & 2 stay instant
+      const allImgs = [...new Set(STEPS.map(s => s.img).filter(Boolean))];
+      let pIdx = 0;
+      const trickle = () => {
+        for (let c = 0; c < 3 && pIdx < allImgs.length; c++, pIdx++) getCachedImg(allImgs[pIdx]);
+        if (pIdx < allImgs.length) setTimeout(trickle, 180);
+      };
+      setTimeout(trickle, 600);
       const start = STEPS.findIndex(s => '#' + s.id === location.hash);
       i = Math.max(0, start);
       render(i, 1);
