@@ -1684,14 +1684,15 @@
         },
         {
           id: 'eval-ux', sec: 'Wrap-up', wide: true,
-          html: `<p class="chap"><i></i>Evaluation · User experience</p><h2>Tested from a beginner's eyes.</h2>
-      <div class="grid">
-        <div class="card"><h3>Zero-friction start</h3><p>No login wall; permissions explained before Android asks.</p></div>
-        <div class="card"><h3>Calm, non-punishing UX</h3><p>Warm UI, plain words, and no guilt when a day is missed.</p></div>
-        <div class="card"><h3>Safety without hiding</h3><p>Red warnings stay visible, and pain exit is always one tap away.</p></div>
+          html: `<p class="chap"><i></i>Evaluation · User study</p><h2>Tested with real users.</h2>
+      <div class="stats">
+        <div class="stat"><b>92%</b><span>task completion (22 / 24 self-completed)</span></div>
+        <div class="stat"><b>15 / 16</b><span>camera sets within ±1 rep (avg 0.3 error)</span></div>
+        <div class="stat"><b>100%</b><span>pain stops halted safely · 0 crashes</span></div>
+        <div class="stat"><b>60.9</b><span>SUS usability score (benchmark: 68)</span></div>
       </div>
-      <p class="sub">UX areas to polish next: faster set editing mid-workout and simpler camera framing in tight rooms.</p>`,
-          notes: 'User-perspective UI/UX evaluation: effortless onboarding, encouraging non-punishing tone, transparent safety warnings, plus honest UX polish items.'
+      <p class="sub">Most testers said they would keep using FitLens; 3 / 8 reported minor glitches and 1 wanted the pain button easier to spot.</p>`,
+          notes: 'Real user testing results: 92% task completion (22/24), 15/16 camera sets within 1 rep (0.3 avg error), 8/8 safe pain stops with 0 crashes, and honest 60.9 SUS score.'
         },
         {
           id: 'eval-perf', sec: 'Wrap-up', wide: true,
@@ -1707,13 +1708,13 @@
         },
         {
           id: 'eval-limits', sec: 'Wrap-up', wide: true,
-          html: `<p class="chap"><i></i>Evaluation · Trade-offs & next steps</p><h2>Honest limits, clear roadmap.</h2>
+          html: `<p class="chap"><i></i>Evaluation · User feedback & next steps</p><h2>What testers asked us to improve.</h2>
       <div class="grid">
-        <div class="card"><h3>Camera lighting &amp; angle</h3><p>Needs clear framing; manual rep entry is always one tap away.</p></div>
-        <div class="card"><h3>Local-only storage</h3><p>Full privacy with no login, but no cross-device sync yet.</p></div>
-        <div class="card"><h3>Future work</h3><p>Encrypted cloud backup, more camera moves, iOS support.</p></div>
+        <div class="card"><h3>Faster set logging</h3><p>Fewer taps to log sets &amp; weight while tired, plus quick exercise swap.</p></div>
+        <div class="card"><h3>Bigger camera view</h3><p>Larger live preview and tighter rep tracking on tricky angles.</p></div>
+        <div class="card"><h3>Optional cloud backup</h3><p>Keep local-first privacy while adding opt-in encrypted sync.</p></div>
       </div>`,
-          notes: 'Be transparent about limitations and trade-offs: camera depends on lighting/angle (mitigated by manual entry), local-only storage trades sync for privacy, and clear future work.'
+          notes: 'Directly addresses real tester feedback (fewer taps when tired, bigger camera preview, swapping busy gym machines) and explains how we will push SUS above 68.'
         },
         {
           id: 'end', sec: 'Wrap-up', wide: true,

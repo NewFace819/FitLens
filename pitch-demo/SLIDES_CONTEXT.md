@@ -416,20 +416,20 @@
 - **Phone / Visual:** Full-width slide (no phone)
 - **Author notes:** On-device MediaPipe Pose Landmarker in RAM, joint-angle math, and hysteresis rep counter writing directly to the workout set.
 
-### Slide 75 / 78 — Tested from a beginner's eyes. (`#eval-ux`)
-- **On-screen text:** Evaluation · User experience Tested from a beginner's eyes. Zero-friction start No login wall; permissions explained before Android asks. Calm, non-punishing UX Warm UI, plain words, and no guilt when a day is missed. Safety without hiding Red warnings stay visible, and pain exit is always one tap away. UX areas to polish next: faster set editing mid-workout and simpler camera framing in tight rooms.
+### Slide 75 / 78 — Tested with real users. (`#eval-ux`)
+- **On-screen text:** Evaluation · User study Tested with real users. 92% task completion (22 / 24 self-completed) 15 / 16 camera sets within ±1 rep (avg 0.3 error) 100% pain stops halted safely · 0 crashes 60.9 SUS usability score (benchmark: 68) Most testers said they would keep using FitLens; 3 / 8 reported minor glitches and 1 wanted the pain button easier to spot.
 - **Phone / Visual:** Full-width slide (no phone)
-- **Author notes:** User-perspective UI/UX evaluation: effortless onboarding, encouraging non-punishing tone, transparent safety warnings, plus honest UX polish items.
+- **Author notes:** Real user testing results: 92% task completion (22/24), 15/16 camera sets within 1 rep (0.3 avg error), 8/8 safe pain stops with 0 crashes, and honest 60.9 SUS score.
 
 ### Slide 76 / 78 — Fast on-device. Resilient offline. (`#eval-perf`)
 - **On-screen text:** Evaluation · Latency & reliability Fast on-device. Resilient offline. Real-time on-device pose &amp; rep tracking Seconds AI weekly plan (FastAPI + Gemini) Instant offline rule-based plan fallback 0% unsafe AI moves—filtered on-device first Server pre-warming keeps AI responsive; core training, camera and history work fully offline.
 - **Phone / Visual:** Full-width slide (no phone)
 - **Author notes:** Key system evaluation: real-time on-device pose tracking, quick AI weekly planning in seconds, instant offline fallback, and zero unsafe AI suggestions.
 
-### Slide 77 / 78 — Honest limits, clear roadmap. (`#eval-limits`)
-- **On-screen text:** Evaluation · Trade-offs & next steps Honest limits, clear roadmap. Camera lighting &amp; angle Needs clear framing; manual rep entry is always one tap away. Local-only storage Full privacy with no login, but no cross-device sync yet. Future work Encrypted cloud backup, more camera moves, iOS support.
+### Slide 77 / 78 — What testers asked us to improve. (`#eval-limits`)
+- **On-screen text:** Evaluation · User feedback & next steps What testers asked us to improve. Faster set logging Fewer taps to log sets &amp; weight while tired, plus quick exercise swap. Bigger camera view Larger live preview and tighter rep tracking on tricky angles. Optional cloud backup Keep local-first privacy while adding opt-in encrypted sync.
 - **Phone / Visual:** Full-width slide (no phone)
-- **Author notes:** Be transparent about limitations and trade-offs: camera depends on lighting/angle (mitigated by manual entry), local-only storage trades sync for privacy, and clear future work.
+- **Author notes:** Directly addresses real tester feedback (fewer taps when tired, bigger camera preview, swapping busy gym machines) and explains how we will push SUS above 68.
 
 ### Slide 78 / 78 — FitLens . (`#end`)
 - **On-screen text:** CSC10014 · Group 01 FitLens . Fitness for everyone.
