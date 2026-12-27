@@ -1,0 +1,177 @@
+\section{Weekly Plan Generation}\label{sec:plan}
+
+A personal trainer's first job is to decide what the client does this week. In FitLens this happens on the \emph{Build my week} screen. The user gives a goal, an experience level, the number of training days, the minutes per session, the equipment at hand, the body areas to avoid and a usual training time. The app returns a week of workouts. The phone always builds that week itself from fixed rules. When a connection is available, Google Gemini may then rearrange it and explain the result.
+
+\subsection{Requirements}
+
+Three requirements shaped the design.
+
+\begin{enumerate}[label=\textbf{R\arabic*}]
+  \item \textbf{Safe.} The week never contains a workout that loads an area the user asked to avoid, or that needs equipment the user does not have.
+  \item \textbf{Always available.} The user gets a week without a network, and also when the free language model is busy.
+  \item \textbf{Responsive and explained.} The next week reflects how the last one felt, and the app says what changed.
+\end{enumerate}
+
+\subsection{Dividing the work between rules and the language model}
+
+Our proof of concept gave the whole task to Gemini: a profile went in, and a full plan with exercises, sets and advice came out. Safety depended on instructions in the prompt, such as leaving out push-ups for a hurt wrist. A prompt is a request, not a guarantee, so this design could not meet R1. It also needed a network for every plan, which breaks R2. Table~\ref{tab:plan-options} compares the options we considered.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Options for building the weekly plan.}
+  \label{tab:plan-options}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.3cm}L@{}}
+    \toprule
+    Option & Safety & Without a network & Explanation and variety \\
+    \midrule
+    Model writes the plan & Depends on the prompt & No plan & Free text, many exercises \\ \addlinespace
+    Rules only & Checked by code & Works & Fixed sentences, fixed order \\ \addlinespace
+    \textbf{Rules first, model arranges} & Checked by code & Works, without the AI text & Written for this week, from our own workouts \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+We chose the third option. Rules decide which workouts are allowed. The model only chooses among allowed workouts and explains the choice. The cost is variety, because Gemini cannot suggest an exercise outside our catalogue.
+
+\subsection{Building the week on the phone}\label{sec:plan-rules}
+
+The catalogue holds 34 exercises. Each one is tagged with the equipment it needs and with the body areas it loads, out of six: knees, back, wrists, shoulders, ankles and hips. The planner uses 15 ready-made workouts. Ten are written for a training goal. The other five are gentle ones, used when fewer than two workouts for the goal are safe.
+
+\paragraph{Step 1: filter.} Let $E$ be the user's equipment and $A$ the areas to avoid. For an exercise $x$, let $\mathrm{eq}(x)$ be the equipment it needs and $\mathrm{reg}(x)$ the areas it loads. A workout $w$ is kept only if every one of its exercises passes:
+\begin{equation}\label{eq:safe}
+  \mathrm{safe}(w) \iff \forall x \in w:\ \mathrm{eq}(x) \subseteq E \ \wedge\ \mathrm{reg}(x) \cap A = \varnothing .
+\end{equation}
+The filter runs first and is never relaxed. If no workout passes, the app says that it could not find a safe week instead of offering an unsafe one.
+
+\paragraph{Step 2: choose the days.} Each frequency has a usual pattern, for example Monday, Wednesday and Friday for three sessions. A plan built in the middle of the week uses only the days that are left. Beginners train at most two days in a row, and everyone else at most three. Sessions that do not fit are dropped, and the app reports how many.
+
+\paragraph{Step 3: fit the length.} The ready-made workouts take 8 to 27 minutes. Sets, or minutes for timed exercises, are added until the workout is as close as possible to the chosen length without passing it. Beginners stop at 3 sets or 10 minutes per exercise, and others at 4 sets or 15 minutes. This step was added by Nguyễn Phạm Đức Huy.
+
+\paragraph{Step 4: choose the workouts.} Workouts for the user's goal come first. The planner avoids giving the same workout twice in a row, then prefers workouts close to the chosen length, the least used ones, and ones that train different muscles from the previous session.
+
+The same answers always give the same week. This makes the rules testable over every combination of answers (Section~\ref{sec:plan-eval}).
+
+\subsection{Letting Gemini arrange the week}
+
+The phone shows its own week at once, then asks our backend for a better arrangement (Figure~\ref{fig:plan-flow}). If a valid answer arrives, the app swaps it in with a short summary and one reason per session. If the user has already applied the first week, a late answer is ignored.
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[
+      font=\small,
+      head/.style={draw, rounded corners=2pt, fill=gray!12, minimum width=3.1cm, minimum height=0.75cm, align=center},
+      act/.style={draw, fill=white, rounded corners=2pt, align=center, text width=3.7cm, inner sep=4pt},
+      msg/.style={-{Stealth[length=2.2mm]}, thick},
+      lab/.style={fill=white, inner sep=1.5pt, align=center, font=\footnotesize}
+    ]
+    \def\xp{0} \def\xs{6.2} \def\xg{12}
+    \node[head] (p) at (\xp,0) {Phone};
+    \node[head] (s) at (\xs,0) {Backend (FastAPI)};
+    \node[head] (g) at (\xg,0) {Gemini};
+    \draw[gray, dashed] (p) -- (\xp,-9.9);
+    \draw[gray, dashed] (s) -- (\xs,-9.9);
+    \draw[gray, dashed] (g) -- (\xg,-9.9);
+
+    \node[act] at (\xp,-1.35) {1. Build a safe week from rules and show it};
+    \draw[msg] (\xp,-2.7) -- node[lab] {2. Coarse profile and\\safe workouts only} (\xs,-2.7);
+    \node[act] at (\xs,-3.9) {3. Refuse \mbox{unknown} fields, filter workouts again};
+    \draw[msg] (\xs,-5.35) -- node[lab] {4. Workouts, days,\\rules, JSON schema} (\xg,-5.35);
+    \draw[msg] (\xg,-6.35) -- node[lab] {5. Workout IDs, days, reasons} (\xs,-6.35);
+    \node[act] at (\xs,-7.25) {6. Check the answer};
+    \draw[msg] (\xs,-8.15) -- node[lab] {7. Checked week} (\xp,-8.15);
+    \node[act] at (\xp,-9.2) {8. Check again, then replace the week};
+  \end{tikzpicture}
+  \caption{How a week is built. If any step after the first one fails, the user keeps the week from step~1.}
+  \label{fig:plan-flow}
+\end{figure}
+
+Gemini picks workouts and days and writes the text. It cannot add an exercise, change sets or repetitions, or change the number of sessions. A response schema fixes the shape of its answer, and code checks the content. Table~\ref{tab:plan-checks} lists these checks. The phone repeats the server's checks because it is the last step before the user sees the plan.
+
+\begin{table}[ht]
+  \centering
+  \caption{Checks on every Gemini answer. One failed check rejects the whole answer.}
+  \label{tab:plan-checks}
+  \small
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    Check & Backend & Phone \\
+    \midrule
+    Only workouts that were sent & \checkmark & \checkmark \\
+    The requested number of sessions, on different days & \checkmark & \checkmark \\
+    No day that is already over & \checkmark & \checkmark \\
+    A summary is present & \checkmark & \checkmark \\
+    A reason for every session is present & \checkmark & \\
+    No more training days in a row than the level allows & & \checkmark \\
+    After a hard or painful week: not heavier than the phone's own week & & \checkmark \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Failures.} Every failure has the same result: the phone keeps its own week. This covers a missing connection, a busy model, a used-up quota and a rejected answer. The backend tries \texttt{gemini-3.8-flash} and then \texttt{gemini-flash-lite-latest}, once each, with a 12-second limit per model. Both attempts fit inside the app's 30-second limit. We do not retry further, since the user already has a valid week.
+
+\paragraph{Privacy.} The API key stays on the backend, because a key inside an Android package can be extracted. The request format rejects unknown fields, so a name or an email address cannot be sent by mistake. Gemini receives the goal, experience level, number of sessions, minutes, areas to avoid, how last week went, and the list of workouts. The areas to avoid hint at a user's health even though they do not identify anyone. This matters because Google may use free-tier prompts to improve its products.
+
+\paragraph{Quotas.} Each installation can use three AI weeks per calendar week, and only valid answers count. The backend also allows 6 requests per minute per IP address and 500 Gemini calls per day. Its counters live in the memory of one serverless instance, so they are best-effort. The app's own count is the limit that normal users meet.
+
+\subsection{Adapting to last week}\label{sec:plan-adapt}
+
+After each session the user rates the effort from 1 to 10 and can report pain (Section~\ref{sec:checkin}). The planner turns last week's answers into one of four cases (Table~\ref{tab:plan-adapt}). Sets come off the exercise with the highest difficulty level first, and an exercise never drops below one set. Timed exercises lose minutes instead. The exercises themselves stay the same, so a lighter workout still satisfies Equation~\eqref{eq:safe}.
+
+\begin{table}[ht]
+  \centering
+  \caption{How last week's check-ins change the next week. Pain is checked first.}
+  \label{tab:plan-adapt}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.6cm}lL@{}}
+    \toprule
+    Last week & Case & Next week \\
+    \midrule
+    Any pain reported & Pain & One session fewer (never below two), no added sets, two sets fewer per session, painful areas avoided for that week \\ \addlinespace
+    Average effort 8 or more & Hard & Half of the added sets, then one set fewer per session \\ \addlinespace
+    Average effort 4 or less, and no exercise rated too hard & Easy & 10\% more time per session, and up to two sets or minutes past the usual limit \\ \addlinespace
+    Anything else, or no check-in & Normal & No change \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{A rule that did nothing.} Our first version only lowered the time budget used to choose workouts. At that time every ready-made workout took 10 to 15 minutes, so a smaller budget excluded almost nothing. We compared adjusted and normal weeks over 7,776 profiles and found that a hard week was identical to a normal one in 84.9\% of them, while the screen told the user that the workouts were shorter. The unit tests had not caught this, because each part did what it was written to do. We replaced the rule with the one in Table~\ref{tab:plan-adapt}, and an automated test now requires a hard week to be lighter than a normal one for every profile it covers.
+
+\subsection{Evaluation}\label{sec:plan-eval}
+
+\paragraph{Safety.} Because the rules are deterministic, we could enumerate the answers instead of sampling them. We generated plans for 196,608 profiles: 4 goals, 3 experience levels, 2 to 5 days, 16 equipment sets, all 64 combinations of areas to avoid, and 4 session lengths. For each profile that has a plan we built the easy, normal, hard and pain weeks. None of the resulting 1,221,120 sessions contained an exercise that loads an avoided area or needs missing equipment. This shows that the filter is applied correctly. It does not show that the exercise tags themselves are right.
+
+\paragraph{Adaptation.} Hard and pain weeks were lighter than the normal week for every profile with a plan. Table~\ref{tab:plan-load} gives the median change and two example users.
+
+\begin{table}[ht]
+  \centering
+  \caption{Planned training time per week. User A is a beginner with the habit goal, 3 sessions of 30 minutes and no equipment. User B is an intermediate with the muscle goal, 4 sessions of 45 minutes, dumbbells and bands. The last column is the median over the 92,160 profiles that have a plan.}
+  \label{tab:plan-load}
+  \small
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & \multicolumn{2}{c}{User A} & \multicolumn{2}{c}{User B} & All profiles \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-6}
+    Case & Sessions & Minutes & Sessions & Minutes & Time vs.\ normal \\
+    \midrule
+    Easy   & 3 & 95 & 4 & 184 & $+17\%$ \\
+    Normal & 3 & 90 & 4 & 169 & --- \\
+    Hard   & 3 & 68 & 4 & 121 & $-33\%$ \\
+    Pain   & 2 & 27 & 3 & 61  & $-70\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Backend.} All 26 backend tests pass. They replace Gemini with a fake model and cover rejected answers, model outages, quotas and refused personal fields.
+
+\paragraph{Gemini's answers.} \pending{Not measured yet: share of answers that pass all checks, and response time, over 20 made-up profiles.}
+
+\subsection{Limitations}
+
+\begin{itemize}
+  \item \textbf{The tags are our own judgment.} The team set the body areas and difficulty levels by hand, and no fitness professional has reviewed them. The filter is also all-or-nothing: an area is either avoided completely or not at all.
+  \item \textbf{Some users get no plan.} Every single area can be avoided, and so can 14 of the 15 pairs. Shoulders together with hips leaves nothing safe, and so do most combinations of three or more areas. In total, 34 of the 64 combinations have no plan, whatever equipment the user owns.
+  \item \textbf{Long sessions rarely use equipment.} Our longest workouts need none, and the planner prefers workouts close to the chosen length. For strength and muscle goals with dumbbells, bands and 45-minute sessions, only 4 of 28 planned sessions for an intermediate user use that equipment. Longer dumbbell and band workouts would fix this without changing the rules.
+  \item \textbf{Adaptation is coarse.} It looks at one week only, treats every user the same way and does not change repetitions, rest or weight. Ratings of single exercises are collected but not used to choose workouts.
+  \item \textbf{The endpoint is public.} There are no accounts yet, so a determined caller could use up the free quota. The backend stores no profiles or plans, only usage counters in memory.
+\end{itemize}

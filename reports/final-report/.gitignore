@@ -1,0 +1,9 @@
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+# Build output. Each writer builds locally, so the PDF never causes merge conflicts.
+main.pdf
