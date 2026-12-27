@@ -1,0 +1,26 @@
+\section{Training Session, History and Recap}\label{sec:session}
+\lead{Nguyễn Phạm Đức Huy}{3}
+
+\subsection{The session as a state machine}
+\begin{outline}
+  \item States and transitions: active, rest, paused, finished, stopped for pain. One diagram.
+  \item What the user logs per set, and how ``Use last time'' and timed sets work.
+\end{outline}
+
+\subsection{Never losing a workout}
+\begin{outline}
+  \item Every accepted change is saved before the app reports success.
+  \item Finishing order: snapshot, history, schedule, then clear. Each step can be repeated after a crash.
+  \item What the user sees after the app is killed in the middle of a workout.
+\end{outline}
+
+\subsection{History and recap}
+\begin{outline}
+  \item How totals are computed, and why History, Home and Recap share one calculation (PR \#143).
+  \item Rules for special cases: a pain stop before the first set, a session marked as done by hand.
+\end{outline}
+
+\subsection{Limitations}
+\begin{outline}
+  \item Which failures were tested on a device and which only by automated tests.
+\end{outline}

@@ -1,0 +1,73 @@
+% FitLens final report. Build:  latexmk -pdf main.tex   (or run pdflatex main.tex twice)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T5]{fontenc}          % Vietnamese names, works with pdfLaTeX
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% Draft helpers. Before submitting, no \lead, outline or \pending should be left in sections/,
+% and the \input of assignments below should be removed.
+% \lead{who}{pages} marks an unwritten section; the outline lists what to write. Replace both with text.
+\newcommand{\lead}[2]{\par\noindent\textcolor{blue!60!black}{\textbf{#1}, about #2 pages}\par}
+\newenvironment{outline}{\begin{itemize}[leftmargin=1.4em]\color{black!65}}{\end{itemize}}
+\newcommand{\pending}[1]{\textcolor{red!70!black}{[\textit{#1}]}}
+
+\title{FitLens: An AI Virtual Personal Trainer\\for Students\\[6pt]
+  \large Final Project Report}
+\author{\begin{tabular}{c}
+  Group 01, CSC10014 Computational Thinking\\[6pt]
+  Võ Thanh Hải, Từ Hoàng Anh, Đỗ Gia Huy,\\
+  Nguyễn Phạm Đức Huy, Võ Bá Thông\\[4pt]
+  \pending{check names, add student IDs}
+\end{tabular}}
+\date{Faculty of Information Technology, University of Science, VNU-HCM\\December 2026}
+
+% Compact table of contents that fits under the title (sections only; use 2 to list subsections).
+\setcounter{tocdepth}{1}
+\makeatletter
+\renewcommand*\l@section[2]{\addpenalty{-\@highpenalty}\vskip 4pt
+  {\bfseries\@dottedtocline{1}{0em}{2em}{#1}{#2}}}
+\renewcommand*\l@subsection{\@dottedtocline{2}{2em}{2.6em}}
+\makeatother
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+\input{sections/assignments}
+
+\input{sections/introduction}
+\input{sections/problem}
+\input{sections/system-overview}
+\input{sections/onboarding-insights}
+\input{sections/plan-generation}
+\input{sections/workouts-schedule}
+\input{sections/session-history}
+\input{sections/vision}
+\input{sections/checkin-reminders}
+\input{sections/home-avatar-activity}
+\input{sections/data-contract-process}
+\input{sections/safety-privacy}
+\input{sections/evaluation}
+\input{sections/limitations-roadmap}
+\appendix
+\input{sections/contributions}
+
+\end{document}

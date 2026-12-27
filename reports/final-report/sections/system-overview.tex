@@ -1,0 +1,21 @@
+\section{System Overview}\label{sec:overview}
+\lead{Đỗ Gia Huy}{3}
+
+\subsection{Architecture as built}
+\begin{outline}
+  \item One diagram with three blocks: the Android app, the FastAPI backend on Vercel, and Gemini.
+  \item The phone does almost everything and works offline. The backend is an optional extra for the weekly plan.
+  \item Describe what runs today. Data is stored in AsyncStorage; SQLite, Supabase and login belong in Section~\ref{sec:roadmap}.
+\end{outline}
+
+\subsection{The training loop}
+\begin{outline}
+  \item One figure: onboarding, plan, workout (with optional camera), check-in, recap, next week.
+  \item For each step, name the section that explains it.
+\end{outline}
+
+\subsection{Technology choices}
+\begin{outline}
+  \item Table: choice, alternative, reason, what we gave up. Rows: React Native, Android only, MediaPipe on the phone, FastAPI, Gemini free tier, AsyncStorage.
+  \item Say what changed from the blueprint and why. The blueprint named Flutter and iOS.
+\end{outline}
