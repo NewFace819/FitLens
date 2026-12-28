@@ -7,3 +7,8 @@
 *.synctex.gz
 # Build output. Each writer builds locally, so the PDF never causes merge conflicts.
 main.pdf
+*.bbl
+*.blg
+*.lof
+*.lot
+build.txt

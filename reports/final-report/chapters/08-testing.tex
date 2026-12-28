@@ -1,0 +1,89 @@
+\chapter{Testing}\label{ch:testing}
+\guide{Tu}{This chapter asks ``does it work as specified?''. Chapter~\ref{ch:eval} asks ``is it good for users?''. Results must come from the final APK, not from an older build. 3--5 pages.}
+
+\section{Test strategy}
+\guide{Tu}{The counts below are from a run of \texttt{main} on 28 December (all passed). Run them again on the release commit. Use \texttt{npx jest}, \texttt{npm run test:training}, \texttt{npm run test:foundation}, \texttt{node --test tests/*.test.js} in \texttt{prototype/} and \texttt{pytest} in \texttt{backend/}.}
+\begin{table}[H]
+\caption{Test levels used}\label{tab:levels}
+\begin{tabularx}{\linewidth}{P{2.4cm}LP{3cm}l}
+\toprule
+\textbf{Level} & \textbf{What was tested} & \textbf{Tool} & \textbf{Number of tests}\\
+\midrule
+Unit and integration & App logic, storage and screens rendered without a phone & Jest & 754 (28 Dec)\\
+Unit & Workout, plan, schedule and shared training rules & Node test runner & 94 + 49 + 26 (28 Dec)\\
+API & Backend checks, limits and errors, with a fake model & pytest & 26 (28 Dec)\\
+System & Main flows on an emulator and on phones & Manual & \ph{N}\\
+User acceptance & Three tasks with 8 testers & User study & Section~\ref{sec:ux}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Test scenarios}
+\guide{Tu}{A scenario is one complete situation: a user, a goal and a path. Start from the alternative flows in the use-case specifications.}
+\begin{table}[H]
+\caption{Test scenarios}\label{tab:scenarios}
+\begin{tabularx}{\linewidth}{lLll}
+\toprule
+\textbf{ID} & \textbf{Scenario} & \textbf{Use case} & \textbf{Type}\\
+\midrule
+TS-01 & A new user installs the app and builds a first week & UC-06, UC-01 & Happy path\\
+TS-02 & A week is built without a network & UC-01 & Failure\\
+TS-03 & A user avoids so many areas that no safe week exists & UC-01 & Edge case\\
+TS-04 & A workout is closed in the middle and resumed & UC-02 & Edge case\\
+TS-05 & Camera permission is refused & UC-03 & Failure\\
+TS-06 & A user reports pain during a set & UC-04 & Edge case\\
+TS-07 & A hard week leads to a lighter week & UC-05, UC-01 & Happy path\\
+TS-08 & \ph{\dots} & \ph{\dots} & \ph{\dots}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Test cases}
+\guide{Tu}{8--15 cases here, the full sheet in Appendix~\ref{app:tests}. Include boundary values and the acceptance criteria of Chapter~\ref{ch:req}. Run every case on the final APK and write the build and phone. Fill in the actual result yourself: do not copy the expected result.}
+\begin{table}[H]
+\caption{Selected test cases on \releasetag}\label{tab:cases}
+\footnotesize
+\begin{tabularx}{\linewidth}{lP{2.6cm}LLc}
+\toprule
+\textbf{ID} & \textbf{Condition / input} & \textbf{Expected result} & \textbf{Actual result} & \textbf{Status}\\
+\midrule
+TC-01 (AC-01) & Avoid \emph{knees}, beginner, 3 days, 30 min & No planned exercise loads the knees & \ph{\dots} & \ph{\ }\\ \addlinespace
+TC-02 (AC-02) & Airplane mode, \emph{Preview} & A week is shown without an AI note & \ph{\dots} & \ph{\ }\\ \addlinespace
+TC-03 & Avoid shoulders and hips & The app says that no safe week exists and adds nothing & \ph{\dots} & \ph{\ }\\ \addlinespace
+TC-04 & Fourth AI week in one week & The week built on the phone is shown & \ph{\dots} & \ph{\ }\\ \addlinespace
+TC-05 & Close the app in set 2, open it again & The workout can be resumed at set 2 & \ph{\dots} & \ph{\ }\\ \addlinespace
+TC-06 & Refuse the camera permission & The app stays usable and offers Settings & \ph{\dots} & \ph{\ }\\ \addlinespace
+TC-07 & 10 squats seen from the side & The count is 10 & \ph{\dots} & \ph{\ }\\ \addlinespace
+TC-08 & Tap \emph{I feel pain} & The workout stops, and the area is avoided in the next week & \ph{\dots} & \ph{\ }\\ \addlinespace
+TC-09 & Effort 8 for the week, then build the next one & The next week is lighter & \ph{\dots} & \ph{\ }\\ \addlinespace
+TC-10 & Height 49, 50, 250 and 251 cm & 50 and 250 are accepted, 49 and 251 are refused & \ph{\dots} & \ph{\ }\\ \addlinespace
+\ph{TC-11} & \ph{\dots} & \ph{\dots} & \ph{\dots} & \ph{\ }\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\textbf{Summary:} \ph{X} of \ph{Y} cases passed, \ph{Z} failed, \ph{W} blocked.
+
+\section{Automated tests and continuous integration}
+Every pull request that changes the app runs type checks, lint and the app tests on GitHub Actions; a change in \texttt{backend/} runs the API tests. A third workflow builds an installable APK.
+\begin{lstlisting}[language=bash,caption={Running the automated tests}]
+cd mobile     && npm ci && npx tsc --noEmit && npx jest --ci
+cd prototype  && node --test tests/*.test.js
+cd backend    && pytest
+\end{lstlisting}
+\ph{Screenshot or link of a green run on the release commit. Code coverage only if we measure it.}
+
+\section{Defects found and fixed}\label{sec:defects}
+\guide{Đức Huy}{Count by severity, then describe the 2--3 most important defects: cause, fix, and the test that now protects against it. Sources: pull requests 130, 131, 133, 134, 135 and 143, and the open issues 129, 136 and 137.}
+\begin{table}[H]
+\caption{Defects from the emulator test of 2 December}\label{tab:defects}
+\begin{tabularx}{\linewidth}{lcccL}
+\toprule
+\textbf{Severity} & \textbf{Found} & \textbf{Fixed} & \textbf{Open} & \textbf{Notes}\\
+\midrule
+High & 7 & 6 & 1 & Issue 129 (two clocks) is open; fixes in PR 130\\
+Medium & 9 & 9 & 0 & PR 131, merged as PR 133\\
+Low & 6 & 6 & 0 & PR 134\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\ph{Later rounds (PR 135 and PR 143) and the 2--3 most important defects.}

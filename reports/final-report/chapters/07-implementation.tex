@@ -1,0 +1,88 @@
+\chapter{Implementation and Final Version}\label{ch:impl}
+\guide{Đỗ Huy}{What was built, how the team worked, and the state of version 1.0. A clear ``partial'' is better than a hidden gap. 3--5 pages.}
+
+\section{Features delivered}
+\guide{Đỗ Huy}{Must match Table~\ref{tab:usecases}. Check each row on the final APK.}
+\begin{table}[H]
+\caption{Features in version 1.0}\label{tab:features}
+\begin{tabularx}{\linewidth}{lLcP{5cm}}
+\toprule
+\textbf{ID} & \textbf{Feature} & \textbf{Priority} & \textbf{Status}\\
+\midrule
+F1 & Weekly plan built on the phone, rearranged by Gemini & Must & Done\\
+F2 & Workout with sets, rest timer, pause and resume & Must & Done\\
+F3 & Camera counting for squat, biceps curl, lateral raise, push-up and glute bridge & Must & Done; no form feedback\\
+F4 & Pain stop, and a lighter next week & Must & Done\\
+F5 & Check-in with effort, discomfort and notes & Must & Done\\
+F6 & Reminders and weekly rhythm & Should & Done\\
+F7 & History, recaps and insights & Should & Done\\
+F8 & Avatar strength level & Should & Partial: the look does not change\\
+F9 & Steps from Health Connect, outdoor activities & Could & Done\\
+F10 & Account and backup & Could & \ph{update on 4 January}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Development process}\label{sec:process}
+\guide{Đỗ Huy}{Dates come from the commit history. Add one honest lesson per period. Facts: 111 merged pull requests and 30 issues on 28 December 2026; CI runs type checks and tests on every pull request that touches the app or the backend, and builds an APK. Take the board screenshot from the GitHub issue list.}
+\begin{table}[H]
+\caption{Sprint summary}\label{tab:sprints}
+\begin{tabularx}{\linewidth}{cP{2.8cm}LL}
+\toprule
+\textbf{Sprint} & \textbf{Dates} & \textbf{Goal and delivered} & \textbf{Lesson / change}\\
+\midrule
+1 & 22--28 Oct & Plan generator proof of concept, HTML prototype & \ph{\dots}\\ \addlinespace
+2 & 14--25 Nov & React Native app, shared data contract, first version of every module, squat counter & \ph{\dots}\\ \addlinespace
+3 & 28 Nov--5 Dec & MVP: camera in the workout, Gemini backend, plan that follows the check-in, first QA run & \ph{\dots}\\ \addlinespace
+4 & 15--27 Dec & Fixes, user study, demo, report & \ph{\dots}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\begin{figure}[H]\centering\figph{Screenshot of the GitHub issues or project board near the end of the project}
+\caption{Team board}\label{fig:board}\end{figure}
+
+\section{Repository and how to run}
+The code is at \url{\repourl}, release tag \releasetag{} \ph{create the tag on 4 January}. The quickest way to try the app is to install the APK that GitHub Actions builds for every change to \texttt{main}.
+\begin{lstlisting}[language=bash,caption={How to run the product locally}]
+git clone https://github.com/NewFace819/FitLens.git
+cd FitLens/mobile
+npm ci
+npm run android        # needs the Android SDK and JDK 17
+
+cd ../backend          # optional, only for the AI week
+pip install -r requirements-dev.txt
+cp .env.example .env   # add your own Gemini key
+uvicorn app.main:app --reload
+\end{lstlisting}
+\begin{lstlisting}[caption={Repository structure (shortened)}]
+mobile/      Android app: src/modules (logic, one owner each), src/screens, src/ui
+prototype/   HTML prototype; its workout and plan rules are shared with the app
+backend/     FastAPI service with one job: ask Gemini to arrange a safe week
+poc/         proofs of concept: plan generator, squat counter
+docs/        architecture, data contract, module designs
+.github/     tests and APK build on GitHub Actions
+\end{lstlisting}
+
+\section{Known limitations}
+\begin{itemize}
+  \item The camera counts repetitions and does not judge form. \ph{effect on users}
+  \item The APK is signed with the debug key, so it is for testing and not for a store.
+  \item \ph{\dots}
+\end{itemize}
+
+\section{Team contributions}
+\guide{everyone}{Fill in your own row. The percentages must match the cover page and the repository history. Merged pull requests on 28 December: Tu 39, Hải 37, Thông 15, Đức Huy 13, Đỗ Huy 7. The count alone does not show the size of the work, so describe it.}
+\begin{table}[H]
+\caption{Individual contributions}\label{tab:contributions}
+\begin{tabularx}{\linewidth}{P{3.6cm}Lc}
+\toprule
+\textbf{Member} & \textbf{Main work (with evidence: PRs, issues)} & \textbf{\%}\\
+\midrule
+\vn{Võ Thanh Hải} & \ph{\dots} & \ph{\ }\\
+\vn{Từ Hoàng Anh} & \ph{\dots} & \ph{\ }\\
+\vn{Đỗ Gia Huy} & \ph{\dots} & \ph{\ }\\
+\vn{Nguyễn Phạm Đức Huy} & \ph{\dots} & \ph{\ }\\
+\vn{Võ Bá Thông} & \ph{\dots} & \ph{\ }\\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,0 +1,31 @@
+% Working page for the team. It disappears with \showguidefalse in main.tex.
+\chapter*{Who writes what (hidden when submitting)}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{2.7cm}Lr@{}}
+  \toprule
+  \textbf{Writer} & \textbf{Parts} & \textbf{Pages} \\
+  \midrule
+  \vn{Võ Bá Thông} & Chapter~\ref{ch:intro} Introduction; Chapter~\ref{ch:req} Requirements and Analysis, with the use-case diagram & 7--10 \\ \addlinespace
+  \vn{Võ Thanh Hải} & Chapter~\ref{ch:design} System Design, with the class diagram; Chapter~\ref{ch:data} Data Storage and Management; Sections~\ref{sec:latency} and~\ref{sec:aiquality}; Appendix~\ref{app:prompts}; the abstract; the final build & 9--13 \\ \addlinespace
+  \vn{Nguyễn Phạm Đức Huy} & Chapter~\ref{ch:security} Security and Privacy; Section~\ref{sec:defects} Defects; Section~\ref{sec:redteam} Security evaluation; Section~\ref{sec:reliability} Reliability; Chapter~\ref{ch:conclusion} Conclusion & 6--9 \\ \addlinespace
+  \vn{Đỗ Gia Huy} & Chapter~\ref{ch:ui} UI/UX Design; Chapter~\ref{ch:impl} Implementation and Final Version & 7--11 \\ \addlinespace
+  \vn{Từ Hoàng Anh} & Chapter~\ref{ch:testing} Testing; the rest of Chapter~\ref{ch:eval} Evaluation; Appendices~\ref{app:survey} and~\ref{app:tests} & 8--12 \\ \addlinespace
+  Everyone & Your row in Table~\ref{tab:contributions}, one or two lessons in Section~\ref{sec:lessons}, your row in Appendix~\ref{app:ai} & 1 \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Dates:} draft pushed by Saturday 2 January, everyone reads the whole report on Sunday 3 January, final fixes on Monday 4 January, submission on Tuesday 5 January 2027.
+
+\textbf{Working rules}
+\begin{itemize}
+  \item One chapter is one file in \texttt{chapters/} or \texttt{appendices/}. Edit only your own parts.
+  \item Blue boxes say what to write. Red text in brackets, \verb|\ph{...}|, is a missing text or number. Replace all of it.
+  \item Black text in the tables was checked against the code or GitHub on 28 December 2026. Correct it if it is wrong.
+  \item Every number needs a source: a script, a test run or the study data. Raw data goes in \texttt{docs/evaluation/}. If something was not measured, write that it was not measured.
+  \item Keep the chain visible: pain point (P) $\rightarrow$ use case (UC) $\rightarrow$ requirement (FR, NFR) $\rightarrow$ test case (TC). The use-case IDs in Table~\ref{tab:usecases} are shared by all chapters, so do not renumber them.
+  \item The repository is \textbf{public}. Never commit student IDs, names or contact details of testers, or keys. Send your student ID to \vn{Hải} in a private message; the IDs are added to the final PDF only.
+  \item Describe what the app on \texttt{main} does. Plans go in Section~\ref{sec:future}.
+\end{itemize}
+\clearpage

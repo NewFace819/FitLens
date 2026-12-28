@@ -1,0 +1,17 @@
+\chapter{System Design}\label{ch:design}
+\guide{Hải}{Being written from \texttt{drafts/plan-generation.tex}. Every diagram shows the final design and is followed by 2--4 sentences. 5--7 pages.}
+
+\section{Architecture overview}
+\begin{figure}[H]\centering\figph{Architecture: app, on-device camera, storage, backend; Gemini, Health Connect and map tiles marked as external}\caption{Architecture of FitLens}\label{fig:arch}\end{figure}
+\section{User workflow pipeline}
+\begin{figure}[H]\centering\figph{Swimlanes of UC-01 with the points where something can fail}\caption{Workflow pipeline for UC-01}\label{fig:pipeline}\end{figure}
+\section{Class diagram}\label{sec:class}
+\begin{figure}[H]\centering\figph[6cm]{UML class diagram of the core domain}\caption{Class diagram of the core domain}\label{fig:class}\end{figure}
+\section{Sequence diagram of the main use case}
+\begin{figure}[H]\centering\figph{UML sequence diagram of UC-01 with the fallback path}\caption{Sequence diagram for UC-01}\label{fig:sequence}\end{figure}
+\section{AI component design}\label{sec:ai}
+\ph{Contracts of the two AI parts: Gemini for the week and MediaPipe for the camera.}
+\section{Technology stack}
+\ph{Table: layer, choice, why.}
+\section{Design changes since the midterm}\label{sec:changes}
+\ph{What changed from the blueprint, and why.}

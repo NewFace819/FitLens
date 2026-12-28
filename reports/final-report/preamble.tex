@@ -1,0 +1,96 @@
+% Look of the lecturer's CSC10014 template (CSC10014_Final_Report_Overleaf_2.pdf), rebuilt because we only have the PDF.
+% Writers do not need to edit this file.
+\usepackage[T5,T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}                 % monospace and maths
+\usepackage{tgtermes}                % body text
+\usepackage{tgheros}                 % headings
+\usepackage{textcomp}
+\usepackage{microtype}
+\usepackage[a4paper,left=3cm,right=2cm,top=2.5cm,bottom=2.5cm,headheight=16pt]{geometry}
+\usepackage{setspace}\setstretch{1.2}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array,longtable,multirow}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric,shapes.multipart}
+\usepackage{etoolbox}
+\usepackage[nottoc]{tocbibind}
+\usepackage[hidelinks,unicode]{hyperref}
+
+\newcommand{\vn}[1]{{\fontencoding{T5}\selectfont #1}}   % Vietnamese text
+
+\definecolor{hcmus}{RGB}{13,37,155}
+\definecolor{hcmuslight}{RGB}{237,241,254}
+\definecolor{phred}{RGB}{190,35,35}
+\definecolor{okgreen}{RGB}{0,125,120}
+\definecolor{warnorange}{RGB}{235,125,0}
+
+% ---- Headings, header and footer ----
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{hcmus}}{\large CHAPTER \thechapter}{10pt}{\LARGE}[\vspace{4pt}{\color{hcmus}\titlerule}]
+\titleformat{name=\chapter,numberless}[block]{\sffamily\bfseries\color{hcmus}\LARGE}{}{0pt}{}[\vspace{4pt}{\color{hcmus}\titlerule}]
+\titlespacing*{\chapter}{0pt}{10pt}{22pt}
+\titleformat{\section}{\sffamily\bfseries\large\color{hcmus}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\sffamily\bfseries\normalsize}{\thesubsection}{0.6em}{}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small CSC10014 -- Computational Thinking}
+\fancyhead[R]{\sffamily\small \teamname\ -- \projectname}
+\fancyfoot[L]{\sffamily\small University of Science, VNU-HCM \textbullet\ Faculty of Information Technology}
+\fancyfoot[R]{\sffamily\small\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\sffamily\small\thepage}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}}
+
+% ---- Tables, lists, figures ----
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.2}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{2em}
+\captionsetup[table]{position=top}
+\newcommand{\shot}[2][\linewidth]{\includegraphics[width=#1]{figures/screens/#2}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{hcmuslight!60},frame=single,rulecolor=\color{hcmuslight},
+  keywordstyle=\color{hcmus},commentstyle=\color{gray}\itshape,stringstyle=\color{okgreen},
+  breaklines=true,breakindent=10pt,columns=fullflexible,keepspaces=true,showstringspaces=false,captionpos=t,aboveskip=6pt,belowskip=8pt}
+
+% ---- Draft helpers. The switches are in main.tex; nothing below may be left in the submitted PDF. ----
+\newif\ifshowguide
+\newcommand{\ph}[1]{\textcolor{phred}{[#1]}}                    % missing text or number
+\newtcolorbox{guidebox}[1]{breakable,colback=hcmuslight,colframe=hcmus,boxrule=0.4pt,leftrule=3pt,arc=1.5pt,
+  fonttitle=\sffamily\bfseries\footnotesize,title={\vn{#1} -- hidden when submitting},fontupper=\fontencoding{T5}\sffamily\footnotesize,
+  left=6pt,right=6pt,top=3pt,bottom=3pt,before skip=8pt,after skip=8pt}
+\newcommand{\guide}[2]{\ifshowguide\begin{guidebox}{For #1}#2\end{guidebox}\fi}   % \guide{writer}{what to write}
+\newcommand{\figph}[2][4.2cm]{\begin{tcolorbox}[colback=hcmuslight,colframe=hcmus,boxrule=0.4pt,sharp corners,height=#1,width=0.93\linewidth,valign=center,halign=center,fontupper=\sffamily\small]
+  \textcolor{hcmus}{\textbf{FIGURE PLACEHOLDER}}\\[4pt]\textcolor{phred}{#2}\end{tcolorbox}}
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{Pass}}}
+\newcommand{\fail}{\textcolor{phred}{\textbf{Fail}}}
+\newcommand{\blocked}{\textcolor{warnorange}{\textbf{Blocked}}}
+\newcommand{\met}{\textcolor{okgreen}{\textbf{Met}}}
+\newcommand{\notmet}{\textcolor{phred}{\textbf{Not met}}}
+\newcommand{\notmeasured}{\textcolor{warnorange}{\textbf{Not measured}}}
+
+% ---- Diagram styles ----
+\tikzset{
+  every picture/.style={font=\sffamily\footnotesize},
+  flow/.style={-{Stealth[length=2mm]},semithick},
+  lab/.style={fill=white,inner sep=1.5pt,align=center,font=\sffamily\scriptsize},
+  comp/.style={draw=hcmus,fill=white,rounded corners=2pt,align=center,inner sep=5pt},
+  ext/.style={comp,draw=gray,dashed,fill=gray!8},
+  zone/.style={draw=hcmus!60,fill=hcmuslight,rounded corners=4pt},
+  umlclass/.style={draw=hcmus,fill=white,rectangle split,rectangle split parts=3,rectangle split part fill={hcmuslight,white,white},align=left,inner sep=3pt,font=\sffamily\scriptsize},
+  entity/.style={draw=hcmus,fill=white,rectangle split,rectangle split parts=2,rectangle split part fill={hcmuslight,white},align=left,inner sep=3pt,font=\sffamily\scriptsize},
+}
