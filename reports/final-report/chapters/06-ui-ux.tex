@@ -1,0 +1,67 @@
+\chapter{UI/UX Design}\label{ch:ui}
+\guide{Đỗ Huy}{How the interface went from sketch to final version, and why. Each screenshot gets 1--3 sentences on what the user does there. 4--6 pages, mostly figures.
+
+\textbf{Take new screenshots on the final build.} The ones below come from early December: the set table still shows ``SE T'' and the reminder says 6:30 PM, and both were fixed in PR 134. Keep the same file names in \texttt{figures/screens/} and nothing else has to change. Use made-up data, and ask the person in the camera picture for permission.}
+
+\section{Design principles}
+\guide{Đỗ Huy}{3--5 principles tied to our users. Candidates: one main action per screen; plain words instead of jargon; no blame for a missed day; the pain button is always visible; ask for a permission only after showing why.}
+\ph{Principles, each with one example screen.}
+
+\section{User flow}
+\begin{figure}[H]\centering\figph{Screen flow: Welcome $\rightarrow$ Home $\rightarrow$ Build my week $\rightarrow$ Workout ($\leftrightarrow$ Camera) $\rightarrow$ Check-in $\rightarrow$ Recap / History; Insights and Rhythm from Home}
+\caption{Screen flow}\label{fig:screenflow}\end{figure}
+
+\section{From sketch to final version}
+\begin{figure}[H]\centering
+\begin{subfigure}{0.23\linewidth}\shot{proto-builder}\caption{Prototype, October}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{build-week}\caption{Final version}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{proto-camera}\caption{Prototype, October}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{camera-live}\caption{Final version}\end{subfigure}
+\caption{Build my week (a, b) and the camera (c, d): from prototype to final version}\label{fig:sketch}
+\end{figure}
+\ph{What changed and why. For example, the builder went from three steps to one scrolling sheet, and the camera went from a drawing that promised form feedback to a live count.}
+
+\section{Final screens}
+\begin{figure}[H]\centering
+\begin{subfigure}{0.23\linewidth}\shot{welcome}\caption{Welcome}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{health}\caption{Health data}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{nudge}\caption{Reminders}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{home-empty}\caption{Home, day 1}\end{subfigure}
+\caption{First start}\label{fig:firststart}
+\end{figure}
+\ph{What the user does here.}
+\begin{figure}[H]\centering
+\begin{subfigure}{0.23\linewidth}\shot{plan-week}\caption{Weekly plan}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{workout}\caption{Workout}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{rest}\caption{Rest timer}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{camera-set}\caption{Count from camera}\end{subfigure}
+\caption{Planning and training}\label{fig:training}
+\end{figure}
+\ph{What the user does here.}
+\begin{figure}[H]\centering
+\begin{subfigure}{0.23\linewidth}\shot{checkin-body}\caption{Check-in}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{history}\caption{History}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{rhythm}\caption{Weekly rhythm}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{insights}\caption{Insights}\end{subfigure}
+\caption{After training}\label{fig:after}
+\end{figure}
+\ph{What the user does here.}
+
+\section{Design iterations from feedback}
+\guide{Đỗ Huy}{Only real findings, each with its source: the user study (ask Tu) or a pull request.}
+\begin{table}[H]
+\caption{UX changes made from feedback}\label{tab:uxchanges}
+\begin{tabularx}{\linewidth}{LLL}
+\toprule
+\textbf{Finding (source)} & \textbf{Change} & \textbf{Result}\\
+\midrule
+Bodyweight sets could not be completed without typing 0 kg (PR 100) & An empty weight counts as bodyweight & \ph{\dots}\\ \addlinespace
+The set table broke on small phones (PR 135) & Narrower boxes below 400 dp & Checked on an emulator\\ \addlinespace
+One of 8 testers wanted the pain button to be easier to find (user study) & \ph{changed or not?} & \ph{\dots}\\ \addlinespace
+\ph{\dots} & \ph{\dots} & \ph{\dots}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Accessibility and responsiveness}
+\ph{Font sizes, contrast, screen readers, small phones, English only, what the user sees while the AI is working. Known problem: with large system text the strength line on Home is cut off (issue 137, open).}

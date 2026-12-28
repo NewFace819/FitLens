@@ -1,0 +1,88 @@
+\chapter{Introduction}\label{ch:intro}
+\guide{Thông}{Whose problem is this, what exactly hurts, and how will we know the product helped? Start from the user, not from the model. 3--4 pages for the whole chapter.}
+
+\section{Background and motivation}
+\guide{Thông}{2--3 short paragraphs: how students train today, and why that is a problem now. At least one number from a real source, cited with \texttt{\textbackslash cite\{key\}} and added to \texttt{references.bib}. Our pitch named three barriers: cost, not knowing where to start, and plans that ignore an injury.}
+\ph{How students train today without a trainer.}
+
+\ph{Why it is worth solving, with a number and a source.}
+
+\section{Target users}
+\guide{Thông}{Be specific about the primary group. Say how many people we talked to and how. If we did no interviews before building, say so.}
+\begin{table}[H]
+\caption{Target user groups}\label{tab:users}
+\begin{tabularx}{\linewidth}{lLL}
+\toprule
+\textbf{Group} & \textbf{Who they are} & \textbf{What they need from FitLens}\\
+\midrule
+Primary & \ph{e.g.\ first-year university students, beginners, training at home without equipment} & \ph{a plan that fits their time and body, and help to keep going}\\
+Secondary & \ph{e.g.\ students who already train and want to keep a record} & \ph{\dots}\\
+Other stakeholder & \ph{\dots} & \ph{\dots}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\ph{How we learned about these users: N interviews, a survey of N people, or not done.}
+
+\section{Pain points}
+\guide{Thông}{3--5 pain points in the user's words, each with evidence. A pain point is something the user lives through, not a missing feature. The IDs below are used in Chapter~\ref{ch:req}.}
+\begin{table}[H]
+\caption{Pain points and evidence}\label{tab:pains}
+\begin{tabularx}{\linewidth}{lLLc}
+\toprule
+\textbf{ID} & \textbf{Pain point (in the user's words)} & \textbf{Evidence} & \textbf{Severity}\\
+\midrule
+P1 & \ph{I can't pay for a trainer, and I don't know what to do this week} & \ph{source} & \ph{High}\\
+P2 & \ph{Plans on the internet ignore the knee that hurts} & \ph{source} & \ph{High}\\
+P3 & \ph{I lose count, and nobody tells me whether I finished the set} & \ph{source} & \ph{Medium}\\
+P4 & \ph{I start well and stop after two weeks} & \ph{source} & \ph{High}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Problem statement}
+\begin{tcolorbox}[colback=white,colframe=hcmus,boxrule=0.5pt,arc=1.5pt]
+\ph{\textup{[User] needs a way to [job] because [pain], which today costs [measurable cost]. We will know we succeeded when [metric] improves from [baseline] to [target].}}
+\end{tcolorbox}
+
+\section{Proposed solution at a glance}
+\guide{Thông}{One paragraph from the user's point of view, and what makes FitLens more than a chatbot: it plans, counts, reminds and changes next week. Figure~\ref{fig:glance} is ready to use.}
+\ph{What FitLens does, in the user's words.}
+\begin{figure}[H]\centering
+\begin{subfigure}{0.23\linewidth}\shot{plan-ai}\caption{Plan a safe week}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{camera-live}\caption{Count repetitions}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{checkin}\caption{Check in}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\shot{home-after}\caption{Keep going}\end{subfigure}
+\caption{FitLens at a glance: one training week in four steps}\label{fig:glance}
+\end{figure}
+
+\section{Goals and success criteria}
+\guide{Thông}{Every goal has a metric, a baseline and a target. Chapter~\ref{ch:eval} checks them. G2 to G6 use the course targets. If a target was only written down after the user study, say so.}
+\begin{table}[H]
+\caption{Goals, metrics and targets}\label{tab:goals}
+\begin{tabularx}{\linewidth}{lLLcc}
+\toprule
+\textbf{ID} & \textbf{Goal} & \textbf{Metric} & \textbf{Baseline} & \textbf{Target}\\
+\midrule
+G1 & Never plan an exercise that loads an area to avoid & unsafe sessions over all profiles & -- & $0$\\
+G2 & A beginner can use it alone & tasks finished without help & -- & $\geq 80\%$\\
+G3 & Easy to use & SUS score & -- & $\geq 68$\\
+G4 & Count repetitions correctly & mean error per set of 10 & -- & $\leq 1$\\
+G5 & Responsive & p95 latency of an AI week & -- & $< 3$ s\\
+G6 & Hard to misuse & red-team block rate & -- & $\geq 90\%$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Scope and non-goals}
+\textbf{In scope:} \ph{planning, training, camera counting, check-in, reminders, progress.}
+
+\textbf{Non-goals (v1.0):}
+\begin{itemize}
+  \item Nutrition and a chat with the trainer. The team dropped both on 14 November 2026. \ph{reason}
+  \item Judging exercise form. The camera counts repetitions only. \ph{reason}
+  \item iOS. The app is Android only since 14 November 2026. \ph{reason}
+  \item Medical advice or diagnosis. \ph{reason}
+\end{itemize}
+
+\section{Report structure}
+\ph{One short paragraph, written last.}

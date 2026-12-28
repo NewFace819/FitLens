@@ -1,0 +1,126 @@
+\chapter{Requirements and Analysis}\label{ch:req}
+\guide{Thông}{Turn the problem into things the system must do. Keep the chain visible: pain point $\rightarrow$ use case $\rightarrow$ requirement $\rightarrow$ test case. 4--6 pages.}
+
+\section{Personas and user journey}
+\guide{Thông}{One persona table and one journey map of training \emph{without} FitLens, with the painful steps marked. Linh comes from our pitch. Say honestly whether Linh is based on interviews or is a made-up example.}
+\begin{table}[H]
+\caption{Persona: Linh}\label{tab:persona}
+\begin{tabularx}{\linewidth}{P{3.2cm}L}
+\toprule
+Name, role & Linh, first-year university student, complete beginner\\
+Goals & \ph{\dots}\\
+Frustrations & A sore knee that general plans ignore; \ph{\dots}\\
+Tech comfort & \ph{\dots}\\
+Quote & \ph{only if it comes from a real interview}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\begin{figure}[H]\centering\figph{Journey map: Linh tries to train for a week without FitLens, with time per step and pain points P1--P4}
+\caption{Journey map: starting to train today}\label{fig:journey}\end{figure}
+
+\section{Stakeholders and actors}
+\guide{Thông}{Actors are outside the system. Our database, our backend and Gemini are \emph{not} actors.}
+\begin{table}[H]
+\caption{Actors}\label{tab:actors}
+\begin{tabularx}{\linewidth}{llL}
+\toprule
+\textbf{Actor} & \textbf{Type} & \textbf{Goals with the system}\\
+\midrule
+Student & Human, primary & \ph{\dots}\\
+Health Connect & External system & Gives daily steps, height and weight when the user allows it\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Use-case diagram}
+\guide{Thông}{One UML diagram of the \textbf{final} version (draw.io or PlantUML, exported as PDF or PNG to \texttt{figures/}). \texttt{docs/USE\_CASE\_DIAGRAM.md} is out of date: remove nutrition and chat. Use the names in Table~\ref{tab:usecases}. \guillemotleft include\guillemotright{} points to the included part, \guillemotleft extend\guillemotright{} points to the base use case. Example: UC-04 Report pain extends UC-02 Train a session.}
+\begin{figure}[H]\centering\figph[7cm]{UML use-case diagram: system boundary, Student and Health Connect outside it, UC-01 to UC-12}
+\caption{Use-case diagram of FitLens}\label{fig:usecase}\end{figure}
+
+\section{Use-case catalogue}
+\guide{Thông}{The names and statuses were checked against the code. The priorities are a proposal: change them if the team disagrees, but keep the IDs.}
+\begin{table}[H]
+\caption{Use-case catalogue}\label{tab:usecases}
+\begin{tabularx}{\linewidth}{lLlcP{4.6cm}}
+\toprule
+\textbf{ID} & \textbf{Use case} & \textbf{Actor} & \textbf{Priority} & \textbf{Status in v1.0}\\
+\midrule
+UC-01 & Build a weekly plan & Student & Must & Done\\
+UC-02 & Train a session & Student & Must & Done\\
+UC-03 & Count repetitions by camera & Student & Must & Done for 5 movements; does not judge form\\
+UC-04 & Report pain & Student & Must & Done\\
+UC-05 & Check in after a session & Student & Must & Done\\
+UC-06 & Set up a profile & Student & Must & Done\\
+UC-07 & Receive reminders & Student & Should & Done\\
+UC-08 & Manage workouts and schedule & Student & Should & Done\\
+UC-09 & Review progress & Student & Should & Done\\
+UC-10 & Grow the avatar & Student & Should & Partial: the level grows, the look does not change\\
+UC-11 & Record an outdoor activity & Student & Could & Done\\
+UC-12 & Back up data with an account & Student & Could & \ph{In progress; update on 4 January}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Use-case specifications}
+\guide{Thông}{Full specifications for UC-01, UC-02 with UC-04, and UC-05. The alternative flows become test scenarios in Chapter~\ref{ch:testing}. UC-01 below shows the expected depth.}
+\begin{table}[H]
+\caption{Use-case specification UC-01: Build a weekly plan}\label{tab:uc01}
+\begin{tabularx}{\linewidth}{P{3cm}L}
+\toprule
+ID and name & UC-01 Build a weekly plan\\
+Primary actor & Student\\
+Preconditions & None. The app works without an account or a network.\\
+Trigger & The student opens Plan and taps \emph{Build my week}.\\
+Main flow & 1.~The student answers questions about goal, level, days, minutes, training time, equipment and areas to avoid. 2.~The phone builds a safe week and shows it. 3.~The backend asks Gemini to rearrange that week, and the app shows the new order with reasons. 4.~The student accepts the plan, and the sessions appear in the calendar.\\
+Alternative flows & 2a.~No safe week exists: the app says so and adds nothing. 2b.~Some days are already over: fewer sessions are planned, and the app says how many are missing. 3a.~No network, a slow or busy model, or an answer that fails a check: the week from step~2 stays.\\
+Postconditions & The week is saved on the phone.\\
+Related pain & P1, P2\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\ph{Tables for UC-02 with UC-04, and for UC-05.}
+
+\section{Functional requirements}
+\begin{table}[H]
+\caption{Functional requirements}\label{tab:fr}
+\begin{tabularx}{\linewidth}{lLlc}
+\toprule
+\textbf{ID} & \textbf{The system shall\dots} & \textbf{Use case} & \textbf{Priority}\\
+\midrule
+FR-01 & plan only workouts that need no missing equipment and load no area to avoid & UC-01 & Must\\
+FR-02 & build a week without a network & UC-01 & Must\\
+FR-03 & keep the week built on the phone when the AI answer is missing, late or invalid & UC-01 & Must\\
+FR-04 & save a running workout so that it can be resumed after the app is closed & UC-02 & Must\\
+FR-05 & count one repetition per full movement without storing or sending video & UC-03 & Must\\
+FR-06 & stop the session when the student reports pain, and avoid that area in the next week & UC-04 & Must\\
+FR-07 & plan a lighter week after a week rated 8 or more on average & UC-05 & Must\\
+FR-08 & \ph{reminders} & UC-07 & Should\\
+FR-09 & \ph{\dots} & \ph{\ } & \ph{\ }\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Non-functional requirements}
+\guide{Thông}{Every line must be measurable, because Chapter~\ref{ch:eval} checks it. ISO/IEC 25010:2023 \cite{iso25010} is the checklist.}
+\begin{table}[H]
+\caption{Non-functional requirements}\label{tab:nfr}
+\begin{tabularx}{\linewidth}{lP{3cm}Ll}
+\toprule
+\textbf{ID} & \textbf{Quality} & \textbf{Requirement (measurable)} & \textbf{Checked in}\\
+\midrule
+NFR-01 & Performance & p95 below 3 s for an AI week & Section~\ref{sec:latency}\\
+NFR-02 & Interaction capability & SUS $\geq 68$ with 8 testers & Section~\ref{sec:ux}\\
+NFR-03 & Security & no name, email or free text can reach the AI service & Section~\ref{sec:redteam}\\
+NFR-04 & Reliability & \ph{e.g.\ no crash during the user study} & Section~\ref{sec:reliability}\\
+NFR-05 & Safety & 0 unsafe sessions over all profiles & Section~\ref{sec:aiquality}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Acceptance criteria}
+\guide{Thông}{1--3 criteria for each Must use case. Each one becomes at least one test case, so agree on the list with Tu.}
+\begin{itemize}
+  \item \textbf{AC-01 (UC-01):} \emph{Given} a student who avoids the knees, \emph{when} a week is built, \emph{then} no session contains an exercise that loads the knees.
+  \item \textbf{AC-02 (UC-01):} \emph{Given} a phone without a network, \emph{when} the student taps \emph{Preview}, \emph{then} a week is still shown.
+  \item \textbf{AC-03 (UC-02):} \emph{Given} \ph{\dots}, \emph{when} \ph{\dots}, \emph{then} \ph{\dots}.
+\end{itemize}

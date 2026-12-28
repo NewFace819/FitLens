@@ -1,73 +1,43 @@
-% FitLens final report. Build:  latexmk -pdf main.tex   (or run pdflatex main.tex twice)
-\documentclass[11pt,a4paper]{article}
+% FitLens final report, on the CSC10014 template.
+% Build:  latexmk -pdf main.tex     (Overleaf: upload this folder, compiler pdfLaTeX)
+\documentclass[12pt,a4paper,oneside]{report}
+\input{preamble}
+\input{info}
 
-\usepackage[T5]{fontenc}          % Vietnamese names, works with pdfLaTeX
-\usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage[margin=2.5cm]{geometry}
-\usepackage{microtype}
-\usepackage{amsmath,amssymb}
-\usepackage{booktabs,tabularx,array}
-\usepackage{enumitem}
-\usepackage{graphicx}
-\usepackage{xcolor}
-\usepackage{caption}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning}
-\usepackage[hidelinks]{hyperref}
-
-\captionsetup{font=small,labelfont=bf}
-\setlist{itemsep=2pt,topsep=4pt}
-\setlength{\parskip}{4pt}
-\newcolumntype{L}{>{\raggedright\arraybackslash}X}
-
-% Draft helpers. Before submitting, no \lead, outline or \pending should be left in sections/,
-% and the \input of assignments below should be removed.
-% \lead{who}{pages} marks an unwritten section; the outline lists what to write. Replace both with text.
-\newcommand{\lead}[2]{\par\noindent\textcolor{blue!60!black}{\textbf{#1}, about #2 pages}\par}
-\newenvironment{outline}{\begin{itemize}[leftmargin=1.4em]\color{black!65}}{\end{itemize}}
-\newcommand{\pending}[1]{\textcolor{red!70!black}{[\textit{#1}]}}
-
-\title{FitLens: An AI Virtual Personal Trainer\\for Students\\[6pt]
-  \large Final Project Report}
-\author{\begin{tabular}{c}
-  Group 01, CSC10014 Computational Thinking\\[6pt]
-  Võ Thanh Hải, Từ Hoàng Anh, Đỗ Gia Huy,\\
-  Nguyễn Phạm Đức Huy, Võ Bá Thông\\[4pt]
-  \pending{check names, add student IDs}
-\end{tabular}}
-\date{Faculty of Information Technology, University of Science, VNU-HCM\\December 2026}
-
-% Compact table of contents that fits under the title (sections only; use 2 to list subsections).
-\setcounter{tocdepth}{1}
-\makeatletter
-\renewcommand*\l@section[2]{\addpenalty{-\@highpenalty}\vskip 4pt
-  {\bfseries\@dottedtocline{1}{0em}{2em}{#1}{#2}}}
-\renewcommand*\l@subsection{\@dottedtocline{2}{2em}{2.6em}}
-\makeatother
+\showguidetrue      % BEFORE SUBMITTING: change to \showguidefalse
+\hypersetup{pdftitle={FitLens -- Final Project Report},pdfauthor={Team 01, CSC10014}}
 
 \begin{document}
-\maketitle
+\input{chapters/00-cover}
+
+\pagenumbering{roman}
+\input{chapters/00-abstract}
+\ifshowguide\input{chapters/00-assignments}\fi
 \tableofcontents
+\listoffigures
+\listoftables
 \clearpage
 
-\input{sections/assignments}
+\pagenumbering{arabic}
+\input{chapters/01-introduction}
+\input{chapters/02-requirements}
+\input{chapters/03-system-design}
+\input{chapters/04-data}
+\input{chapters/05-security}
+\input{chapters/06-ui-ux}
+\input{chapters/07-implementation}
+\input{chapters/08-testing}
+\input{chapters/09-evaluation}
+\input{chapters/10-conclusion}
 
-\input{sections/introduction}
-\input{sections/problem}
-\input{sections/system-overview}
-\input{sections/onboarding-insights}
-\input{sections/plan-generation}
-\input{sections/workouts-schedule}
-\input{sections/session-history}
-\input{sections/vision}
-\input{sections/checkin-reminders}
-\input{sections/home-avatar-activity}
-\input{sections/data-contract-process}
-\input{sections/safety-privacy}
-\input{sections/evaluation}
-\input{sections/limitations-roadmap}
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
 \appendix
-\input{sections/contributions}
-
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{hcmus}}{\large APPENDIX \thechapter}{10pt}{\LARGE}[\vspace{4pt}{\color{hcmus}\titlerule}]
+\input{appendices/a-survey}
+\input{appendices/b-test-cases}
+\input{appendices/c-prompts}
+\input{appendices/d-ai-use}
+\input{appendices/e-checklist}
 \end{document}

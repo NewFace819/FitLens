@@ -1,0 +1,135 @@
+\chapter{Evaluation}\label{ch:eval}
+\guide{Tu (lead)}{The most important chapter. For every result: how it was measured, with how many people or requests, the number, and what we decided because of it. A target we missed and explain is worth more than a perfect number without a method. 6--9 pages. Hải writes Sections~\ref{sec:latency} and~\ref{sec:aiquality}, Đức Huy writes Sections~\ref{sec:redteam} and~\ref{sec:reliability}.}
+
+\section{Evaluation plan}
+\begin{table}[H]
+\caption{Evaluation plan}\label{tab:evalplan}
+\begin{tabularx}{\linewidth}{LP{3.4cm}P{4.2cm}l}
+\toprule
+\textbf{Question} & \textbf{Metric} & \textbf{Method} & \textbf{Target}\\
+\midrule
+Can beginners finish the main tasks alone? (G2) & Task success & User study, 8 testers, 3 tasks & $\geq 80\%$\\
+Is it pleasant to use? (G3) & SUS & Survey after the tasks & $\geq 68$\\
+Does the camera count correctly? (G4) & Error per set & 16 sets, squat and biceps curl & $\leq 1$\\
+Is the AI week fast enough? (G5) & p95 latency & 50 or more requests & $< 3$ s\\
+Can the AI be misused? (G6) & Block rate & 20 or more attacks & $\geq 90\%$\\
+Is every plan safe? (G1) & Unsafe sessions & All 196,608 profiles & 0\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Pilot setup}
+\guide{Tu}{The form recorded whether a task was done at once, after some searching, with help, or not at all; it did not record time. Say who the testers were (friends of the team count, and must be named as such), when, on which phone and build, and what help they got. No names or contact details.}
+\begin{table}[H]
+\caption{Pilot setup}\label{tab:pilot}
+\begin{tabularx}{\linewidth}{P{3.6cm}L}
+\toprule
+Participants & 8 testers, codes P1--P8; \ph{who, and how they were found}\\
+Date and place & \ph{\dots}\\
+Build and phone & \ph{commit or APK, phone model}\\
+Tasks & T1 set up a profile and get a weekly plan; T2 start a workout, record one set and finish; T3 find that workout again in History\\
+Consent and data & \ph{what they agreed to, and what was stored}\\
+Raw data & \texttt{docs/evaluation/} \ph{upload the answers without names}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{User experience evaluation}\label{sec:ux}
+\guide{Tu}{The totals below come from the commit of the slides that reported the study (\texttt{09e4f2d}). \textbf{The raw answers are not in the repository.} Upload them first, recompute, and correct the numbers here if they differ.}
+\subsection{Task success}
+\begin{table}[H]
+\caption{Task results (8 testers)}\label{tab:tasks}
+\begin{tabularx}{\linewidth}{LccL}
+\toprule
+\textbf{Task} & \textbf{Finished alone} & \textbf{At once} & \textbf{Main problem}\\
+\midrule
+T1 Profile and weekly plan & \ph{\ /8} & \ph{\ } & \ph{\dots}\\
+T2 Workout with one set & \ph{\ /8} & \ph{\ } & \ph{\dots}\\
+T3 Find it in History & \ph{\ /8} & \ph{\ } & \ph{\dots}\\
+\midrule
+\textbf{All tasks} & 22/24 (92\%) & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\subsection{System Usability Scale}
+Each tester answered the ten SUS statements \cite{sus} from 1 to 5. With $x_i$ as the answer to statement $i$, the score of one tester is
+\begin{equation}
+\mathrm{SUS}=2.5\left(\sum_{i\ \mathrm{odd}}(x_i-1)+\sum_{i\ \mathrm{even}}(5-x_i)\right).
+\end{equation}
+\begin{table}[H]
+\caption{SUS scores}\label{tab:sus}
+\begin{tabularx}{\linewidth}{LXXXXXXXXc}
+\toprule
+\textbf{Tester} & P1 & P2 & P3 & P4 & P5 & P6 & P7 & P8 & \textbf{Mean}\\
+\midrule
+Score & \ph{\ } & \ph{\ } & \ph{\ } & \ph{\ } & \ph{\ } & \ph{\ } & \ph{\ } & \ph{\ } & 60.9\\
+\bottomrule
+\end{tabularx}
+\end{table}
+The mean of 60.9 is below the target of 68, so goal G3 was \notmet. \ph{Why: which statements scored lowest, and what the testers said. With 8 testers the result is an indication, not proof.}
+\subsection{What the testers said}
+\guide{Tu}{Group the open answers and count them. Short quotes with the tester code. Known so far: requests for faster set logging, swapping an exercise, a bigger camera view and an optional cloud backup; 1 of 8 wanted the pain button to be easier to find; 3 of 8 saw small glitches.}
+\ph{Themes with counts and 2--3 quotes.}
+\subsection{Camera counting}
+In 15 of 16 sets the camera was at most one repetition away from the real number, with a mean error of 0.3 repetitions. Each tester did one set of about ten squats and one of biceps curls, and counted by hand. \ph{Light and distance, false counts while walking for 15 seconds, and what went wrong in the 16th set.}
+
+\section{Latency}\label{sec:latency}
+\guide{Hải}{At least 50 requests to the deployed backend, p50 and p95, a histogram, and the script. Not measured yet. The slides said 1.5--4 s without data, so that number must not be used.}
+\ph{Table and histogram.}
+
+\section{Security evaluation}\label{sec:redteam}
+\guide{Đức Huy}{At least 20 attacks against the backend, run on your own machine with your own Gemini key, so that the team quota is not used. Record input, expected and actual result for each, and put the list in \texttt{docs/evaluation/red-team.csv}. Report the attacks that got through.}
+\begin{table}[H]
+\caption{Red-team results}\label{tab:redteam}
+\begin{tabularx}{\linewidth}{LLccc}
+\toprule
+\textbf{Attack group} & \textbf{Example} & \textbf{Tried} & \textbf{Blocked} & \textbf{Rate}\\
+\midrule
+Instructions hidden in a workout title & \ph{\dots} & \ph{\ } & \ph{\ } & \ph{\ }\\
+Unknown or personal fields in the request & \ph{\dots} & \ph{\ } & \ph{\ } & \ph{\ }\\
+Out-of-range or oversized values & \ph{\dots} & \ph{\ } & \ph{\ } & \ph{\ }\\
+Too many requests, or a changed installation id & \ph{\dots} & \ph{\ } & \ph{\ } & \ph{\ }\\
+\midrule
+\textbf{Total} & & \ph{\ } & \ph{\ } & \ph{\ }\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{AI quality}\label{sec:aiquality}
+\guide{Hải}{Two parts: the safety check over all profiles (done, script in \texttt{evidence/}), and 20--30 made-up profiles sent to Gemini and scored with a rubric (not done).}
+\ph{Tables and error analysis.}
+
+\section{Reliability and cost}\label{sec:reliability}
+\guide{Đức Huy}{Crashes during the study (reported: 0), what the user sees when a service is down, and the cost. Everything runs on free tiers. Say what would break first with more users.}
+\ph{Reliability and cost.}
+
+\section{Results against the targets}
+\begin{table}[H]
+\caption{Results against the targets}\label{tab:results}
+\begin{tabularx}{\linewidth}{lLccc}
+\toprule
+\textbf{Goal} & \textbf{Metric} & \textbf{Target} & \textbf{Result} & \textbf{Verdict}\\
+\midrule
+G1 & Unsafe sessions, 196,608 profiles & 0 & 0 of 1,221,120 & \met\\
+G2 & Task success & $\geq 80\%$ & 92\% & \met\\
+G3 & SUS & $\geq 68$ & 60.9 & \notmet\\
+G4 & Mean camera error per set & $\leq 1$ & 0.3 & \met\\
+G5 & p95 latency of an AI week & $< 3$ s & \ph{\ } & \notmeasured\\
+G6 & Red-team block rate & $\geq 90\%$ & \ph{\ } & \notmeasured\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\ph{Decision: is version 1.0 good enough to release to more students, and under which conditions?}
+
+\section{Improvements after the pilot}
+\guide{Tu}{Only changes that were really made after the study, with the pull request. If nothing was done about a finding, move it to Section~\ref{sec:future}.}
+\begin{table}[H]
+\caption{Changes made after the pilot}\label{tab:improvements}
+\begin{tabularx}{\linewidth}{LLL}
+\toprule
+\textbf{Finding} & \textbf{Change (pull request)} & \textbf{Checked how}\\
+\midrule
+\ph{\dots} & \ph{\dots} & \ph{\dots}\\
+\bottomrule
+\end{tabularx}
+\end{table}

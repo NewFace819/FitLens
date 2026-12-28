@@ -1,0 +1,68 @@
+\chapter{Security and Privacy}\label{ch:security}
+\guide{Đức Huy}{State the level we claim and show evidence for every line. The attack \emph{results} go in Section~\ref{sec:redteam}. The data list is in Section~\ref{sec:inventory} (Hải), so refer to it instead of repeating it. 2--4 pages.}
+
+\section{Threats and misuse cases}
+\guide{Đức Huy}{Think of a curious friend with the phone, a caller who abuses our public endpoint, a leaked key, and the AI giving a wrong answer. Fill in impact and likelihood, and add what is still open.}
+\begin{table}[H]
+\caption{Threats and mitigations}\label{tab:threats}
+\begin{tabularx}{\linewidth}{LP{2.6cm}cL}
+\toprule
+\textbf{Threat} & \textbf{Impact} & \textbf{Likelihood} & \textbf{Mitigation}\\
+\midrule
+The Gemini key leaks through the APK or GitHub & \ph{\dots} & \ph{\ } & The key exists only on the server; \texttt{.env} is ignored by git; a pre-commit hook blocks known key formats\\ \addlinespace
+The AI plans an exercise that hurts the user & \ph{\dots} & \ph{\ } & Rules filter the workouts first; the server and the phone check every answer\\ \addlinespace
+Someone calls the public endpoint many times & \ph{\dots} & \ph{\ } & 6 requests per minute per IP, 3 AI weeks per installation and week, 500 Gemini calls per day. The counters are in memory, so they are best-effort\\ \addlinespace
+Personal data reaches the free AI service & \ph{\dots} & \ph{\ } & The request format rejects unknown fields and free text\\ \addlinespace
+Someone else opens the phone & \ph{\dots} & \ph{\ } & \ph{what protects the data, and what does not}\\ \addlinespace
+\ph{\dots} & \ph{\dots} & \ph{\ } & \ph{\dots}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Security level}
+\guide{Đức Huy}{Course levels: 1 Basic, 2 Standard, 3 Strong; the course target is 2. Tick only what we can prove. ``Login'' and ``own data only'' depend on the optional account (UC-12): if it is not on \texttt{main} by 4 January, write ``Not applicable: no accounts, data stays on the phone'' and explain the level honestly.}
+\begin{table}[H]
+\caption{Security checklist and evidence}\label{tab:seclevel}
+\begin{tabularx}{\linewidth}{cLcL}
+\toprule
+\textbf{Level} & \textbf{Requirement} & \textbf{Done} & \textbf{Evidence}\\
+\midrule
+1 & Secrets in environment variables, not in the repository & \ph{Yes} & \texttt{backend/.env.example}, \texttt{.githooks/pre-commit}\\
+1 & Login required for non-public pages & \ph{\ } & \ph{depends on UC-12}\\
+1 & HTTPS in deployment & \ph{Yes} & \url{https://fitlens-backend.vercel.app}\\
+2 & Users access only their own data & \ph{\ } & \ph{depends on UC-12}\\
+2 & Input validation (type, size, length) & \ph{Yes} & \texttt{backend/app/schemas.py}, \ph{test name}\\
+2 & Errors and security events are logged & \ph{\ } & \ph{\texttt{main.py} logs a spent budget, a failed model and an invalid plan: is that enough?}\\
+3 & Red-team block rate $\geq 90\%$ & \ph{\ } & Section~\ref{sec:redteam}\\
+3 & No personal data sent to free-tier AI APIs & \ph{\ } & \ph{the areas to avoid hint at health: discuss}\\
+3 & Audit log of sensitive actions & \ph{No} & \ph{\ }\\
+\midrule
+\multicolumn{4}{l}{\textbf{Level reached:} \ph{\ }}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Authentication and authorisation}
+\guide{Đức Huy}{The account feature is in \texttt{docs/design/ACCOUNT\_BACKUP.md} on the branch \texttt{feature/account-backup}. Ask Hải for its status before writing. If it is not merged, describe v1.0 without accounts.}
+\ph{How users sign in, or why there is no sign-in; where permissions are checked.}
+
+\section{LLM-specific risks}
+\guide{Đức Huy}{From the OWASP Top 10 for LLM Applications \cite{owasp}. The app sends only built-in workouts to the AI, never text typed by the user. The public endpoint, however, accepts any workout title of limited length, so a caller who skips the app can try prompt injection there. Test this in Section~\ref{sec:redteam}. Code: \texttt{backend/app/schemas.py}, \texttt{backend/app/planner.py}, \texttt{mobile/src/modules/workouts/ai-plan.ts}.}
+\begin{table}[H]
+\caption{LLM risks considered}\label{tab:llmrisks}
+\begin{tabularx}{\linewidth}{P{4.3cm}LL}
+\toprule
+\textbf{OWASP risk} & \textbf{How it could happen here} & \textbf{Protection}\\
+\midrule
+LLM01 Prompt injection & \ph{\dots} & \ph{\dots}\\
+LLM02 Sensitive information disclosure & \ph{\dots} & \ph{\dots}\\
+LLM05 Improper output handling & \ph{\dots} & \ph{\dots}\\
+LLM09 Misinformation & \ph{\dots} & \ph{\dots}\\
+LLM10 Unbounded consumption & \ph{\dots} & \ph{\dots}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Privacy}
+\guide{Đức Huy}{What we collect and why, consent from the testers, what goes to third parties, how a user deletes everything. Facts: camera frames stay in memory and no endpoint accepts images; photos and GPS routes stay on the phone; opening an outdoor route downloads map tiles from OpenFreeMap, which shows that service roughly where the user is.}
+\ph{Privacy text.}
