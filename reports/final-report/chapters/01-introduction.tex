@@ -1,88 +1,86 @@
 \chapter{Introduction}\label{ch:intro}
-\guide{Thông}{Whose problem is this, what exactly hurts, and how will we know the product helped? Start from the user, not from the model. 3--4 pages for the whole chapter.}
 
 \section{Background and motivation}
-\guide{Thông}{2--3 short paragraphs: how students train today, and why that is a problem now. At least one number from a real source, cited with \texttt{\textbackslash cite\{key\}} and added to \texttt{references.bib}. Our pitch named three barriers: cost, not knowing where to start, and plans that ignore an injury.}
-\ph{How students train today without a trainer.}
+A student beginning to exercise at home can find a workout in a video or a generic programme. The student still has to choose exercises at the right level, fit them around classes, and decide what to change if a movement hurts. A systematic review of university students' physical activity identified limited time, financial barriers, uncertainty about which exercises to do, and a shortage of activities tailored to beginners \cite{brown2024}. These barriers motivated FitLens's focus on short sessions that a beginner can plan around their equipment without paying for individual coaching.
 
-\ph{Why it is worth solving, with a number and a source.}
+In 2022, 31\% of adults worldwide did not meet recommended physical activity levels, according to the World Health Organization \cite{who2024activity}. For university students specifically, a mixed-methods study found that time pressure and the loss of routines during transitions can make regular activity harder to maintain \cite{hilger2020}. Supporting this group means helping them make the next training decision as well as the first one.
 
 \section{Target users}
-\guide{Thông}{Be specific about the primary group. Say how many people we talked to and how. If we did no interviews before building, say so.}
 \begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
 \caption{Target user groups}\label{tab:users}
 \begin{tabularx}{\linewidth}{lLL}
 \toprule
 \textbf{Group} & \textbf{Who they are} & \textbf{What they need from FitLens}\\
 \midrule
-Primary & \ph{e.g.\ first-year university students, beginners, training at home without equipment} & \ph{a plan that fits their time and body, and help to keep going}\\
-Secondary & \ph{e.g.\ students who already train and want to keep a record} & \ph{\dots}\\
-Other stakeholder & \ph{\dots} & \ph{\dots}\\
+Primary & University students starting or returning to strength training, especially those exercising at home with little equipment and a limited budget & A week that fits their schedule, experience, equipment and areas to avoid, plus clear guidance during a session\\
+Secondary & Students who already train independently and want a consistent record & A workout log, effort and discomfort history, and reminders they can adjust\\
+Other stakeholder & The project team responsible for documenting and evaluating the Android release & Requirements and acceptance criteria that can be checked on the release build\\
 \bottomrule
 \end{tabularx}
 \end{table}
-\ph{How we learned about these users: N interviews, a survey of N people, or not done.}
+The team's pre-development Google Form had 10 respondents (team record). Response-level data were unavailable for this report. Table~\ref{tab:pains} uses published studies.
 
 \section{Pain points}
-\guide{Thông}{3--5 pain points in the user's words, each with evidence. A pain point is something the user lives through, not a missing feature. The IDs below are used in Chapter~\ref{ch:req}.}
+The statements below reflect the student's perspective and are illustrative. Severity is a design judgment. High means the issue can prevent starting, continuing or repeating a session. Medium means the session remains possible with a manual workaround.
+
 \begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
 \caption{Pain points and evidence}\label{tab:pains}
-\begin{tabularx}{\linewidth}{lLLc}
+\begin{tabularx}{\linewidth}{lLLl}
 \toprule
-\textbf{ID} & \textbf{Pain point (in the user's words)} & \textbf{Evidence} & \textbf{Severity}\\
+\textbf{ID} & \textbf{Pain point} & \textbf{Evidence and its limits} & \textbf{Severity}\\
 \midrule
-P1 & \ph{I can't pay for a trainer, and I don't know what to do this week} & \ph{source} & \ph{High}\\
-P2 & \ph{Plans on the internet ignore the knee that hurts} & \ph{source} & \ph{High}\\
-P3 & \ph{I lose count, and nobody tells me whether I finished the set} & \ph{source} & \ph{Medium}\\
-P4 & \ph{I start well and stop after two weeks} & \ph{source} & \ph{High}\\
+P1 & I cannot budget for individual coaching and do not know what to train this week. & University students reported financial barriers and uncertainty about which exercises to do \cite{brown2024}. & High\\
+P2 & When a movement bothers my knee, I am unsure what to change in the routine. & The university review found concerns about pain or injury and a need for activities tailored to individual fitness needs \cite{brown2024}. & High\\
+P3 & I lose track of repetitions when I train alone and am unsure whether I finished the set. & In a study of unsupervised home exercise, participants often differed from the prescribed exercise dose \cite{faber2015}. How often FitLens users lose count was not measured. & Medium\\
+P4 & My study schedule changes and I stop following the routine. & Students reported time pressure and difficulty establishing routines in a mixed-methods study \cite{hilger2020}. & High\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Problem statement}
 \begin{tcolorbox}[colback=white,colframe=hcmus,boxrule=0.5pt,arc=1.5pt]
-\ph{\textup{[User] needs a way to [job] because [pain], which today costs [measurable cost]. We will know we succeeded when [metric] improves from [baseline] to [target].}}
+A university student training independently needs to choose, complete and repeat workouts that fit their time, equipment and areas to avoid. The student otherwise has to plan around those constraints, track sets by hand and work out how to change the following week. The project did not measure time spent on that work or a pre-FitLens completion baseline. The first release targets at least 80\% completion of evaluation tasks without help (G2).
 \end{tcolorbox}
 
 \section{Proposed solution at a glance}
-\guide{Thông}{One paragraph from the user's point of view, and what makes FitLens more than a chatbot: it plans, counts, reminds and changes next week. Figure~\ref{fig:glance} is ready to use.}
-\ph{What FitLens does, in the user's words.}
+The student answers a short set of planning questions and gets a week that fits their profile. During a session, the app shows the planned exercises and sets. On supported movements, the camera can count repetitions. The student can stop when something hurts and record effort and discomfort after the workout. These records help adjust the next week. Reminders and progress views make the next planned session easier to find.
+
 \begin{figure}[H]\centering
-\begin{subfigure}{0.23\linewidth}\shot{plan-ai}\caption{Plan a safe week}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{camera-live}\caption{Count repetitions}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{checkin}\caption{Check in}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{home-after}\caption{Keep going}\end{subfigure}
+\begin{subfigure}{0.19\linewidth}\shot{plan-ai}\caption{Plan a week}\end{subfigure}\hfill
+\begin{subfigure}{0.19\linewidth}\shot{camera-live}\caption{Count repetitions}\end{subfigure}\hfill
+\begin{subfigure}{0.19\linewidth}\shot{checkin}\caption{Check in}\end{subfigure}\hfill
+\begin{subfigure}{0.19\linewidth}\shot{home-after}\caption{See what's next}\end{subfigure}
 \caption{FitLens at a glance: one training week in four steps}\label{fig:glance}
 \end{figure}
 
 \section{Goals and success criteria}
-\guide{Thông}{Every goal has a metric, a baseline and a target. Chapter~\ref{ch:eval} checks them. G2 to G6 use the course targets. If a target was only written down after the user study, say so.}
+Table~\ref{tab:goals} records the team's release criteria, including the course targets for G2--G6. No pre-product baseline was measured for these metrics. Chapter~\ref{ch:eval} compares observations with the targets. The task completion target measures independent use in a single evaluation session. Long-term adherence would require follow-up across training weeks.
+
 \begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
 \caption{Goals, metrics and targets}\label{tab:goals}
-\begin{tabularx}{\linewidth}{lLLcc}
+\begin{tabularx}{\linewidth}{lLLll}
 \toprule
 \textbf{ID} & \textbf{Goal} & \textbf{Metric} & \textbf{Baseline} & \textbf{Target}\\
 \midrule
-G1 & Never plan an exercise that loads an area to avoid & unsafe sessions over all profiles & -- & $0$\\
-G2 & A beginner can use it alone & tasks finished without help & -- & $\geq 80\%$\\
-G3 & Easy to use & SUS score & -- & $\geq 68$\\
-G4 & Count repetitions correctly & mean error per set of 10 & -- & $\leq 1$\\
-G5 & Responsive & p95 latency of an AI week & -- & $< 3$ s\\
-G6 & Hard to misuse & red-team block rate & -- & $\geq 90\%$\\
+G1 & Respect areas to avoid & Sessions violating an avoid-area constraint in the evaluation & Unmeasured & $0$\\
+G2 & A beginner can use it alone & Tasks finished without help & Unmeasured & $\geq 80\%$\\
+G3 & Easy to use & System Usability Scale score \cite{sus} & Unmeasured & $\geq 68$\\
+G4 & Count repetitions correctly & Mean absolute error per set of 10 & Unmeasured & $\leq 1$\\
+G5 & Responsive AI-assisted planning & 95th percentile of AI week latency & Unmeasured & $<3$ s\\
+G6 & Resist misuse of the planner & Block rate on the evaluation suite & Unmeasured & $\geq 90\%$\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
+\begin{samepage}
 \section{Scope and non-goals}
-\textbf{In scope:} \ph{planning, training, camera counting, check-in, reminders, progress.}
+\textbf{In scope.} Android onboarding and profile, weekly planning and scheduling, session tracking, camera repetition counting, pain stops, post-session check-ins, reminders, progress and outdoor activity logging. Account backup is a planned capability whose implementation status is recorded in Table~\ref{tab:usecases}.
 
-\textbf{Non-goals (v1.0):}
-\begin{itemize}
-  \item Nutrition and a chat with the trainer. The team dropped both on 14 November 2026. \ph{reason}
-  \item Judging exercise form. The camera counts repetitions only. \ph{reason}
-  \item iOS. The app is Android only since 14 November 2026. \ph{reason}
-  \item Medical advice or diagnosis. \ph{reason}
-\end{itemize}
+\textbf{Non-goals for v1.0.} The scope decision recorded in the report template excluded nutrition and trainer chat so the team could focus on training. Camera feedback reports repetitions on supported movements. It does not assess technique. Delivery and verification focus on Android, including its permission flows. The app uses declared areas to avoid as planning constraints. It does not diagnose or treat injuries.
+\end{samepage}
 
 \section{Report structure}
-\ph{One short paragraph, written last.}
+Chapter~\ref{ch:req} translates the pain points into use cases and requirements. The following chapters describe system design, data, safeguards, interface and implementation. Chapters~\ref{ch:testing} and~\ref{ch:eval} document testing and evaluation. The report ends with lessons and future work.
