@@ -1,67 +1,99 @@
 \chapter{UI/UX Design}\label{ch:ui}
-\guide{Đỗ Huy}{How the interface went from sketch to final version, and why. Each screenshot gets 1--3 sentences on what the user does there. 4--6 pages, mostly figures.
-
-\textbf{Take new screenshots on the final build.} The ones below come from early December: the set table still shows ``SE T'' and the reminder says 6:30 PM, and both were fixed in PR 134. Keep the same file names in \texttt{figures/screens/} and nothing else has to change. Use made-up data, and ask the person in the camera picture for permission.}
+\guide{Đỗ Huy}{The figures in this draft use the repository's prototype references and early Android captures. Refresh the Android screenshots with the final APK and confirm permission to use any image that shows a person before submission.}
 
 \section{Design principles}
-\guide{Đỗ Huy}{3--5 principles tied to our users. Candidates: one main action per screen; plain words instead of jargon; no blame for a missed day; the pain button is always visible; ask for a permission only after showing why.}
-\ph{Principles, each with one example screen.}
+FitLens is designed for a student who may open it with only a few minutes to decide whether and how to train. The interface reduces the number of decisions at the start of a session, then gives more detail when it is needed.
+
+\begin{itemize}
+  \item \textbf{Make the next action easy to find.} Home places one primary action above the navigation dock. It offers to resume an active workout before suggesting a new one. When the user browses another date, the action returns them to today.
+  \item \textbf{Explain what the user can do.} The planner asks about available time, training frequency and equipment. The workout shows the current exercise, editable set fields and a rest timer. The camera names the supported movement and explains which joints should be visible.
+  \item \textbf{Make recovery an ordinary part of training.} Home distinguishes a rest day from an empty schedule, and the workout offers a pain-stop action during training. The mascot's level uses accumulated activity rather than a daily streak penalty. Its expression is a display response to recent events.
+  \item \textbf{Ask for access in context.} Onboarding explains Health Connect and reminders and lets the user continue without enabling them. Camera access is requested when the user opens the camera flow. Manual set entry remains available if the student declines.
+\end{itemize}
 
 \section{User flow}
-\begin{figure}[H]\centering\figph{Screen flow: Welcome $\rightarrow$ Home $\rightarrow$ Build my week $\rightarrow$ Workout ($\leftrightarrow$ Camera) $\rightarrow$ Check-in $\rightarrow$ Recap / History; Insights and Rhythm from Home}
-\caption{Screen flow}\label{fig:screenflow}\end{figure}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=5mm and 7mm, every node/.append style={text width=28mm}]
+  \node[comp] (welcome) {Welcome and profile};
+  \node[comp,right=of welcome] (home) {Home};
+  \node[comp,right=of home] (plan) {Build my week};
+  \node[comp,right=of plan] (workout) {Workout};
+  \node[comp,below=of home] (progress) {Insights and weekly rhythm};
+  \node[comp,below=of plan] (recap) {Recap and History};
+  \node[comp,below=of workout] (check) {Check-in};
+  \node[comp,above=of workout] (cam) {Optional camera};
+  \draw[flow] (welcome) -- (home);
+  \draw[flow] (home) -- (plan);
+  \draw[flow] (plan) -- (workout);
+  \draw[flow] (home) -- (progress);
+  \draw[flow] (workout) -- (check);
+  \draw[flow] (check) -- (recap);
+  \draw[flow,<->] (workout) -- (cam);
+\end{tikzpicture}
+\caption{Main screen flow from setup to review}\label{fig:screenflow}\end{figure}
+Figure~\ref{fig:screenflow} follows the main journey. The student can start the planner after setup or return to it from Home. A scheduled workout leads to the set screen (UC-02). The optional camera (UC-03, FR-05) returns a count to that screen for confirmation. After training, the student can record feedback (UC-05) and review completed work (UC-09).
 
 \section{From sketch to final version}
 \begin{figure}[H]\centering
-\begin{subfigure}{0.23\linewidth}\shot{proto-builder}\caption{Prototype, October}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{build-week}\caption{Final version}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{proto-camera}\caption{Prototype, October}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{camera-live}\caption{Final version}\end{subfigure}
-\caption{Build my week (a, b) and the camera (c, d): from prototype to final version}\label{fig:sketch}
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{proto-builder}\caption{Prototype, October}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{build-week}\caption{Android build}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{proto-camera}\caption{Prototype, October}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{camera-live}\caption{Android build}\end{subfigure}
+\caption{Build my week (a, b) and the camera (c, d) from prototype to Android}\label{fig:sketch}
 \end{figure}
-\ph{What changed and why. For example, the builder went from three steps to one scrolling sheet, and the camera went from a drawing that promised form feedback to a live count.}
+The prototype let the team try the planner and camera interactions before building the Android screens. The Android planner groups the questions in one scrolling sheet and shows a preview before saving it to the calendar. The camera illustration became a live preview with a repetition count and framing instructions. The visible copy describes the feature as movement counting, since judging exercise form would require separate rules and validation.
 
-\section{Final screens}
+\section{Screen walkthrough}
 \begin{figure}[H]\centering
-\begin{subfigure}{0.23\linewidth}\shot{welcome}\caption{Welcome}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{health}\caption{Health data}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{nudge}\caption{Reminders}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{home-empty}\caption{Home, day 1}\end{subfigure}
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{welcome}\caption{Welcome}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{health}\caption{Health data}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{nudge}\caption{Reminders}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{home-empty}\caption{Home, day 1}\end{subfigure}
 \caption{First start}\label{fig:firststart}
 \end{figure}
-\ph{What the user does here.}
+The first-run flow collects a preferred name and offers optional device integrations. The empty Home screen gives a new user a place to begin even without step data or training history. It distinguishes an unavailable step count from a measured value.
 \begin{figure}[H]\centering
-\begin{subfigure}{0.23\linewidth}\shot{plan-week}\caption{Weekly plan}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{workout}\caption{Workout}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{rest}\caption{Rest timer}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{camera-set}\caption{Count from camera}\end{subfigure}
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{plan-week}\caption{Weekly plan}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{workout}\caption{Workout}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{rest}\caption{Rest timer}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{camera-set}\caption{Count from camera}\end{subfigure}
 \caption{Planning and training}\label{fig:training}
 \end{figure}
-\ph{What the user does here.}
+The student chooses a day in Plan and starts the scheduled session when it is due. The workout separates weight and repetitions from time-based targets, and the rest screen gives a single place to continue. On supported repetition exercises, the camera can fill the current set's count before the student confirms it.
 \begin{figure}[H]\centering
-\begin{subfigure}{0.23\linewidth}\shot{checkin-body}\caption{Check-in}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{history}\caption{History}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{rhythm}\caption{Weekly rhythm}\end{subfigure}\hfill
-\begin{subfigure}{0.23\linewidth}\shot{insights}\caption{Insights}\end{subfigure}
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{checkin-body}\caption{Check-in}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{history}\caption{History}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{rhythm}\caption{Weekly rhythm}\end{subfigure}\hfill
+\begin{subfigure}{0.23\linewidth}\centering\shot[0.89\linewidth]{insights}\caption{Insights}\end{subfigure}
 \caption{After training}\label{fig:after}
 \end{figure}
-\ph{What the user does here.}
+Check-in asks for effort and gives the student a way to describe discomfort. History opens completed sessions, while Rhythm shows progress toward the weekly goal and Insights summarizes activity and muscle coverage. These screens serve different questions, from what happened in one workout to what the student has done across weeks.
 
 \section{Design iterations from feedback}
-\guide{Đỗ Huy}{Only real findings, each with its source: the user study (ask Tu) or a pull request.}
+The changes in Table~\ref{tab:uxchanges} came from specific failures or friction observed while exercising the screens. The pull requests document the changes. The user study and its results are reported in Chapter~\ref{ch:eval}.
+
 \begin{table}[H]
-\caption{UX changes made from feedback}\label{tab:uxchanges}
+\caption{UX changes and evidence}\label{tab:uxchanges}
 \begin{tabularx}{\linewidth}{LLL}
 \toprule
-\textbf{Finding (source)} & \textbf{Change} & \textbf{Result}\\
+\textbf{Finding} & \textbf{Change} & \textbf{Result}\\
 \midrule
-Bodyweight sets could not be completed without typing 0 kg (PR 100) & An empty weight counts as bodyweight & \ph{\dots}\\ \addlinespace
-The set table broke on small phones (PR 135) & Narrower boxes below 400 dp & Checked on an emulator\\ \addlinespace
-One of 8 testers wanted the pain button to be easier to find (user study) & \ph{changed or not?} & \ph{\dots}\\ \addlinespace
-\ph{\dots} & \ph{\dots} & \ph{\dots}\\
+Bodyweight sets required manually entering zero weight. \href{\repourl/pull/100}{PR 100} &
+Accept a blank weight for a bodyweight set. & A student can complete the set by entering repetitions.\\ \addlinespace
+A student had to leave the camera frame to reach the start control. \href{\repourl/pull/66}{PR 66} &
+Start counting automatically when the camera is ready. & The student can move into position before counting begins.\\ \addlinespace
+The set table took too much horizontal space on smaller phones. \href{\repourl/pull/135}{PR 135} &
+Use compact cells below 400 dp. & The change was checked on the emulator.\\ \addlinespace
+Home could show the original duration of a lighter session. \href{\repourl/pull/141}{PR 141} &
+Estimate minutes from the adjusted workout. & Home and Plan show the same estimate for the scheduled session.\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Accessibility and responsiveness}
-\ph{Font sizes, contrast, screen readers, small phones, English only, what the user sees while the AI is working. Known problem: with large system text the strength line on Home is cut off (issue 137, open).}
+Home's pinned action has a spoken label that identifies the workout when one is scheduled. Step cards identify the value or connection state and expose a button label, while the week strip identifies the selected date. The workout uses both labels and styling for set states, and the camera displays text when it needs a clearer view. These signals give users information without requiring them to infer it from color alone.
+
+The Android layouts use safe areas and scroll where longer content can exceed the screen. Compact workout fields address the narrow set table, while the main actions stay in predictable positions. The planner can show the local draft while the optional AI suggestion is being fetched, so a slow request does not turn the interface into a blocking wait.
+
+\subsection{Limitations}
+The interface is in English. The team did not complete an accessibility audit across all screens and text sizes. The Home strength line can be clipped at large system text sizes, as recorded in \href{\repourl/issues/137}{issue 137}. The camera gives framing guidance and a count, so a beginner still needs separate instruction on how to perform an unfamiliar movement.

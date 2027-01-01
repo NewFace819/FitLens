@@ -1,8 +1,8 @@
 \chapter{Implementation and Final Version}\label{ch:impl}
-\guide{Đỗ Huy}{What was built, how the team worked, and the state of version 1.0. A clear ``partial'' is better than a hidden gap. 3--5 pages.}
 
 \section{Features delivered}
-\guide{Đỗ Huy}{Must match Table~\ref{tab:usecases}. Check each row on the final APK.}
+The Android app covers the workflow from creating a plan to reviewing a finished workout. Table~\ref{tab:features} describes what is present in the repository at commit \texttt{e63e1d6}. The statuses describe implementation scope. Results for the final APK belong in Chapter~\ref{ch:testing}.
+
 \begin{table}[H]
 \caption{Features in version 1.0}\label{tab:features}
 \begin{tabularx}{\linewidth}{lLcP{5cm}}
@@ -11,63 +11,130 @@
 \midrule
 F1 & Weekly plan built on the phone, rearranged by Gemini & Must & Done\\
 F2 & Workout with sets, rest timer, pause and resume & Must & Done\\
-F3 & Camera counting for squat, biceps curl, lateral raise, push-up and glute bridge & Must & Done; no form feedback\\
+F3 & Camera counting for squat, biceps curl, lateral raise, push-up and glute bridge & Must & Done. Counts reps only\\
 F4 & Pain stop, and a lighter next week & Must & Done\\
 F5 & Check-in with effort, discomfort and notes & Must & Done\\
 F6 & Reminders and weekly rhythm & Should & Done\\
 F7 & History, recaps and insights & Should & Done\\
-F8 & Avatar strength level & Should & Partial: the look does not change\\
+F8 & Avatar strength level & Should & Partial. Strength is shown as a badge\\
 F9 & Steps from Health Connect, outdoor activities & Could & Done\\
-F10 & Account and backup & Could & \ph{update on 4 January}\\
+F10 & Account and backup & Could & Outside the current build\\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+The baseline plan is built on the device from workouts that match the user's available equipment and areas to avoid. A valid Gemini response can rearrange those choices. Training progress and completed workouts are saved through the shared storage layer, so the user can return to an unfinished session. A report of pain can stop a workout and feed into the next week's adjustment. The training, camera and check-in paths correspond to UC-02 through UC-05 in Table~\ref{tab:usecases}.
+
+\section{On-device vision and repetition counting}
+\subsection{From camera frames to body landmarks}
+The camera feature uses a native Android view for capture and a TypeScript model for counting. CameraX binds a preview and an image analysis stream to the Android lifecycle. The analyzer requests a $640\times480$ image, keeps the latest frame when it falls behind, and admits frames at intervals of at least 90 ms. These values come from \href{\repourl/blob/e63e1d6/mobile/android/app/src/main/java/com/fitlens/camera/PoseCameraView.kt}{the native implementation}. The interval limits analysis frequency. It does not measure the time from a movement to a displayed count.
+
+A worker converts the image to a bitmap, corrects orientation and calls MediaPipe Pose Landmarker Lite in video mode. The task estimates a single person's 33 body landmarks when detection succeeds \cite{mediapipe}. The bridge sends normalized image coordinates, visibility values, dimensions and a timestamp, plus the rotation needed to align the overlay. Frames remain in memory and are released after processing. The model ships with the APK, so this flow can run without a network connection. The integration uses Android's camera and lifecycle APIs directly, avoiding the extra camera and permissions lifecycle a WebView would introduce. See \href{\repourl/pull/62}{PR 62}.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=6mm, every node/.append style={text width=30mm}]
+  \node[comp] (camera) {CameraX\\image frame};
+  \node[comp,right=of camera] (pose) {MediaPipe\\body landmarks};
+  \node[comp,right=of pose] (angle) {TypeScript\\joint angles};
+  \node[comp,right=of angle] (rep) {State machine\\rep count};
+  \draw[flow] (camera) -- (pose);
+  \draw[flow] (pose) -- (angle);
+  \draw[flow] (angle) -- (rep);
+\end{tikzpicture}
+\caption{The on-device camera pipeline for UC-03 and FR-05}\label{fig:rep-pipeline}
+\end{figure}
+
+\subsection{From landmarks to a completed repetition}
+For a squat, the counter measures the knee angle from the hip ($A$), knee ($B$) and ankle ($C$). Normalized coordinates are first scaled by the frame width and height. This preserves the angle when the image is rectangular. For vectors $\mathbf{u}=A-B$ and $\mathbf{v}=C-B$, the angle is
+\[
+  \theta=\arccos\!\left(\frac{\mathbf{u}\cdot\mathbf{v}}{\lVert\mathbf{u}\rVert\,\lVert\mathbf{v}\rVert}\right).
+\]
+The state enters the down phase below $100^\circ$. It counts one repetition on the return above $160^\circ$ if at least 0.4 seconds have elapsed since entering the down phase. The two thresholds keep a small fluctuation near one boundary from producing repeated transitions. The counter uses the median of the latest five valid angles, accepts measurements only from usable landmarks and cancels an unfinished cycle after a gap longer than one second. The constants and test fixtures are in \href{\repourl/blob/e63e1d6/mobile/src/modules/camera/rep-counter.ts}{the squat model}. The implementation reuses the original team squat counter from \href{\repourl/pull/15}{PR 15}.
+
+The four profiles added in \href{\repourl/pull/76}{PR 76} share a separate movement counter. They first require the resting position, then both a move past the active threshold and a return past the resting threshold. A change in tracking side discards the unfinished repetition. Table~\ref{tab:vision-profiles} records the thresholds currently in \href{\repourl/blob/e63e1d6/mobile/src/modules/camera/exercise-profiles.ts}{the profile code}.
+
+\begin{table}[H]
+\caption{Movement profiles and angle thresholds}\label{tab:vision-profiles}
+\begin{tabularx}{\linewidth}{P{3cm}Lcc}
+\toprule
+\textbf{Movement} & \textbf{Angle and view} & \textbf{Active} & \textbf{Return}\\
+\midrule
+Squat & Hip--knee--ankle, side & $<100^\circ$ & $>160^\circ$\\
+Biceps curl & Shoulder--elbow--wrist, side & $<65^\circ$ & $>150^\circ$\\
+Lateral raise & Hip--shoulder--elbow on both sides, front & $>70^\circ$ & $<25^\circ$\\
+Push-up & Shoulder--elbow--wrist, low side view & $<112^\circ$ & $>148^\circ$\\
+Glute bridge & Shoulder--hip--knee, low side view & $>152^\circ$ & $<140^\circ$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+When the camera opens from a workout set, \emph{Done} transfers the count back to the existing training screen. The user still confirms the set. A standalone practice has its own completion path. Capture stops before the confirmation sheet opens, and the saved result keeps the same ID on retry to avoid duplicating history (\href{\repourl/pull/85}{PR 85}). Pausing or leaving the foreground stops capture and drops an unfinished movement while preserving completed reps.
+
+\subsection{Verification and limits}
+The earlier squat proof of concept reported 9 of 9 repetitions for a full side view and 2 of 5 for a clip with the feet cropped out. Those results come from \href{\repourl/blob/e63e1d6/poc/rep_counter/README.md}{the video experiment}, which used a different model variant from the final mobile build. Automated tests cover angle traces, synthetic landmark cycles and camera state transitions. These tests verify count logic under controlled inputs. The final device cases for denied permission and a manual comparison of squat counts correspond to TC-06 and TC-07 in Table~\ref{tab:cases}. The user-study accuracy results are reported in Chapter~\ref{ch:eval}.
+
+The thresholds are fixed and depend on a usable view of the selected joints. Occlusion, camera angle and lighting can cause missed or extra counts. Meeting an angle threshold does not establish correct technique or exercise safety. The camera covers the movements in Table~\ref{tab:vision-profiles}, with manual set entry available in the wider workout catalogue.
+
+\section{Home, avatar and activity}
+Home reads the schedule, active workout, history and rhythm through their module APIs. A small decision function chooses the action described in Chapter~\ref{ch:ui}. For a planned day, it carries the original session identifier into the Workout route. When a session has a lighter plan, Home estimates its duration with the same adjustment used by Plan and Workout. This closed a mismatch where a lighter schedule could still be advertised at its original duration (\href{\repourl/pull/141}{PR 141}).
+
+The mascot shows an expression and a strength badge. The expression uses a recent mood event. The display returns to a neutral waiting state after 24 hours, and logging an activity does not overwrite a recent concerned, tired or exhausted expression. The timeout is a presentation choice. Check-in and history keep their own records. The badge uses \href{\repourl/blob/e63e1d6/mobile/src/modules/mascot/strength.ts}{a derived strength score}: 10 points for a finished or marked-done session, 1 per recorded set, 15 per completed goal week and 5 per week of the longest streak. A pain stop is excluded from the finished-session count while its recorded sets remain. The badge has six levels from Starter to Peak. A break alone does not subtract points, although editing or deleting source records can change the score.
+
+Health Connect supplies steps when permission and data are available. The app can show past daily totals from its local history. Distance inferred from steps is an estimate based on step length, which can come from the user's measurements or a fallback. The outdoor tracker also supports recording a session and displaying a route when location is available. The manual activity form waits for a successful local write before closing and changing the mascot's mood. A failed write keeps the form open for retry (\href{\repourl/pull/86}{PR 86}). Health Connect access and location quality affect what the activity views can show.
 
 \section{Development process}\label{sec:process}
-\guide{Đỗ Huy}{Dates come from the commit history. Add one honest lesson per period. Facts: 111 merged pull requests and 30 issues on 28 December 2026; CI runs type checks and tests on every pull request that touches the app or the backend, and builds an APK. Take the board screenshot from the GitHub issue list.}
+The repository records the work from early proofs of concept through prototype integration, MVP and QA. Table~\ref{tab:sprints} groups milestones by phase. The linked commits and PRs give concrete examples instead of treating the number of commits as a measure of effort.
+
 \begin{table}[H]
-\caption{Sprint summary}\label{tab:sprints}
-\begin{tabularx}{\linewidth}{cP{2.8cm}LL}
+\caption{Development phases and lessons}\label{tab:sprints}
+\begin{tabularx}{\linewidth}{P{2.2cm}LL}
 \toprule
-\textbf{Sprint} & \textbf{Dates} & \textbf{Goal and delivered} & \textbf{Lesson / change}\\
+\textbf{Phase} & \textbf{Evidence} & \textbf{Lesson or change}\\
 \midrule
-1 & 22--28 Oct & Plan generator proof of concept, HTML prototype & \ph{\dots}\\ \addlinespace
-2 & 14--25 Nov & React Native app, shared data contract, first version of every module, squat counter & \ph{\dots}\\ \addlinespace
-3 & 28 Nov--5 Dec & MVP: camera in the workout, Gemini backend, plan that follows the check-in, first QA run & \ph{\dots}\\ \addlinespace
-4 & 15--27 Dec & Fixes, user study, demo, report & \ph{\dots}\\
+October & Interactive prototype and blueprint (\href{\repourl/commit/08d1dde}{08d1dde}). &
+Trying the interactions early exposed decisions the diagrams did not settle, including which information belongs on Home.\\ \addlinespace
+Mid-November & Shared mobile data contract and storage (\href{\repourl/commit/6b5d49a}{6b5d49a}). &
+An explicit data owner lets other screens reuse a module's API without creating a second source of truth.\\ \addlinespace
+Late November & Native camera and additional profiles (\href{\repourl/pull/62}{PR 62}, \href{\repourl/pull/76}{PR 76}). &
+Camera lifecycle, framing and the set hand-off required separate checks from the angle algorithm.\\ \addlinespace
+December & Emulator QA and Home/Plan consistency (\href{\repourl/pull/135}{PR 135}, \href{\repourl/pull/141}{PR 141}). &
+Testing the same data through multiple screens exposed mismatched estimates and layout issues.\\
 \bottomrule
 \end{tabularx}
 \end{table}
-\begin{figure}[H]\centering\figph{Screenshot of the GitHub issues or project board near the end of the project}
-\caption{Team board}\label{fig:board}\end{figure}
+
+Changes went through branches and pull requests. The \href{\repourl/issues}{issue list} records tasks and QA follow-up. App and prototype changes trigger mobile verification and an Android artifact build as configured in \texttt{.github/workflows/}. Backend changes have a separate Python test workflow. CI confirms code and build checks. It does not replace device testing, especially for camera accuracy and permissions.
 
 \section{Repository and how to run}
-The code is at \url{\repourl}, release tag \releasetag{} \ph{create the tag on 4 January}. The quickest way to try the app is to install the APK that GitHub Actions builds for every change to \texttt{main}.
-\begin{lstlisting}[language=bash,caption={How to run the product locally}]
+The code is at \url{\repourl}. This draft describes the source snapshot noted in Table~\ref{tab:features}. Use the final APK and release tag when the team publishes them. GitHub Actions builds an ARM64 APK by default for Android phones. The workflow can also build an x86-64 artifact for the emulator.
+
+\begin{lstlisting}[language=bash,caption={Run the Android development build}]
 git clone https://github.com/NewFace819/FitLens.git
 cd FitLens/mobile
 npm ci
-npm run android        # needs the Android SDK and JDK 17
-
-cd ../backend          # optional, only for the AI week
-pip install -r requirements-dev.txt
-cp .env.example .env   # add your own Gemini key
-uvicorn app.main:app --reload
+npm start
+# In a second terminal, from FitLens/mobile:
+npm run android
 \end{lstlisting}
-\begin{lstlisting}[caption={Repository structure (shortened)}]
-mobile/      Android app: src/modules (logic, one owner each), src/screens, src/ui
-prototype/   HTML prototype; its workout and plan rules are shared with the app
-backend/     FastAPI service with one job: ask Gemini to arrange a safe week
-poc/         proofs of concept: plan generator, squat counter
-docs/        architecture, data contract, module designs
-.github/     tests and APK build on GitHub Actions
+
+The development build needs the Android SDK, JDK and an emulator or Android device as described in \href{\repourl/blob/e63e1d6/mobile/README.md}{the mobile README}. The optional weekly planning backend can be started locally by installing \texttt{backend/requirements-dev.txt}, setting a Gemini key in the local environment and running \texttt{uvicorn app.main:app --reload} from \texttt{backend/}. The app needs a reachable API URL to use that instance. Keep credentials outside Git. The on-device planner and camera can be tried without running a backend.
+
+\begin{lstlisting}[caption={Repository layout}]
+mobile/      React Native app, Android native code, and app tests
+prototype/   HTML prototype and shared workout and planning rules
+backend/     Python plan service and backend tests
+poc/         Plan generation and squat counting experiments
+docs/        Architecture, requirements, and data contract
+reports/     LaTeX report and reproducible plan evidence
+.github/     Verification workflows and Android artifact build
 \end{lstlisting}
 
 \section{Known limitations}
 \begin{itemize}
-  \item The camera counts repetitions and does not judge form. \ph{effect on users}
-  \item The APK is signed with the debug key, so it is for testing and not for a store.
-  \item \ph{\dots}
+  \item The camera counts repetitions for supported movements. The guide describes how to frame a person, while exercise instruction and technique assessment require separate work.
+  \item Training data is stored on the device. The current build has no account-based backup, so clearing app data or uninstalling can remove local history.
+  \item The test APK uses debug signing. It is suitable for device testing and demos, and a store release would need production signing.
+  \item Network access is needed for optional AI suggestions and online map tiles. Local training and the baseline planner remain available when those services are unavailable.
 \end{itemize}
 
 \section{Team contributions}
@@ -80,7 +147,7 @@ docs/        architecture, data contract, module designs
 \midrule
 \vn{Võ Thanh Hải} & \ph{\dots} & \ph{\ }\\
 \vn{Từ Hoàng Anh} & \ph{\dots} & \ph{\ }\\
-\vn{Đỗ Gia Huy} & \ph{\dots} & \ph{\ }\\
+\vn{Đỗ Gia Huy} & Home, Activity and Mascot integration. Native camera and four additional counting profiles (PRs 62 and 76). Save and display fixes (PRs 63, 85, 86 and 141). Chapters 6 and 7. & \ph{team to confirm}\\
 \vn{Nguyễn Phạm Đức Huy} & \ph{\dots} & \ph{\ }\\
 \vn{Võ Bá Thông} & \ph{\dots} & \ph{\ }\\
 \bottomrule
