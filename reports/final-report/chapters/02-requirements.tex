@@ -177,7 +177,7 @@ NFR-06 & Counting accuracy & Mean absolute error is at most one repetition per t
 \end{table}
 
 \section{Acceptance criteria}
-Table~\ref{tab:acceptance} traces each criterion to a requirement and a test. TC-01--TC-10 refer to cases in Table~\ref{tab:cases}. TC-12--TC-15 are proposed additions for the full test sheet. Chapter~\ref{ch:testing} records execution and results.
+Table~\ref{tab:acceptance} traces each criterion to a requirement and a test. TC-01--TC-10 refer to cases in Table~\ref{tab:cases}. TC-11--TC-14 are proposed additions for the full test sheet. Chapter~\ref{ch:testing} records execution and results.
 
 \begin{table}[H]
 \small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
@@ -190,15 +190,15 @@ AC-01 / UC-01 & FR-01 & Given a beginner who avoids the knees, when a week is bu
 AC-02 / UC-01 & FR-02 & Given a phone in airplane mode, when the student selects \emph{Preview}, then a local week appears without an AI note. & TC-02\\
 AC-03 / UC-02 & FR-04 & Given an active workout at set two, when the app is closed and reopened, then the student can resume at set two. & TC-05\\
 AC-04 / UC-01 & FR-03 & Given a valid local preview, when the AI request is refused by the weekly limit, then the local preview stays usable. & TC-04\\
-AC-05 / UC-02 & FR-09 & Given a linked calendar session with a completed set, when the student finishes, then History contains that set and the calendar session is marked done. & TC-12\\
+AC-05 / UC-02 & FR-09 & Given a linked calendar session with a completed set, when the student finishes, then History contains that set and the calendar session is marked done. & TC-11\\
 AC-06 / UC-03 & FR-05 & Given ten supported squats in the side-view camera setup, when the student performs them, then the displayed count is ten. & TC-07\\
 AC-07 / UC-03 & FR-05 & Given camera permission is denied, when the student opens camera counting, then they can return to manual logging. & TC-06\\
-AC-08 / UC-04 & FR-06 & Given knee pain during a set, when the student selects \emph{I feel pain} and identifies the knee in Check-in, then training stops and the next generated week excludes knee-loading exercises. & TC-08\\
+AC-08 / UC-04 & FR-06 & Given knee pain during a set, selecting \emph{I feel pain} stops the workout. After selecting \emph{Knees} and saving the Check-in, the student generates a plan for the following week. The plan excludes knee-loading exercises. & TC-08\\
 AC-09 / UC-05 & FR-07 & Given last week's saved reviews average 8 with no pain reports, when the next week is generated, then its load is reduced relative to the same plan inputs without that feedback. & TC-09\\
-AC-10 / UC-05 & FR-11 & Given a saved workout, when the student saves a review or skips, then History retains the workout. Only saving creates a review, which is available after reopening. & TC-13\\
+AC-10 / UC-05 & FR-11 & Given a saved workout, when the student saves a review or skips, then History retains the workout. Only saving creates a review, which is available after reopening. & TC-12\\
 AC-11 / UC-06 & FR-10 & Given height inputs of 49, 50, 250 and 251 cm, when the student saves each, then only 50 and 250 cm can be saved. & TC-10\\
-AC-12 / UC-06 & FR-10 & Given a new student skips Health Connect, when they finish onboarding and reopen the app, then their manually chosen training preferences are still available. & TC-14\\
-AC-13 / UC-04 & FR-06 & Given pain before the first completed set, when the student stops for pain and skips Check-in, then History retains the pain stop and the linked session is marked skipped. & TC-15\\
+AC-12 / UC-06 & FR-10 & Given a new student skips Health Connect and finishes onboarding, when they choose preferences in \emph{Build my week}, select \emph{Preview} and then \emph{Use this plan}, their saved preferences are available after reopening the app. & TC-13\\
+AC-13 / UC-04 & FR-06 & Given pain before the first completed set, when the student stops for pain and skips Check-in, then History retains the pain stop and the linked session is marked skipped. & TC-14\\
 \bottomrule
 \end{tabularx}
 \end{table}
