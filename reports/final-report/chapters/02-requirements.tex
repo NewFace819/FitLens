@@ -1,126 +1,206 @@
 \chapter{Requirements and Analysis}\label{ch:req}
-\guide{Thông}{Turn the problem into things the system must do. Keep the chain visible: pain point $\rightarrow$ use case $\rightarrow$ requirement $\rightarrow$ test case. 4--6 pages.}
 
 \section{Personas and user journey}
-\guide{Thông}{One persona table and one journey map of training \emph{without} FitLens, with the painful steps marked. Linh comes from our pitch. Say honestly whether Linh is based on interviews or is a made-up example.}
+Linh is a fictional first-year student from the project pitch. Her situation illustrates the design assumptions in Chapter~\ref{ch:intro}. It is not attributed to a survey respondent.
+
 \begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
 \caption{Persona: Linh}\label{tab:persona}
 \begin{tabularx}{\linewidth}{P{3.2cm}L}
 \toprule
-Name, role & Linh, first-year university student, complete beginner\\
-Goals & \ph{\dots}\\
-Frustrations & A sore knee that general plans ignore; \ph{\dots}\\
-Tech comfort & \ph{\dots}\\
-Quote & \ph{only if it comes from a real interview}\\
+Name and role & Linh, a first-year university student and beginner\\
+Goals & Build a routine at home, fit sessions between lectures and study, and see what she has completed.\\
+Constraints & Limited budget and equipment, a variable schedule, and a sore knee she wants to avoid loading.\\
+Frustrations & Generic routines leave her to choose substitutions. She loses her place during sets and skips sessions when her schedule changes.\\
+Technology & Comfortable using videos and a calendar on Android. New to exercise terminology and training logs.\\
 \bottomrule
 \end{tabularx}
 \end{table}
-\begin{figure}[H]\centering\figph{Journey map: Linh tries to train for a week without FitLens, with time per step and pain points P1--P4}
-\caption{Journey map: starting to train today}\label{fig:journey}\end{figure}
+
+\begin{figure}[H]
+\centering\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}P{2.6cm}LP{3cm}@{}}
+\toprule
+\textbf{Stage} & \textbf{What Linh does without FitLens} & \textbf{Illustrative time}\\
+\midrule
+\textbf{P1} Find a plan & Looks through free routines and guesses which ones fit a beginner with little equipment. & Monday, 20 min\\
+\textbf{P2} Adapt the plan & Finds a movement that bothers her knee. Goes back to search for a replacement. & Monday, 10 min\\
+\textbf{P3} Do the session & Counts repetitions mentally and loses her place when she pauses to replay a video. & Monday, 25 min\\
+\textbf{P4} Try again & A class runs long. The calendar slot passes and she does not reschedule. & Thursday, 5 min deciding\\
+\bottomrule
+\end{tabularx}
+\caption{Linh's first training week without FitLens. Times are scenario assumptions, not measurements.}\label{fig:journey}
+\end{figure}
 
 \section{Stakeholders and actors}
-\guide{Thông}{Actors are outside the system. Our database, our backend and Gemini are \emph{not} actors.}
 \begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
 \caption{Actors}\label{tab:actors}
 \begin{tabularx}{\linewidth}{llL}
 \toprule
 \textbf{Actor} & \textbf{Type} & \textbf{Goals with the system}\\
 \midrule
-Student & Human, primary & \ph{\dots}\\
-Health Connect & External system & Gives daily steps, height and weight when the user allows it\\
+Student & Human, primary & Plan and train, track sessions, and adjust the next week to time, effort and discomfort.\\
+Health Connect & External system & Provide steps for progress views and optional height and weight for the body profile, subject to the student's permissions.\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Use-case diagram}
-\guide{Thông}{One UML diagram of the \textbf{final} version (draw.io or PlantUML, exported as PDF or PNG to \texttt{figures/}). \texttt{docs/USE\_CASE\_DIAGRAM.md} is out of date: remove nutrition and chat. Use the names in Table~\ref{tab:usecases}. \guillemotleft include\guillemotright{} points to the included part, \guillemotleft extend\guillemotright{} points to the base use case. Example: UC-04 Report pain extends UC-02 Train a session.}
-\begin{figure}[H]\centering\figph[7cm]{UML use-case diagram: system boundary, Student and Health Connect outside it, UC-01 to UC-12}
-\caption{Use-case diagram of FitLens}\label{fig:usecase}\end{figure}
+Camera counting, pain reporting and Check-in conditionally extend UC-02 in Figure~\ref{fig:usecase}. The extension arrows point to UC-02. The student can also open Check-in from History.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=0.53\textheight,keepaspectratio]{figures/use-cases.pdf}
+\caption{Use-case diagram of FitLens. UC-12 in grey is planned.}\label{fig:usecase}
+\end{figure}
 
 \section{Use-case catalogue}
-\guide{Thông}{The names and statuses were checked against the code. The priorities are a proposal: change them if the team disagrees, but keep the IDs.}
 \begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
 \caption{Use-case catalogue}\label{tab:usecases}
-\begin{tabularx}{\linewidth}{lLlcP{4.6cm}}
+\begin{tabularx}{\linewidth}{@{}lLlcP{4.05cm}@{}}
 \toprule
 \textbf{ID} & \textbf{Use case} & \textbf{Actor} & \textbf{Priority} & \textbf{Status in v1.0}\\
 \midrule
-UC-01 & Build a weekly plan & Student & Must & Done\\
-UC-02 & Train a session & Student & Must & Done\\
-UC-03 & Count repetitions by camera & Student & Must & Done for 5 movements; does not judge form\\
-UC-04 & Report pain & Student & Must & Done\\
-UC-05 & Check in after a session & Student & Must & Done\\
-UC-06 & Set up a profile & Student & Must & Done\\
-UC-07 & Receive reminders & Student & Should & Done\\
-UC-08 & Manage workouts and schedule & Student & Should & Done\\
-UC-09 & Review progress & Student & Should & Done\\
-UC-10 & Grow the avatar & Student & Should & Partial: the level grows, the look does not change\\
-UC-11 & Record an outdoor activity & Student & Could & Done\\
-UC-12 & Back up data with an account & Student & Could & \ph{In progress; update on 4 January}\\
+UC-01 & Build a weekly plan & Student & Must & Implemented\\
+UC-02 & Train a session & Student & Must & Implemented\\
+UC-03 & Count repetitions by camera & Student & Must & Implemented for five movements.\\
+UC-04 & Report pain & Student & Must & Implemented\\
+UC-05 & Check in after a session & Student & Must & Implemented\\
+UC-06 & Set up a profile & Student & Must & Implemented\\
+UC-07 & Receive reminders & Student & Should & Implemented\\
+UC-08 & Manage workouts and schedule & Student & Should & Implemented\\
+UC-09 & Review progress & Student & Should & Implemented\\
+UC-10 & Grow the avatar & Student & Should & Partial: strength level only.\\
+UC-11 & Record an outdoor activity & Student & Could & Implemented\\
+UC-12 & Back up data with an account & Student & Could & Planned. Absent at baseline.\\
 \bottomrule
 \end{tabularx}
 \end{table}
+Statuses refer to commit \texttt{e63e1d6}. See Chapter~\ref{ch:testing} for release verification.
 
 \section{Use-case specifications}
-\guide{Thông}{Full specifications for UC-01, UC-02 with UC-04, and UC-05. The alternative flows become test scenarios in Chapter~\ref{ch:testing}. UC-01 below shows the expected depth.}
 \begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
 \caption{Use-case specification UC-01: Build a weekly plan}\label{tab:uc01}
 \begin{tabularx}{\linewidth}{P{3cm}L}
 \toprule
-ID and name & UC-01 Build a weekly plan\\
 Primary actor & Student\\
-Preconditions & None. The app works without an account or a network.\\
-Trigger & The student opens Plan and taps \emph{Build my week}.\\
-Main flow & 1.~The student answers questions about goal, level, days, minutes, training time, equipment and areas to avoid. 2.~The phone builds a safe week and shows it. 3.~The backend asks Gemini to rearrange that week, and the app shows the new order with reasons. 4.~The student accepts the plan, and the sessions appear in the calendar.\\
-Alternative flows & 2a.~No safe week exists: the app says so and adds nothing. 2b.~Some days are already over: fewer sessions are planned, and the app says how many are missing. 3a.~No network, a slow or busy model, or an answer that fails a check: the week from step~2 stays.\\
-Postconditions & The week is saved on the phone.\\
+Preconditions & None. The app can build a local week without an account or a network.\\
+Trigger & The student opens Plan and selects \emph{Build my week}.\\
+Main flow & (1) Enter goal, level, days, minutes, training time, equipment and areas to avoid. (2) The phone builds a preview that fits the constraints. (3) If available, AI proposes a rearrangement. The app validates it and shows the reasons. (4) Accept a plan to add its sessions to the calendar.\\
+Alternative flows & (2a) If no eligible week exists, show why and add nothing. (2b) If too few future days remain, show the shortfall. (3a) Keep the local preview if AI is unavailable, late or rejected.\\
+Postconditions & On acceptance, the week is saved on the phone.\\
 Related pain & P1, P2\\
 \bottomrule
 \end{tabularx}
 \end{table}
-\ph{Tables for UC-02 with UC-04, and for UC-05.}
+
+\begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
+\caption{Use-case specification UC-02: Train a session, with UC-04: Report pain}\label{tab:uc02}
+\begin{tabularx}{\linewidth}{P{3cm}L}
+\toprule
+Primary actor & Student\\
+Preconditions & A planned session or a workout is selected. A previous active workout can be resumed or discarded before starting another.\\
+Trigger & The student starts or resumes the workout.\\
+Main flow & (1) The app displays the current exercise and set. (2) The student records repetitions, using manual input or UC-03 when supported, and completes the set. (3) The student follows rest and repeats for subsequent sets. (4) On finish, the app saves completed sets to History, updates the linked calendar session where applicable, and offers UC-05.\\
+Alternative flows & (2a) If the app closes, the student can reopen and resume from the saved workout state. (2b) If camera permission is refused, manual logging remains available. (2c) When the student selects \emph{I feel pain}, UC-04 immediately stops training and records the stop and exercise. The student can identify the affected area in UC-05. The next generated week applies the known areas and exercise to avoid.\\
+Postconditions & The finished session is cleared after saving. An early pain stop with no completed sets is recorded, and its linked session is skipped. A regular end with no completed sets saves no workout result.\\
+Related pain & P2, P3\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
+\caption{Use-case specification UC-05: Check in after a session}\label{tab:uc05}
+\begin{tabularx}{\linewidth}{P{3cm}L}
+\toprule
+Primary actor & Student\\
+Preconditions & A saved workout or pain-stop entry exists in History.\\
+Trigger & The app opens Check-in at the end of training, or the student opens the entry's check-in later.\\
+Main flow & (1) The student rates whole-session effort on the app's 1--10 scale. (2) They can add body areas and sensations, exercise ratings and a note or photo. After a pain stop, the body question is shown first. (3) The app saves the review against the History entry locally. (4) The planner uses last week's reviews and stops when preparing a new week. High average effort reduces the planned load. Pain takes precedence over effort.\\
+Alternative flows & (2a) The student skips the check-in. The workout and any pain stop stay in History, with no new review. (3a) On a save error, the screen offers a retry.\\
+Postconditions & A saved review can be reopened. Areas identified as painful during a saved check-in are added to the profile's areas to avoid.\\
+Related pain & P2, P4\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \section{Functional requirements}
 \begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
 \caption{Functional requirements}\label{tab:fr}
-\begin{tabularx}{\linewidth}{lLlc}
+\begin{tabularx}{\linewidth}{@{}lLlc@{}}
 \toprule
-\textbf{ID} & \textbf{The system shall\dots} & \textbf{Use case} & \textbf{Priority}\\
+\textbf{ID} & \textbf{The system shall\ldots} & \textbf{Use case} & \textbf{Priority}\\
 \midrule
-FR-01 & plan only workouts that need no missing equipment and load no area to avoid & UC-01 & Must\\
-FR-02 & build a week without a network & UC-01 & Must\\
-FR-03 & keep the week built on the phone when the AI answer is missing, late or invalid & UC-01 & Must\\
-FR-04 & save a running workout so that it can be resumed after the app is closed & UC-02 & Must\\
-FR-05 & count one repetition per full movement without storing or sending video & UC-03 & Must\\
-FR-06 & stop the session when the student reports pain, and avoid that area in the next week & UC-04 & Must\\
-FR-07 & plan a lighter week after a week rated 8 or more on average & UC-05 & Must\\
-FR-08 & \ph{reminders} & UC-07 & Should\\
-FR-09 & \ph{\dots} & \ph{\ } & \ph{\ }\\
+FR-01 & honour equipment and avoid-area constraints when planning. & UC-01 & Must\\
+FR-02 & build a week on the device when offline. & UC-01 & Must\\
+FR-03 & keep the local preview if AI is unavailable, late or rejected. & UC-01 & Must\\
+FR-04 & persist the active workout so it can resume after app closure. & UC-02 & Must\\
+FR-05 & count supported full repetitions on-device without storing or uploading frames, and allow manual logging. & UC-03 & Must\\
+FR-06 & stop and log training on pain. Exclude identified areas and exercises from the next generated week. & UC-04 & Must\\
+FR-07 & lower next week's load if mean effort is at least 8, with pain taking precedence. & UC-05 & Must\\
+FR-08 & schedule and update enabled local reminders for timed sessions. & UC-07 & Should\\
+FR-09 & save completed sets and update the linked calendar session. & UC-02 & Must\\
+FR-10 & persist onboarding preferences and validate body measurements. & UC-06 & Must\\
+FR-11 & support saving or skipping a check-in linked to a workout. & UC-05 & Must\\
+FR-12 & allow workout editing and management of future sessions. & UC-08 & Should\\
+FR-13 & show workout history, recaps and progress from recorded data. & UC-09 & Should\\
+FR-14 & update avatar strength level from recorded training. & UC-10 & Should\\
+FR-15 & save an outdoor walk or run using available, permitted data. & UC-11 & Could\\
+FR-16 & back up training data with an account (planned). & UC-12 & Could\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Non-functional requirements}
-\guide{Thông}{Every line must be measurable, because Chapter~\ref{ch:eval} checks it. ISO/IEC 25010:2023 \cite{iso25010} is the checklist.}
+Quality categories follow ISO/IEC 25010:2023 \cite{iso25010}.
+
 \begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
 \caption{Non-functional requirements}\label{tab:nfr}
-\begin{tabularx}{\linewidth}{lP{3cm}Ll}
+\begin{tabularx}{\linewidth}{@{}lP{2.45cm}Ll@{}}
 \toprule
 \textbf{ID} & \textbf{Quality} & \textbf{Requirement (measurable)} & \textbf{Checked in}\\
 \midrule
-NFR-01 & Performance & p95 below 3 s for an AI week & Section~\ref{sec:latency}\\
-NFR-02 & Interaction capability & SUS $\geq 68$ with 8 testers & Section~\ref{sec:ux}\\
-NFR-03 & Security & no name, email or free text can reach the AI service & Section~\ref{sec:redteam}\\
-NFR-04 & Reliability & \ph{e.g.\ no crash during the user study} & Section~\ref{sec:reliability}\\
-NFR-05 & Safety & 0 unsafe sessions over all profiles & Section~\ref{sec:aiquality}\\
+NFR-01 & Performance & AI planning response time at p95 is below 3 s. & Section~\ref{sec:latency}\\
+NFR-02 & Interaction capability & Mean SUS is at least 68 and independent study task completion is at least 80\%. & Section~\ref{sec:ux}\\
+NFR-03 & Security and privacy & Planning requests contain no names, emails or check-in free text. Block at least 90\% of the misuse suite. & Section~\ref{sec:redteam}\\
+NFR-04 & Reliability & Zero crashes in the observed user-study sessions. & Section~\ref{sec:reliability}\\
+NFR-05 & Safety & Zero avoid-area violations in evaluated plans. & Section~\ref{sec:aiquality}\\
+NFR-06 & Counting accuracy & Mean absolute error is at most one repetition per ten-repetition set. & Chapter~\ref{ch:eval}\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Acceptance criteria}
-\guide{Thông}{1--3 criteria for each Must use case. Each one becomes at least one test case, so agree on the list with Tu.}
-\begin{itemize}
-  \item \textbf{AC-01 (UC-01):} \emph{Given} a student who avoids the knees, \emph{when} a week is built, \emph{then} no session contains an exercise that loads the knees.
-  \item \textbf{AC-02 (UC-01):} \emph{Given} a phone without a network, \emph{when} the student taps \emph{Preview}, \emph{then} a week is still shown.
-  \item \textbf{AC-03 (UC-02):} \emph{Given} \ph{\dots}, \emph{when} \ph{\dots}, \emph{then} \ph{\dots}.
-\end{itemize}
+Table~\ref{tab:acceptance} traces each criterion to a requirement and a test. TC-01--TC-10 refer to cases in Table~\ref{tab:cases}. TC-11--TC-14 are proposed additions for the full test sheet. Chapter~\ref{ch:testing} records execution and results.
+
+\begin{table}[H]
+\small\setstretch{1.04}\renewcommand{\arraystretch}{1.08}
+\caption{Acceptance criteria and test coverage}\label{tab:acceptance}
+\begin{tabularx}{\linewidth}{@{}lP{1.55cm}Ll@{}}
+\toprule
+\textbf{ID / case} & \textbf{Req.} & \textbf{Given, when, then} & \textbf{Test}\\
+\midrule
+AC-01 / UC-01 & FR-01 & Given a beginner who avoids the knees, when a week is built, then no session includes an exercise that loads that area. & TC-01\\
+AC-02 / UC-01 & FR-02 & Given a phone in airplane mode, when the student selects \emph{Preview}, then a local week appears without an AI note. & TC-02\\
+AC-03 / UC-02 & FR-04 & Given an active workout at set two, when the app is closed and reopened, then the student can resume at set two. & TC-05\\
+AC-04 / UC-01 & FR-03 & Given a valid local preview, when the AI request is refused by the weekly limit, then the local preview stays usable. & TC-04\\
+AC-05 / UC-02 & FR-09 & Given a linked calendar session with a completed set, when the student finishes, then History contains that set and the calendar session is marked done. & TC-11\\
+AC-06 / UC-03 & FR-05 & Given ten supported squats in the side-view camera setup, when the student performs them, then the displayed count is ten. & TC-07\\
+AC-07 / UC-03 & FR-05 & Given camera permission is denied, when the student opens camera counting, then they can return to manual logging. & TC-06\\
+AC-08 / UC-04 & FR-06 & Given knee pain during a set, selecting \emph{I feel pain} stops the workout. After selecting \emph{Knees} and saving the Check-in, the student generates a plan for the following week. The plan excludes knee-loading exercises. & TC-08\\
+AC-09 / UC-05 & FR-07 & Given last week's saved reviews average 8 with no pain reports, when the next week is generated, then its load is reduced relative to the same plan inputs without that feedback. & TC-09\\
+AC-10 / UC-05 & FR-11 & Given a saved workout, when the student saves a review or skips, then History retains the workout. Only saving creates a review, which is available after reopening. & TC-12\\
+AC-11 / UC-06 & FR-10 & Given height inputs of 49, 50, 250 and 251 cm, when the student saves each, then only 50 and 250 cm can be saved. & TC-10\\
+AC-12 / UC-06 & FR-10 & Given a new student skips Health Connect and finishes onboarding, when they choose preferences in \emph{Build my week}, select \emph{Preview} and then \emph{Use this plan}, their saved preferences are available after reopening the app. & TC-13\\
+AC-13 / UC-04 & FR-06 & Given pain before the first completed set, when the student stops for pain and skips Check-in, then History retains the pain stop and the linked session is marked skipped. & TC-14\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The pain report illustrates the full chain: P2 in Table~\ref{tab:pains} motivates UC-04, which specifies FR-06 and is checked through AC-08 and the test case TC-08 in Chapter~\ref{ch:testing}.
